@@ -1287,9 +1287,60 @@ function importAIModels(fileList) {
   if (input) input.value = '';
 }
 
-// Auto-switch option has been removed. Kept as a no-op stub so any external
-// caller of getAutoSwitchEnabled() keeps working (always reports "off").
-function getAutoSwitchEnabled() { return false; }
+// ========================================================================
+// AUTO-SWITCH PREFERENCE
+// - Controlled from Settings > Preference (tab-manager.js proxies the hidden
+//   #ai-model-autoswitch-checkbox). No toggle is rendered in AI Configuration.
+// - DEFAULT = ON. Always saved to localStorage first (works for guests and when
+//   the cloud is unreachable); the cloud backup (paperly-cloud.js) syncs the
+//   SAME key, so the value is backed up and restored with the other settings.
+// ========================================================================
+const AI_MODEL_AUTOSWITCH_KEY = 'aiModelAutoSwitchEnabled_v1';
+const _AI_AUTOSWITCH_LEGACY_KEY = 'aiModelAutoSwitch_v1';   // old key that was never backed up
+
+// One-time migration: keep the user's old choice if they had one.
+(function _migrateAutoSwitchKey() {
+  try {
+    if (localStorage.getItem(AI_MODEL_AUTOSWITCH_KEY) === null) {
+      const legacy = localStorage.getItem(_AI_AUTOSWITCH_LEGACY_KEY);
+      if (legacy === 'true' || legacy === 'false') localStorage.setItem(AI_MODEL_AUTOSWITCH_KEY, legacy);
+    }
+  } catch (e) {}
+})();
+
+function getAutoSwitchEnabled() {
+  try {
+    const stored = localStorage.getItem(AI_MODEL_AUTOSWITCH_KEY);
+    if (stored === null) return true;          // default ON
+    return stored === 'true';
+  } catch (e) {
+    return true;
+  }
+}
+
+function setAutoSwitchEnabled(enabled) {
+  try { localStorage.setItem(AI_MODEL_AUTOSWITCH_KEY, enabled ? 'true' : 'false'); } catch (e) {}
+}
+
+// Keeps the hidden native checkbox (used by the Settings proxy switch) in step with the saved value.
+function _syncAutoSwitchCheckbox() {
+  const cb = document.getElementById('ai-model-autoswitch-checkbox');
+  if (cb) cb.checked = getAutoSwitchEnabled();
+}
+
+function handleAutoSwitchToggle(checked) {
+  const enabled = !!checked;
+  setAutoSwitchEnabled(enabled);
+  _syncAutoSwitchCheckbox();
+  if (typeof displayToastNotification === 'function') {
+    displayToastNotification(enabled
+      ? 'Auto-switch enabled - errors will move to the next model.'
+      : 'Auto-switch disabled - errors will stay on the current model.');
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _syncAutoSwitchCheckbox);
+else _syncAutoSwitchCheckbox();
 
 // ===== DRAG & DROP REORDERING =====
 function handleModelDragStart(evt, id) {
@@ -1582,6 +1633,8 @@ function openAIModelsModal() {
     legacyForm.style.display = 'none';
   }
 
+  _syncAutoSwitchCheckbox();
+
   _removeMode.active = false; _removeMode.selected.clear();
   renderAIModelsListInModal();
 }
@@ -1681,7 +1734,9 @@ window.closeAIModelsModal = closeAIModelsModal;
 window.toggleAIModelsInfo = toggleAIModelsInfo;
 window.openAIModelsInfoDialog = openAIModelsInfoDialog;
 window.closeAIModelsInfoDialog = closeAIModelsInfoDialog;
+window.handleAutoSwitchToggle = handleAutoSwitchToggle;
 window.getAutoSwitchEnabled = getAutoSwitchEnabled;
+window.setAutoSwitchEnabled = setAutoSwitchEnabled;
 window.importAIModels = importAIModels;
 window.exportAIModels = exportAIModels;
 window.toggleAIModelAddForm = toggleAIModelAddForm;
