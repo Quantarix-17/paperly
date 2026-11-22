@@ -10,11 +10,6 @@ let _removeMode = { active: false, selected: new Set() };
 let _modelAddDialogOverlay = null;
 let _infoDialogOverlay = null;
 
-// Default storage key for the auto-switch preference (safe if not set elsewhere)
-if (typeof window.AI_MODEL_AUTOSWITCH_KEY === 'undefined') {
-  window.AI_MODEL_AUTOSWITCH_KEY = 'aiModelAutoSwitch_v1';
-}
-
 // ===== LOAD / SAVE STATE =====
 function loadAIModelsState() {
   try {
@@ -1292,142 +1287,9 @@ function importAIModels(fileList) {
   if (input) input.value = '';
 }
 
-// ========================================================================
-// AUTO-SWITCH TOGGLE
-// DEFAULT = ON. If the user explicitly saved 'false', that choice is kept.
-// The switch is placed immediately to the left of the "+ Add model" button.
-// ========================================================================
-function getAutoSwitchEnabled() {
-  try {
-    const stored = localStorage.getItem(AI_MODEL_AUTOSWITCH_KEY);
-    if (stored === null) return true;
-    return stored === 'true';
-  } catch (e) {
-    return true;
-  }
-}
-
-function setAutoSwitchEnabled(enabled) {
-  try { localStorage.setItem(AI_MODEL_AUTOSWITCH_KEY, enabled ? 'true' : 'false'); } catch (e) {}
-}
-
-function handleAutoSwitchToggle(checked) {
-  const enabled = !!checked;
-  setAutoSwitchEnabled(enabled);
-  _syncAutoSwitchToggleVisual(enabled);
-  if (typeof displayToastNotification === 'function') {
-    displayToastNotification(enabled
-      ? 'Auto-switch enabled - errors will move to the next model.'
-      : 'Auto-switch disabled - errors will stay on the current model.');
-  }
-}
-
-function _ensureSwitchStyle() {
-  if (document.getElementById('ai-switch-style')) return;
-  const st = document.createElement('style');
-  st.id = 'ai-switch-style';
-  st.textContent = `
-    .ai-toggle-switch{position:relative;display:inline-block;width:42px;height:23px;background:#cbd5e1;border:none;border-radius:999px;cursor:pointer;padding:0;transition:background-color .2s;flex-shrink:0;vertical-align:middle;}
-    .ai-toggle-switch.on{background:#16a34a;}
-    .ai-toggle-switch .ai-toggle-slider{position:absolute;top:3px;left:3px;width:17px;height:17px;background:#fff;border-radius:50%;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.25);}
-    .ai-toggle-switch.on .ai-toggle-slider{transform:translateX(19px);}
-    .ai-toggle-switch:disabled{opacity:.5;cursor:not-allowed;}
-    html.dark .ai-toggle-switch{background:#475569;}
-    html.dark .ai-toggle-switch.on{background:#22c55e;}
-  `;
-  document.head.appendChild(st);
-}
-
-function _syncAutoSwitchToggleVisual(enabled) {
-  const toggle = document.getElementById('ai-model-autoswitch-toggle');
-  if (toggle) {
-    toggle.classList.toggle('on', !!enabled);
-    toggle.setAttribute('aria-checked', enabled ? 'true' : 'false');
-  }
-  const cb = document.getElementById('ai-model-autoswitch-checkbox');
-  if (cb) cb.checked = !!enabled;
-}
-
-function _findAddModelButton() {
-  const modal = document.getElementById('ai-models-modal');
-  const candidates = [];
-  if (modal) candidates.push(...modal.querySelectorAll('button, a, [role="button"]'));
-  candidates.push(...document.querySelectorAll('button[onclick*="toggleAIModelAddForm"], button[onclick*="openAIModelAddDialog"]'));
-
-  const isExcluded = el => {
-    if (!el || !el.id) return false;
-    return el.id === 'ai-model-add-btn' || el.id === 'ai-model-autoswitch-toggle';
-  };
-
-  let btn = candidates.find(el => {
-    if (isExcluded(el)) return false;
-    const onclick = el.getAttribute('onclick') || '';
-    return /toggleAIModelAddForm|openAIModelAddDialog/.test(onclick);
-  });
-  if (btn) return btn;
-
-  const knownIds = ['ai-models-add-btn', 'ai-model-add-toggle', 'add-ai-model-btn', 'ai-models-add-new-btn', 'open-add-model-btn'];
-  for (const id of knownIds) {
-    const el = document.getElementById(id);
-    if (el && !isExcluded(el)) return el;
-  }
-
-  btn = candidates.find(el => {
-    if (isExcluded(el)) return false;
-    const text = (el.textContent || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    return /^\+?\s*add\s+(new\s+)?model\b/.test(text) || text === 'add model' || text === '+ add model';
-  });
-  return btn || null;
-}
-
-function _placeAutoSwitchNearAddButton() {
-  _ensureSwitchStyle();
-  const enabled = getAutoSwitchEnabled();
-
-  let wrapper = document.getElementById('ai-model-autoswitch-wrapper');
-  if (!wrapper) {
-    wrapper = document.createElement('div');
-    wrapper.id = 'ai-model-autoswitch-wrapper';
-    wrapper.style.cssText = 'display:inline-flex;align-items:center;gap:8px;margin-right:10px;font-size:.85rem;color:var(--text-secondary);flex-shrink:0;';
-
-    const label = document.createElement('span');
-    label.textContent = 'Auto-switch';
-
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
-    toggle.id = 'ai-model-autoswitch-toggle';
-    toggle.className = 'ai-toggle-switch';
-    toggle.setAttribute('role', 'switch');
-    toggle.setAttribute('title', 'Auto-switch to the next model on error');
-    toggle.innerHTML = '<span class="ai-toggle-slider"></span>';
-    toggle.onclick = () => {
-      const newState = !getAutoSwitchEnabled();
-      handleAutoSwitchToggle(newState);
-    };
-
-    wrapper.append(label, toggle);
-  }
-
-  _syncAutoSwitchToggleVisual(enabled);
-
-  const addBtn = _findAddModelButton();
-  if (addBtn) {
-    if (wrapper.parentNode !== addBtn.parentNode || wrapper.nextElementSibling !== addBtn) {
-      addBtn.parentNode.insertBefore(wrapper, addBtn);
-    }
-    wrapper.style.marginBottom = '';
-    return;
-  }
-
-  const modal = document.getElementById('ai-models-modal');
-  if (modal && !wrapper.parentNode) {
-    const container = modal.querySelector('.ai-models-modal-header, .modal-header, .ai-models-modal-body') || modal;
-    if (container) {
-      container.insertBefore(wrapper, container.firstChild);
-      wrapper.style.marginBottom = '10px';
-    }
-  }
-}
+// Auto-switch option has been removed. Kept as a no-op stub so any external
+// caller of getAutoSwitchEnabled() keeps working (always reports "off").
+function getAutoSwitchEnabled() { return false; }
 
 // ===== DRAG & DROP REORDERING =====
 function handleModelDragStart(evt, id) {
@@ -1659,6 +1521,7 @@ function openAIModelsInfoDialog() {
 
   if (panel) {
     const clone = panel.cloneNode(true);
+    // Remove any legacy auto-switch row from the cloned info panel
     const cb = clone.querySelector('#ai-model-autoswitch-checkbox');
     if (cb) {
       const row = cb.closest('label') || cb.parentElement;
@@ -1719,17 +1582,8 @@ function openAIModelsModal() {
     legacyForm.style.display = 'none';
   }
 
-  const autoSwitchCheckbox = document.getElementById('ai-model-autoswitch-checkbox');
-  if (autoSwitchCheckbox) {
-    autoSwitchCheckbox.checked = getAutoSwitchEnabled();
-    autoSwitchCheckbox.style.display = 'none';
-    autoSwitchCheckbox.disabled = false;
-    autoSwitchCheckbox.removeAttribute('title');
-  }
-
   _removeMode.active = false; _removeMode.selected.clear();
   renderAIModelsListInModal();
-  _placeAutoSwitchNearAddButton();
 }
 
 function closeAIModelsModal() {
@@ -1827,9 +1681,7 @@ window.closeAIModelsModal = closeAIModelsModal;
 window.toggleAIModelsInfo = toggleAIModelsInfo;
 window.openAIModelsInfoDialog = openAIModelsInfoDialog;
 window.closeAIModelsInfoDialog = closeAIModelsInfoDialog;
-window.handleAutoSwitchToggle = handleAutoSwitchToggle;
 window.getAutoSwitchEnabled = getAutoSwitchEnabled;
-window.setAutoSwitchEnabled = setAutoSwitchEnabled;
 window.importAIModels = importAIModels;
 window.exportAIModels = exportAIModels;
 window.toggleAIModelAddForm = toggleAIModelAddForm;
