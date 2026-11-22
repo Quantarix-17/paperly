@@ -26,10 +26,11 @@ const isLocalHost = ['localhost', '127.0.0.1'].includes(location.hostname);
 const configured = !!(CFG.apiKey && CFG.projectId && CFG.appId);
 
 // ---------- what gets backed up ----------
-const SECRET_KEYS = ['aiModelsConfig_v1', 'aiModelAutoSwitchEnabled_v1', 'OCR_PREFERRED_MODEL_ID'];   // holds API keys
+const SECRET_KEYS = ['aiModelsConfig_v1', 'OCR_PREFERRED_MODEL_ID'];   // holds API keys
 const PREF_KEYS = ['aiPdfStudio.visualFormat', 'aiPdfStudio.textFormat', 'aiPdfStudio.languageFormat', 'aiStudioCreationMode_v1',
   'atCommandRecents_v1', 'aipdf_slide_auto_background_mode', 'aipdf_slide_auto_background_enabled', 'paperly_theme',
   'paperly_instruction_v1',   // "Instruction" (how the AI should answer) — backed up with the other preferences
+  'aiModelAutoSwitchEnabled_v1',   // Settings > Auto-switch on error (default ON) — plain pref, so it is backed up without the PIN
   'paperly_studio_settings_v1',   // Settings panel switches: Use AI Vision, Keep figures as images, Show quotes (see tab-manager.js)
   'studio_theme'];
 const SYNC_KEYS = SECRET_KEYS.concat(PREF_KEYS);
@@ -39,7 +40,7 @@ const WIPE_KEYS = SYNC_KEYS.concat(['aiDocTabs_v1', 'aiDocProState_v22', 'aiMode
 const MODEL_RUNTIME_RE = /^(status|statusMessage|fail|failure|failures|consecutive|error|lastError|last|usage|used|today|test)/i;
 const modelStable = m => Object.keys(m || {}).reduce((o, f) => (m[f] !== undefined && !MODEL_RUNTIME_RE.test(f) && (o[f] = m[f]), o), {});
 // Keys added to the backup after launch: an older cloud copy lacks them, so a download must NOT erase the local value.
-const KEEP_IF_MISSING = ['paperly_studio_settings_v1', 'studio_theme'];
+const KEEP_IF_MISSING = ['paperly_studio_settings_v1', 'studio_theme', 'aiModelAutoSwitchEnabled_v1'];
 const MAX_INDEX = 300, MAX_UPLOAD_CHARS = 8000000, PLAIN_CHUNK = 250000;
 // An uploaded file bigger than this is NOT saved to the cloud (set to 0 to never save uploaded files at all).
 const MAX_ATTACHED_FILE_BYTES = 5 * 1024 * 1024;
