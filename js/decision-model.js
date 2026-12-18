@@ -116,11 +116,11 @@
     // Nothing (or only a stray letter) left after the greeting = small talk.
     return rest.replace(/\s+/g, '').length < 3;
   };
-  var _negation = /(বানিও\s*না|বানাতে\s*হবে\s*না|বানানোর\s*দরকার\s*নেই|তৈরি\s*করো\s*না|তৈরি\s*করতে\s*হবে\s*না|করো\s*না|লিখো\s*না|শুধু\s*(বোঝাও|বুঝিয়ে|বলো|জানাও)|just\s+(explain|tell)|only\s+(explain|tell)|don'?t\s+(make|create|generate|write)|do\s+not\s+(make|create|generate|write)|no\s+need\s+to\s+(make|create)|not\s+a\s+(pdf|slide|document|note))/;
+  var _negation = /(লাগবে\s*না|lagbe\s*na|banio\s*na|banaio\s*na|toiri\s*koro\s*na|বানিও\s*না|বানাতে\s*হবে\s*না|বানানোর\s*দরকার\s*নেই|তৈরি\s*করো\s*না|তৈরি\s*করতে\s*হবে\s*না|করো\s*না|লিখো\s*না|শুধু\s*(বোঝাও|বুঝিয়ে|বলো|জানাও)|just\s+(explain|tell)|only\s+(explain|tell)|don'?t\s+(make|create|generate|write)|do\s+not\s+(make|create|generate|write)|no\s+need\s+to\s+(make|create)|not\s+a\s+(pdf|slide|document|note))/;
   var _explain = /(বুঝিয়ে\s*দাও|বোঝাও|ব্যাখ্যা\s*করো|explain|what\s+(is|are|does)|how\s+(does|do|is)|why\s+(is|does)|কীভাবে|কিভাবে|কেন\s|কাকে\s*বলে|মানে\s*কী|অর্থ\s*কী)/;
-  var _existingRef = /(পেজ|পৃষ্ঠা|page|স্লাইড|slide|ডকুমেন্ট|document|নোটটা|নোটে|এটা|এইটা|এই\s|আগেরটা|আগের\s|শেষের|শেষে|শুরুতে|existing|current|this\s+(page|slide|document|note))/;
+  var _existingRef = /(ei\s+(page|slide|note|document)|page\s*ta|পেজ|পৃষ্ঠা|page|স্লাইড|slide|ডকুমেন্ট|document|নোটটা|নোটে|এটা|এইটা|এই\s|আগেরটা|আগের\s|শেষের|শেষে|শুরুতে|existing|current|this\s+(page|slide|document|note))/;
   var _addWords = /(যোগ\s*করো|যোগ\s*করে|জুড়ে\s*দাও|আরো\s*[^।]{0,30}(দাও|যোগ)|\badd\b|append|insert)/;
-  var _editVerb = /(edit|পরিবর্তন|বদলাও|বদলে\s*দাও|ঠিক\s*কর|সংশোধন|change|fix|ছোট\s*করো|বড়\s*করো|shorten|translate|অনুবাদ\s*করো|মুছে\s*দাও|remove|delete|সরিয়ে\s*দাও)/;
+  var _editVerb = /(thik\s*koro|bodlao|edit|পরিবর্তন|বদলাও|বদলে\s*দাও|ঠিক\s*কর|সংশোধন|change|fix|ছোট\s*করো|বড়\s*করো|shorten|translate|অনুবাদ\s*করো|মুছে\s*দাও|remove|delete|সরিয়ে\s*দাও)/;
   window.paperlyLocalIntent = function (text) {
     var t = String(text || '').toLowerCase().trim();
     if (!t) return null;
@@ -137,7 +137,7 @@
     if (/[?？]\s*$/.test(t) && _capability.test(t) && !verb) return 'chat';
     // Add / edit of EXISTING content (before creation nouns, so
     // "স্লাইডে আরো একটা পয়েন্ট যোগ করো" is add, not a new deck).
-    if (_addWords.test(t) && (_existingRef.test(t) || /(আরো|আরও|more|another|নতুন\s*(পেজ|সেকশন|অংশ))/.test(t))) return 'add';
+    if (_addWords.test(t) && (_existingRef.test(t) || /(আরো|আরও|more|another|নতুন\s*(পেজ|সেকশন|অংশ)|conclusion|summary|example|উদাহরণ|সারাংশ)/.test(t))) return 'add';
     if (_editVerb.test(t) && _existingRef.test(t) && !_strongCreate.test(t)) return 'edit';
     if (slide) {
       if (_editWords.test(t) && !_strongCreate.test(t)) return 'edit';
@@ -173,11 +173,19 @@
     return null;
   };
 
+  // A creation intent is only believable with a creation signal in the
+  // message itself: a make-verb, or a format/exam noun. Decision-model
+  // output without one (greeting misread as document request) is chat.
+  window.paperlyHasCreationSignal = function (text) {
+    var t = String(text || '').toLowerCase();
+    return _strongCreate.test(t) || _createVerb.test(t) || _slideNoun.test(t) ||
+      _pdfNoun.test(t) || /(mcq|প্রশ্নপত্র|question\s*paper|exam|পরীক্ষা|\bomr\b|ওএমআর)/.test(t);
+  };
   window.paperlyDecideIntent = async function (text) {
     var local = window.paperlyLocalIntent(text);
     if (local) return local;
     var cfg = Date.now()<_failUntil?null:decisionConfig();
-    if (!cfg || typeof callAIAPIRaw !== 'function' || !String(text || '').trim()) return null;
+    if (!cfg || typeof callAIAPIRaw !== 'function' || !String(text || '').trim()) return 'chat';
     try {
       var messages = [
         { role: 'system', content:
@@ -206,10 +214,15 @@
       var json = null;
       try { json = JSON.parse(String(result.content || '').replace(/```json|```/g, '').trim()); } catch (_) {}
       var intent = json && json.intent;
-      if(json&&typeof json.confidence==='number'&&json.confidence<0.45) return null; return ['create_pdf','create_slides','exam','edit','add','chat'].includes(intent)?intent:null;
+      if (!['create_pdf','create_slides','exam','edit','add','chat'].includes(intent)) return 'chat';
+      // Ambiguous/low-confidence or signal-free creation = chat, never clarify.
+      if (json && typeof json.confidence === 'number' && json.confidence < 0.6) return 'chat';
+      if ((intent === 'create_pdf' || intent === 'create_slides' || intent === 'exam') &&
+          !window.paperlyHasCreationSignal(text)) return 'chat';
+      return intent;
     } catch (e) {
       _failUntil=Date.now()+120000; console.warn('[Decision2] intent failed:', e && e.message);
-      return null;
+      return 'chat';
     }
   };
 })();

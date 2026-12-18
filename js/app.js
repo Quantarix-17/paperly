@@ -5245,6 +5245,11 @@ window._clearPendingClarify = _clearPendingClarify;
 // with no timestamp, expired, another tab/new project) is discarded.
 function _validatePendingClarify(pc) {
   if (!pc || typeof pc !== 'object' || !pc.intent || !pc.originalPrompt) return null;
+  // A clarify born from a greeting / signal-free message was a mis-route;
+  // never let stored state resurrect it.
+  if (typeof paperlyIsSmallTalk === 'function' && paperlyIsSmallTalk(pc.originalPrompt)) return null;
+  if (typeof paperlyHasCreationSignal === 'function' && !paperlyHasCreationSignal(pc.originalPrompt) &&
+      !(pc.qaHistory && pc.qaHistory.length)) return null;
   if (!pc.createdAt || (Date.now() - pc.createdAt) > _PENDING_CLARIFY_TTL_MS) return null;
   const activeTabId = (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER) ? TAB_MANAGER.activeId : null;
   if (pc.tabId && activeTabId && pc.tabId !== activeTabId) return null;
@@ -5253,6 +5258,8 @@ function _validatePendingClarify(pc) {
 }
 window._validatePendingClarify = _validatePendingClarify;
 function _setPendingClarifyState(intentId, originalPrompt, question, language = null, extra = null) {
+  // Clarify only for a confirmed creation request.
+  if (typeof paperlyIsSmallTalk === 'function' && paperlyIsSmallTalk(originalPrompt)) { _clearPendingClarify(); return; }
   const existing = _validatePendingClarify(APP_STATE.pendingClarify);
   const qaHistory = (extra && Array.isArray(extra.qaHistory)) ? extra.qaHistory
     : (existing && existing.intent === intentId) ? existing.qaHistory : [];
@@ -6216,6 +6223,18 @@ async function sendChatPromptToAI() {
     let promptText = typeof parseAndStripInlineCommandTokens === 'function' ? parseAndStripInlineCommandTokens(rawInputValue).trim() : rawInputValue.trim();
     if (!promptText) promptText = APP_STATE.selectedCommands.length > 0 ? 'নির্বাচিত @ command-এর সেটিংস প্রয়োগ করো।' : '';
 
+    // FAST-PATH CHAT (routing redesign): greeting/small talk/question is
+    // decided locally FIRST. No stored state — pending clarify, manual
+    // chip, toggle, starter — may override it into creation/clarify.
+    const _fastLocal = typeof paperlyLocalIntent === 'function' ? paperlyLocalIntent(promptText) : null;
+    const _fastChat = _fastLocal === 'chat';
+    if (_fastChat) {
+      APP_STATE.pendingClarify = null;
+      try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
+      APP_STATE.selectedCommands = (APP_STATE.selectedCommands || []).filter(c => c.category !== 'intent');
+      APP_STATE.selectedCommands.push({ id: 'chat', category: 'intent', label: 'chat', icon: 'chat', param: null, implicit: false, autoRouted: true });
+    }
+
     // "md থেকে PDF বানাও": convert the attached Markdown file directly,
     // no AI call needed. Only when a .md is attached (or clearly asked).
     const _mdAsk = /(\bmd\b|markdown|মার্কডাউন)/i.test(promptText) &&
@@ -6262,7 +6281,7 @@ async function sendChatPromptToAI() {
         try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
       }
     }
-    const _pendingIntent = APP_STATE.pendingClarify && APP_STATE.pendingClarify.intent;
+    const _pendingIntent = _fastChat ? null : (APP_STATE.pendingClarify && APP_STATE.pendingClarify.intent);
     // A manually picked @ intent chip (e.g. @স্লাইড তৈরি করো, @Chat, the
     // slide-pencil edit chip) is the user's explicit choice for THIS send:
     // keep it instead of stripping it and re-routing from the text alone.
@@ -6271,7 +6290,7 @@ async function sendChatPromptToAI() {
     const _manualIntentChips = _pendingIntent ? []
       : (APP_STATE.selectedCommands || []).filter(c => c.category === 'intent' && !c.autoRouted);
     const _manualMode = APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf';
-    APP_STATE.selectedCommands=(APP_STATE.selectedCommands||[]).filter(c=>c.category!=='intent');
+    if (!_fastChat) APP_STATE.selectedCommands=(APP_STATE.selectedCommands||[]).filter(c=>c.category!=='intent');
     if (_pendingIntent && typeof attemptAddAtCommand === 'function') {
       attemptAddAtCommand({ id: _pendingIntent==='create_slides'?'create_pdf':_pendingIntent, category:'intent', label:_pendingIntent, icon:_pendingIntent });
       if (_pendingIntent==='create_slides' && typeof setCreationMode==='function') setCreationMode('slides');
@@ -6292,7 +6311,9 @@ async function sendChatPromptToAI() {
       // other format in this message ("স্লাইড বানাও" / "PDF বানাও").
       if (_autoIntent === 'create_slides' && _manualMode === 'pdf' && _explicitFormat !== 'slides') _autoIntent = 'create_pdf';
       if (_autoIntent === 'create_pdf' && _manualMode === 'slides' && _explicitFormat !== 'pdf') _autoIntent = 'create_slides';
-      if (!_autoIntent && _manualMode === 'slides' && !/[?？]\s*$/.test(promptText) && !(typeof paperlyIsSmallTalk === 'function' && paperlyIsSmallTalk(promptText))) _autoIntent = 'create_slides'; // Slide toggle on + topic typed: build the deck; greeting/small talk stays chat (toggle ≠ create)
+      // No toggle fallback: ambiguous text is chat. Creation needs a
+      // clear make-verb + topic (local) or confident Decision 2.
+      if (!_autoIntent) _autoIntent = 'chat';
       if (_autoIntent) {
         // Flip the visible toggle ONLY on an explicit opposite-format ask;
         // exam/edit/add/chat never move the user's selected format.
