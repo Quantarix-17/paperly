@@ -45,15 +45,19 @@
     var cfg = Date.now()<_failUntil?null:decisionConfig();
     if (cfg && typeof callAIAPIRaw === 'function') {
       try {
+        var _t = null;
         var timeout = new Promise(function (_, reject) {
-          setTimeout(function () { reject(new Error('decision timeout')); }, 20000);
+          _t = setTimeout(function () { reject(new Error('decision timeout')); }, 20000);
         });
-        var result = await Promise.race([
-          callAIAPIRaw(messages, Object.assign({}, opts, {
-            modelConfig: cfg, temperature: 0, fast: true, bypassThinkingCooldown: true
-          })),
-          timeout
-        ]);
+        var result;
+        try {
+          result = await Promise.race([
+            callAIAPIRaw(messages, Object.assign({}, opts, {
+              modelConfig: cfg, temperature: 0, fast: true, bypassThinkingCooldown: true
+            })),
+            timeout
+          ]);
+        } finally { clearTimeout(_t); }
         if (result && result.content) return result;
       } catch (e) {
         _failUntil=Date.now()+120000; console.warn('[Decision2] falling back:', e && e.message);
@@ -77,6 +81,33 @@
              clarifyQuestion: null, clarifyOptions: [], needsSetup: false,
              setupLength: null, setupLanguage: null, needsOutline: false,
              confidence: 0, source: 'fallback' };
+  }
+
+  // Robust decision JSON parse: models sometimes wrap JSON in prose/fences,
+  // use trailing commas or string confidence. Extract first {...} block.
+  function _parseDecisionJson(content) {
+    var raw = String(content || '').replace(/```json|```/gi, '').trim();
+    var candidates = [raw];
+    var a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+    if (a >= 0 && b > a) candidates.push(raw.slice(a, b + 1));
+    for (var i = 0; i < candidates.length; i++) {
+      var c = candidates[i].replace(/,\s*([}\]])/g, '$1');
+      try { var j = JSON.parse(c); if (j && typeof j === 'object' && !Array.isArray(j)) return j; } catch (_) {}
+    }
+    return null;
+  }
+  function _normIntent(v) {
+    var t = String(v || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    var alias = { pdf:'create_pdf', document:'create_pdf', note:'create_pdf', notes:'create_pdf',
+      slides:'create_slides', slide:'create_slides', presentation:'create_slides', pptx:'create_slides', deck:'create_slides',
+      question_paper:'exam', questions:'exam', mcq:'exam', omr:'exam', convert:'convert_markdown', markdown:'convert_markdown' };
+    return alias[t] || t;
+  }
+  function _normFormat(v) {
+    var t = String(v || '').trim().toLowerCase();
+    if (['slides','slide','pptx','presentation','deck','powerpoint'].indexOf(t) >= 0) return 'slides';
+    if (['pdf','document','note','notes','word','docx'].indexOf(t) >= 0) return 'pdf';
+    return null;
   }
   window.paperlyDecideIntent = async function (text, context) {
     context = context || {};
@@ -132,17 +163,25 @@
           'CONTEXT:\n' + ctxLines.join('\n') },
         { role: 'user', content: String(text).slice(0, 1200) }
       ];
+      var _timer = null;
       var timeout = new Promise(function (_, reject) {
-        setTimeout(function () { reject(new Error('decision timeout')); }, 12000);
+        _timer = setTimeout(function () { reject(new Error('decision timeout')); }, 12000);
       });
-      var result = await Promise.race([
-        callAIAPIRaw(messages, { modelConfig: cfg, forceJson: true, temperature: 0, fast: true, bypassThinkingCooldown: true }),
-        timeout
-      ]);
-      var json = null;
-      try { json = JSON.parse(String(result.content || '').replace(/```json|```/g, '').trim()); } catch (_) {}
-      if (!json || _INTENTS.indexOf(json.intent) < 0) return _fallback();
-      var confidence = typeof json.confidence === 'number' ? json.confidence : 0;
+      var result;
+      try {
+        result = await Promise.race([
+          callAIAPIRaw(messages, { modelConfig: cfg, forceJson: true, temperature: 0, fast: true, bypassThinkingCooldown: true }),
+          timeout
+        ]);
+      } finally { clearTimeout(_timer); }
+      var json = _parseDecisionJson(result && result.content);
+      if (!json) return _fallback();
+      json.intent = _normIntent(json.intent);
+      if (_INTENTS.indexOf(json.intent) < 0) return _fallback();
+      var confidence = Number(json.confidence);
+      if (!isFinite(confidence)) confidence = 0;
+      if (confidence > 1 && confidence <= 100) confidence = confidence / 100;
+      confidence = Math.max(0, Math.min(1, confidence));
       // Low-confidence decision = safe chat, never creation/clarify.
       if (confidence < 0.6) return _fallback();
       var continues = !!(json.continuesClarify && context.pendingClarify);
@@ -152,11 +191,12 @@
         ? json.clarifyQuestion.trim().slice(0, 300) : null;
       var clarifyOptions = Array.isArray(json.clarifyOptions)
         ? json.clarifyOptions.filter(function (o) { return typeof o === 'string' && o.trim(); })
-            .slice(0, 5).map(function (o) { return o.trim().slice(0, 80); })
+            .map(function (o) { return o.trim().slice(0, 80); })
+            .filter(function (o, i, arr) { return arr.indexOf(o) === i; }).slice(0, 5)
         : [];
       return {
         intent: finalIntent,
-        explicitFormat: (json.explicitFormat === 'slides' || json.explicitFormat === 'pdf') ? json.explicitFormat : null,
+        explicitFormat: _normFormat(json.explicitFormat),
         continuesClarify: continues,
         hasTopic: !!json.hasTopic,
         needsClarify: !!(isCreation && !continues && json.needsClarify && clarifyQuestion),
@@ -166,7 +206,7 @@
         setupLength: ['short_pdf','normal','long_pdf'].indexOf(json.setupLength) >= 0 ? json.setupLength : null,
         setupLanguage: ['default','english','bengali','english_bengali_explain'].indexOf(json.setupLanguage) >= 0 ? json.setupLanguage : null,
         needsOutline: !!(isCreation && json.needsOutline),
-        examScope: ['exam','questions','omr'].indexOf(json.examScope) >= 0 ? json.examScope : null,
+        examScope: (finalIntent === 'exam' && ['exam','questions','omr'].indexOf(json.examScope) >= 0) ? json.examScope : null,
         confidence: confidence,
         source: 'decision'
       };
