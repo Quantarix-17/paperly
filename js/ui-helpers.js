@@ -1920,11 +1920,13 @@ window.paperlySyncModeToggle = function () {
       if (hasDeck()) return true;
       var pages=document.querySelectorAll('#document-view-container .doc-page-canvas, .doc-page-canvas:not(.pdf-export-measure-page)');
       for(var i=0;i<pages.length;i++){
+        if(pages[i].querySelector('[data-blank-cover]')) continue; // cover-only != file
         var t=(pages[i].innerText||'')
-          .replace(/Start typing here[^\n]*/g,'').replace(/এখানে লিখতে শুরু[^\n]*/g,'')
-          .replace(/Created by Tamim Hossen Emon|Department of Statistics and Data Science|Session:\s*2025-2026|Islamic University,?\s*Kushtia|Page \d+ of \d+|পৃষ্ঠা \d+ \/ \d+/g,'')
+          .replace(/Start typing here[^\n]*/g,'').replace(/এখানে লেখা শুরু করো[^\n]*/g,'')
+          .replace(/অথবা বাম পাশে AI-কে বলো[^\n]*/g,'')
+          .replace(/Created by Tamim Hossen Emon|Department of Statistics and Data Science|Session:\s*2025-2026|Islamic University,?\s*Kushtia|Page \d+ of \d+|পৃষ্ঠা [\d০-৯]+ \/ [\d০-৯]+/g,'')
           .trim();
-        if(t.length>40) return true;
+        if(t.length>0) return true;
         if(pages[i].querySelector('img,table,svg,canvas')) return true;
       }
       if (typeof TAB_MANAGER!=='undefined' && typeof _tabHasGeneratedContent==='function') {
@@ -1959,14 +1961,14 @@ window.paperlySyncModeToggle = function () {
     if (state === lastState) return;
     lastState = state;
     var sh = document.getElementById('paperly-share-btn');
-    if (sh) sh.style.display = made ? '' : 'none';
+    if (sh) sh.style.display = made ? 'inline-flex' : 'none';
     if (mobile) {
       // Mobile: ফাইল বানানোর আগে PDF/স্লাইড toggle, পরে icon-only Download।
       toggle.style.display = made ? 'none' : 'inline-flex';
-      dl.style.display = made ? '' : 'none';
+      dl.style.display = made ? 'inline-flex' : 'none';
     } else {
       toggle.style.display = 'inline-flex';
-      dl.style.display = '';
+      dl.style.display = 'inline-flex';
     }
     // Desktop-এ ফাইল না থাকলে Download disabled + কারণ title-এ।
     dl.disabled = !made;
