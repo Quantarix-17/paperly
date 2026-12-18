@@ -1701,3 +1701,32 @@ window.paperlySyncModeToggle = function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+// ===== Mobile header: PDF/Slide toggle before creating, Download after =====
+(function () {
+  function hasFile() {
+    try {
+      if (window.APP_STATE && APP_STATE.slideDeck &&
+          Array.isArray(APP_STATE.slideDeck.slides) && APP_STATE.slideDeck.slides.length) return true;
+      var pages = document.querySelectorAll('.doc-page-canvas');
+      for (var i = 0; i < pages.length; i++) {
+        var t = (pages[i].innerText || '').replace(/Created by Tamim Hossen Emon|Department of Statistics and Data Science|Session:2025-2026|Islamic University,Kushtia|Page \d+ of \d+/g, '').trim();
+        if (t.length > 40) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+  function sync() {
+    var mobile = window.innerWidth < 760;
+    var toggle = document.getElementById('paperly-mode-toggle');
+    var dl = document.getElementById('paperly-download-btn');
+    if (!toggle || !dl) return;
+    if (!mobile) { toggle.style.display = 'inline-flex'; dl.style.display = ''; return; }
+    var made = hasFile();
+    toggle.style.display = made ? 'none' : 'inline-flex';
+    dl.style.display = made ? '' : 'none';
+  }
+  function init() { sync(); setInterval(sync, 1500); window.addEventListener('resize', sync); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
