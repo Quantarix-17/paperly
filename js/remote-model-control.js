@@ -137,7 +137,8 @@
       '<input id="paperly-simple-key-input" type="password" placeholder="তোমার Gemini API key" autocomplete="off" ' +
       'style="flex:1;min-width:200px;padding:10px 12px;border:1.5px solid var(--glass-border,rgba(0,0,0,.15));border-radius:10px;background:var(--bg-color,transparent);color:var(--text-primary);font-size:.9rem">' +
       '<button type="button" class="topbar-btn btn-primary" onclick="paperlySaveSimpleKey(this)">Save</button></div>' +
-      '<div id="paperly-simple-key-status" style="font-size:.84rem;margin-top:8px"></div>';
+      '<div id="paperly-simple-key-status" style="font-size:.84rem;margin-top:8px"></div>' +
+      '<button type="button" class="topbar-btn" style="margin-top:10px" onclick="paperlyShowKeyGuide()">🖼️ ছবি দেখে শেখো</button>';
   }
 
   window.paperlySaveSimpleKey = async function (btn) {
@@ -203,3 +204,43 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();
+
+
+// ===== API key picture guide (mobile/desktop images) =====
+window.paperlyShowKeyGuide = function () {
+  if (!window.PAPERLY_GUIDE_IMAGES) {
+    var sc = document.createElement('script');
+    sc.src = 'js/guide-images.js';
+    sc.onload = function () { window.paperlyShowKeyGuide(); };
+    document.head.appendChild(sc);
+    return;
+  }
+  var i = 0, total = 4;
+  var old = document.getElementById('paperly-key-guide');
+  if (old) old.remove();
+  var wrap = document.createElement('div');
+  wrap.id = 'paperly-key-guide';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:200001;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+  function render() {
+    var n = i + 1;
+    wrap.innerHTML =
+      '<div style="background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);border-radius:20px;padding:16px;max-width:880px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)">' +
+      '<img src="' + window.PAPERLY_GUIDE_IMAGES[(window.innerWidth >= 760 ? 'desktop-' : 'mobile-') + n] +
+      '" alt="API key ধাপ ' + n + '" style="max-width:100%;max-height:68dvh;border-radius:14px">' +
+      '<div style="margin:12px 0 4px;font-weight:700">ধাপ ' + n + ' / ' + total + '</div>' +
+      '<div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap">' +
+      (i > 0 ? '<button type="button" class="topbar-btn" id="pkg-prev">← আগের</button>' : '') +
+      '<button type="button" class="topbar-btn" id="pkg-close">বন্ধ করো</button>' +
+      '<button type="button" class="topbar-btn btn-primary" id="pkg-next">' +
+      (i === total - 1 ? 'বুঝেছি 🎉' : 'পরের ধাপ →') + '</button></div></div>';
+    var prev = wrap.querySelector('#pkg-prev');
+    if (prev) prev.onclick = function () { i--; render(); };
+    wrap.querySelector('#pkg-close').onclick = function () { wrap.remove(); };
+    wrap.querySelector('#pkg-next').onclick = function () {
+      if (i === total - 1) wrap.remove(); else { i++; render(); }
+    };
+  }
+  wrap.addEventListener('click', function (e) { if (e.target === wrap) wrap.remove(); });
+  document.body.appendChild(wrap);
+  render();
+};
