@@ -944,19 +944,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        const moreBtn = document.getElementById('topbar-more-btn');
-        const actionsMenu = document.getElementById('topbar-actions');
-        if (moreBtn && actionsMenu) {
-            moreBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                actionsMenu.classList.toggle('open');
-                moreBtn.classList.toggle('active');
-            });
-            document.addEventListener('click', () => {
-                actionsMenu.classList.remove('open');
-                moreBtn.classList.remove('active');
-            });
-        }
+        // ⋮ menu single owner: bindTopbarMoreMenu() in ui-helpers.js
 
         const previewScroll = document.getElementById('progress-live-preview-scroll');
         if (previewScroll) previewScroll.innerHTML = '';

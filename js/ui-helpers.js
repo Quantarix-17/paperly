@@ -1444,7 +1444,7 @@ window.paperlyStarter = paperlyStarter;
   var KEY = 'paperly_tour_done_v1';
   var steps = [
     { icon: '', title: 'Paperly-তে স্বাগতম!', text: 'নোট, স্লাইড আর প্রশ্নপত্র বানানো এখন খুব সহজ। মাত্র ৩ ধাপ।' },
-    { icon: '', title: 'ধাপ ১: API key বসাও', text: 'Settings (⋮) → AI Models-এ গিয়ে free Gemini key-টা বসিয়ে Save করো। একবারই লাগবে।' },
+    { icon: '', title: 'ধাপ ১: API key বসাও', text: 'Settings (⋮) → API key-তে গিয়ে free Gemini key-টা বসিয়ে Save করো। একবারই লাগবে।' },
     { icon: '', title: 'ধাপ ২: লিখো কী চাও', text: 'নিচের box-এ সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"। @ command লাগবে না।' },
     { icon: '↓', title: 'ধাপ ৩: Download করো', text: 'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস!' }
   ];
@@ -1478,7 +1478,14 @@ window.paperlyStarter = paperlyStarter;
   function init() {
     var done = false;
     try { done = !!localStorage.getItem(KEY); } catch (e) {}
-    if (!done) setTimeout(function () { show(0); }, 800);
+    if (!done) {
+      var tries=0;
+      (function waitGate(){
+        var gate=document.querySelector('[class*=auth-gate],[id*=auth-gate],[class*=login-gate]');
+        var gateOpen=gate && gate.offsetParent!==null && getComputedStyle(gate).display!=='none';
+        if(!gateOpen || ++tries>40) show(0); else setTimeout(waitGate,500);
+      })();
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
@@ -1748,3 +1755,19 @@ window.paperlySyncModeToggle = function () {
 
 // Login escape: if gate spinner >9s, show guest hint
 setTimeout(function(){var g=document.querySelector('[class*=auth],[id*=auth],[class*=login],[id*=login]');if(g&&/loading|sign/i.test(g.textContent||'')&&!document.getElementById('paperly-guest-escape')){var b=document.createElement('button');b.id='paperly-guest-escape';b.textContent='Guest হিসেবে ঢোকো';b.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:300000;padding:12px 20px;border-radius:999px;border:0;background:#1d4ed8;color:#fff;font-weight:700';b.onclick=function(){try{localStorage.setItem('paperly_mode','guest');}catch(e){}location.reload();};document.body.appendChild(b);}},9000);
+
+
+// Global export lock: one export at a time
+(function(){
+  var busy=false;
+  ['exportToHighQualityPDF','exportToPDFSlow','exportToPDFFast','exportToImagePDF','exportToWordDocument','exportToWordDocumentLegacy'].forEach(function(name){
+    var tries=0;
+    (function wrap(){
+      var fn=window[name];
+      if(typeof fn==='function' && !fn._paperlyLocked){
+        var locked=async function(){ if(busy){ if(typeof displayToastNotification==='function') displayToastNotification('একটা export চলছে, একটু অপেক্ষা করো'); return; } busy=true; try{ return await fn.apply(this,arguments);} finally{ busy=false; } };
+        locked._paperlyLocked=true; window[name]=locked;
+      } else if(++tries<20) setTimeout(wrap,500);
+    })();
+  });
+})();

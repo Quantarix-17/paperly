@@ -31,14 +31,21 @@
   function apply() {
     if (typeof AI_MODELS_STATE === 'undefined' || !Array.isArray(AI_MODELS_STATE.models)) return;
     var target = enabled() ? controlledModelId() : '';
-    var changed = false;
+    var fallbacks = (remote && remote.gemini && Array.isArray(remote.gemini.fallbackModels))
+      ? remote.gemini.fallbackModels.map(function(x){return String(x||'').trim();}).filter(Boolean) : [];
+    var changed = false, geminiIdx = 0;
     AI_MODELS_STATE.models.forEach(function (m) {
       if (!isGeminiModel(m)) return;
+      // First Gemini = controlled model; later ones = fallbackModels in
+      // order, so failover diversity survives remote control.
+      var myTarget = target ? (geminiIdx===0 ? target : (fallbacks[geminiIdx-1] || target)) : '';
+      geminiIdx++;
+      var targetForThis = myTarget;
       if (target) {
-        if (m._remoteControlled !== target) {
+        if (m._remoteControlled !== targetForThis) {
           if (m._userModelId === undefined) m._userModelId = m.modelId || '';
-          m.modelId = target;
-          m._remoteControlled = target;
+          m.modelId = targetForThis;
+          m._remoteControlled = targetForThis;
           if (typeof normalizeAIModelApiUrl === 'function' && m.apiUrl) {
             var f = normalizeAIModelApiUrl(m.apiUrl, m.apiType, m.modelId);
             if (f && f.changed) m.apiUrl = f.url;
@@ -123,6 +130,10 @@
       list.parentNode.insertBefore(card, ctl || list);
     }
     var has = geminiCount() > 0;
+    var _prevInput = document.getElementById('paperly-simple-key-input');
+    var _prevVal = _prevInput ? _prevInput.value : '';
+    var _prevStatus = document.getElementById('paperly-simple-key-status');
+    var _prevStatusHtml = _prevStatus ? _prevStatus.innerHTML : '';
     card.innerHTML =
       '<div style="font-weight:800;font-size:.98rem;margin-bottom:4px">' +
       (has ? 'Gemini API key' : 'শুরু করতে শুধু API key বসাও') + '</div>' +
@@ -139,6 +150,10 @@
       '<button type="button" class="topbar-btn btn-primary" onclick="paperlySaveSimpleKey(this)">Save</button></div>' +
       '<div id="paperly-simple-key-status" style="font-size:.84rem;margin-top:8px"></div>' +
       '<button type="button" class="topbar-btn" style="margin-top:10px" onclick="paperlyShowKeyGuide()">ছবি দেখে শেখো</button>';
+    var _newInput = document.getElementById('paperly-simple-key-input');
+    if (_newInput && _prevVal) _newInput.value = _prevVal;
+    var _newStatus = document.getElementById('paperly-simple-key-status');
+    if (_newStatus && _prevStatusHtml) _newStatus.innerHTML = _prevStatusHtml;
   }
 
   window.paperlySaveSimpleKey = async function (btn) {
