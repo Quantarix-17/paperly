@@ -4564,8 +4564,12 @@ async function generateSlideDeckDirectMode(promptText, fileContextString, models
       _setPendingSlideOutline(null);
     }
 
+    // Decision model already decided no clarify is needed for this
+    // request (skipClarify): go straight to outline, no second gate.
     const _decisionCallStartedAt = Date.now();
-    const decisionResult = await callAIAPI(
+    const decisionResult = (intentPayload && intentPayload.skipClarify)
+      ? { content: '{"action":"proceed"}' }
+      : await callAIAPI(
       [{ role: 'system', content: buildSlideDeckClarifyDecisionPrompt(outputLanguage) }, { role: 'user', content: userPrompt }],
       { forceJson: true, modelsUsedSet, modelConfig: activeCfg, maxTokens: APP_CONFIG.ROUTER_MAX_OUTPUT_TOKENS }
     );

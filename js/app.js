@@ -3039,7 +3039,7 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
     try {
       const pdfOutlineApproved = _pdfOutlineIsApprovedRequest(intentPayload);
 
-      if (!pdfOutlineApproved && !intentPayload?._clarificationAlreadyAnswered) {
+      if (!pdfOutlineApproved && !intentPayload?._clarificationAlreadyAnswered && !intentPayload?.skipClarify) {
         const decisionSystemPrompt =
           `You are the dedicated DEFAULT PDF document generator for AI PDF Studio, currently deciding ONLY whether to ask a clarifying question before writing anything. Do NOT write any document content in this response.\\n` +
           `${_languageLine(outputLanguage)}\\n` +
@@ -3262,7 +3262,7 @@ async function generateExplicitLengthPDFDirectMode(promptText, fileContextString
   try {
     const pdfOutlineApproved = _pdfOutlineIsApprovedRequest(intentPayload);
 
-    if (!pdfOutlineApproved && !intentPayload?._clarificationAlreadyAnswered) {
+    if (!pdfOutlineApproved && !intentPayload?._clarificationAlreadyAnswered && !intentPayload?.skipClarify) {
       const decisionSystemPrompt =
     `You are the dedicated ${modeLabel} PDF document generator for AI PDF Studio, currently deciding ONLY whether to ask a clarifying question before writing anything. Do NOT write any document content in this response.\n` +
     `${_languageLine(outputLanguage)}\n` +
@@ -5214,6 +5214,12 @@ function _setPendingClarifyState(intentId, originalPrompt, question, language = 
     examAnswers: (extra && extra.examAnswers)
       || ((existing && existing.intent === intentId) ? existing.examAnswers : null) || null,
     examResume: (extra && extra.examResume) || null,
+    // Decision-model flow flags for this request chain: after the clarify
+    // answer, the setup wizard / outline step still run if decision asked.
+    decisionNeedsSetup: !!((extra && extra.decisionNeedsSetup) ||
+      (existing && existing.intent === intentId && existing.decisionNeedsSetup)),
+    decisionNeedsOutline: !!((extra && extra.decisionNeedsOutline) ||
+      (existing && existing.intent === intentId && existing.decisionNeedsOutline)),
     createdAt: Date.now(),
     tabId: (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER) ? TAB_MANAGER.activeId : null,
     sessionId: APP_STATE.activeSessionId
@@ -5925,7 +5931,7 @@ async function generatePDFOutlineDirectMode(
     // used by the PDF writer. A pending clarification answer is folded into
     // promptText by sendChatPromptToAI(), so a resolved request proceeds to
     // the outline stage without asking the same question again.
-    if (!isRevision && !intentPayload?._clarificationAlreadyAnswered) {
+    if (!isRevision && !intentPayload?._clarificationAlreadyAnswered && !intentPayload?.skipClarify) {
       const decisionSystemPrompt =
         `You are the planning gate for AI PDF Studio's Create PDF flow. ` +
         `Decide ONLY whether one short clarifying question is still needed before creating the PDF outline. ` +
@@ -6176,13 +6182,16 @@ async function sendChatPromptToAI() {
     const _activeTabInfo = (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER && typeof _tabHasGeneratedContent === 'function')
       ? _tabHasGeneratedContent((TAB_MANAGER.tabs || []).find(t => t.id === TAB_MANAGER.activeId))
       : { hasContent: false, type: null };
-    let _decision = { intent: 'chat', explicitFormat: null, continuesClarify: false, hasTopic: false, examScope: null, source: 'fallback' };
+    let _decision = { intent: 'chat', explicitFormat: null, continuesClarify: false, hasTopic: false, examScope: null, needsClarify: false, clarifyQuestion: null, clarifyOptions: [], needsSetup: false, needsOutline: false, source: 'fallback' };
     if (typeof paperlyDecideIntent === 'function') {
       _decision = await paperlyDecideIntent(promptText, {
         manualMode: _manualMode,
         pendingClarify: APP_STATE.pendingClarify
           ? { intent: APP_STATE.pendingClarify.intent, originalPrompt: APP_STATE.pendingClarify.originalPrompt, question: APP_STATE.pendingClarify.question }
           : null,
+        pendingOutline: APP_STATE.pendingPDFOutline ? 'create_pdf'
+          : APP_STATE.pendingExamOutline ? 'exam'
+          : (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ? 'create_slides' : null,
         manualChip: _manualIntentChips.map(c => c.id).join(', ') || null,
         hasMarkdown: _mdEntries.length > 0,
         hasDocument: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'pdf'),
@@ -6240,6 +6249,10 @@ async function sendChatPromptToAI() {
       if (_autoIntent === 'create_slides') intentPayload.intent = 'create_slides';
       if (_autoIntent === 'exam') { intentPayload.examDecision = true; intentPayload.examScope = _decision.examScope || 'exam'; }
       intentPayload.decision = _decision;
+      intentPayload.needsClarify = !!_decision.needsClarify;
+      intentPayload.needsSetup = !!_decision.needsSetup;
+      intentPayload.needsOutline = !!_decision.needsOutline ||
+        !!(APP_STATE.pendingClarify && APP_STATE.pendingClarify.decisionNeedsOutline);
     }
     if (!intentPayload) {
       // Decision model could not route it: treat as plain chat, never block.
@@ -6294,7 +6307,9 @@ async function sendChatPromptToAI() {
     // Fine-tune wizard: exactly ONCE per creation request. A clarify
     // answer (e.g. level), outline approval/revision, or any continuation
     // of the same request must never re-open it.
-    const _isSetupContinuation = !!(APP_STATE.pendingClarify || APP_STATE.pendingPDFOutline ||
+    const _decisionSetupAfterClarify = !!(APP_STATE.pendingClarify && APP_STATE.pendingClarify.decisionNeedsSetup &&
+      !APP_STATE.pendingClarify.pdfSetupDone);
+    const _isSetupContinuation = !!((APP_STATE.pendingClarify && !_decisionSetupAfterClarify) || APP_STATE.pendingPDFOutline ||
       APP_STATE.pendingExamOutline ||
       (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ||
       (typeof _isTypedOutlineApproval === 'function' && _isTypedOutlineApproval(promptText) &&
@@ -6303,7 +6318,7 @@ async function sendChatPromptToAI() {
     // wizard দেখাবে; না বললে decision-এর inferred length/language-ই চলবে।
     if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !intentPayload.examDecision && _decision.hasTopic &&
         typeof paperlyPdfSetup === 'function') {
-      const _setup = _decision.needsSetup
+      const _setup = (_decision.needsSetup || _decisionSetupAfterClarify)
         ? await paperlyPdfSetup(promptText)
         : { length: _decision.setupLength || 'normal', language: _decision.setupLanguage || 'default' };
       if (_setup==='cancel') return;
@@ -6335,6 +6350,26 @@ async function sendChatPromptToAI() {
     inputField.style.height = 'auto';
     if (typeof paperlyClearPasteChipsForSend === 'function') paperlyClearPasteChipsForSend();
     if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('user', promptText);
+
+    // ===== DECISION-MODEL CLARIFY MODAL =====
+    // Decision said needsClarify with a question: show the clarify modal
+    // now (before wizard/outline/generation) and wait for the answer.
+    // The stored flags carry needsSetup/needsOutline into the answer turn.
+    if (_decision.needsClarify && _decision.clarifyQuestion && !_continuesClarify &&
+        ['create_pdf', 'create_slides', 'exam'].includes(_decision.intent) &&
+        _isAiSuggestionsEnabled() && typeof appendClarifyMessageToUI === 'function') {
+      const _clarifyIntent = _decision.intent === 'exam' ? 'create_pdf' : _decision.intent;
+      _setPendingClarifyState(_clarifyIntent, promptText, _decision.clarifyQuestion, null, {
+        decisionNeedsSetup: !!_decision.needsSetup,
+        decisionNeedsOutline: !!_decision.needsOutline,
+        examAnswers: _decision.intent === 'exam' ? _examAnswersFrom(promptText) : null
+      });
+      if (typeof _rePinIntentForClarify === 'function') _rePinIntentForClarify(_clarifyIntent);
+      appendClarifyMessageToUI(_decision.clarifyQuestion, _decision.clarifyOptions || [],
+        { question: _decision.clarifyQuestion, options: _decision.clarifyOptions || [] });
+      inputField.focus();
+      return;
+    }
 
     // ===== CLARIFYING QUESTION CONTINUATION (Create PDF / Create Slides) =====
     // If the AI previously asked a clarifying question for this SAME
@@ -6422,6 +6457,13 @@ async function sendChatPromptToAI() {
     // straight to the processing modal.
     if (intentPayload && !_isAiSuggestionsEnabled()) {
       intentPayload._clarificationAlreadyAnswered = true;
+      intentPayload.skipClarify = true;
+    }
+    // Decision model is the authority on clarify: when it decided this
+    // creation request needs no clarifying question, the PDF/exam/slide
+    // planner gates must not ask one anyway.
+    if (intentPayload && _decision.source === 'decision' && !_decision.needsClarify &&
+        ['create_pdf', 'create_slides', 'exam'].includes(_decision.intent)) {
       intentPayload.skipClarify = true;
     }
 
@@ -6535,7 +6577,9 @@ async function sendChatPromptToAI() {
     if (intentPayload.intent === 'create_pdf' && !intentPayload.chatCompanion &&
         !APP_STATE.pendingExamOutline &&
         !intentPayload.examDecision &&
-        (_isPdfOutlineReviewEnabled())) { APP_STATE.pendingPDFOutline = null;
+        (_isPdfOutlineReviewEnabled() || intentPayload.needsOutline || APP_STATE.pendingPDFOutline)) {
+      // A pending outline awaiting review must survive into this turn so
+      // approval/revision works; only a fresh request starts clean.
       const _pdfPending = APP_STATE.pendingPDFOutline;
       const _pdfFileContext = typeof buildAttachmentContextForAI === 'function'
         ? buildAttachmentContextForAI(promptText, true, intentPayload) : '';
@@ -7129,7 +7173,7 @@ async function sendChatPromptToAI() {
           // difficulty/answer-key chips) before any AI gate call: known
           // answers are never re-asked, unknown class/count are asked
           // ONCE together instead of being silently defaulted.
-          if (!isRevision && !intentPayload?._clarificationAlreadyAnswered && examScope !== 'omr' &&
+          if (!isRevision && !intentPayload?._clarificationAlreadyAnswered && !intentPayload?.skipClarify && examScope !== 'omr' &&
               typeof parseExamRequest === 'function' && typeof examNextClarification === 'function') {
             const _spec0 = parseExamRequest(basePrompt, { examAnswers: knownExamAnswers, examScope });
             if (_spec0.hasTopic && (!_spec0.classLevel || _spec0.count === undefined)) {
@@ -7139,7 +7183,7 @@ async function sendChatPromptToAI() {
               }
             }
           }
-          if (!isRevision && !intentPayload?._clarificationAlreadyAnswered) {
+          if (!isRevision && !intentPayload?._clarificationAlreadyAnswered && !intentPayload?.skipClarify) {
             const knownList = [
               knownExamAnswers.classLevel ? `class/level=${knownExamAnswers.classLevel}` : '',
               knownExamAnswers.count ? `question count=${knownExamAnswers.count}` : '',
