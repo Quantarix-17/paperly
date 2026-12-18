@@ -549,19 +549,21 @@
       <div id="at-command-menu" role="listbox" aria-label="Select AI intent command">
         <button id="at-command-menu-close" onclick="closeAtCommandMenu()" aria-label="Close menu"></button>
       </div>
-      <div id="paperly-quick-actions" style="display:flex;gap:8px;padding:8px 12px 0;flex-wrap:wrap">
+      <div id="paperly-quick-actions" style="display:none">
         <button type="button" class="topbar-btn" onclick="if(window.PaperlySkills)PaperlySkills.open()">Skill</button>
         <button type="button" class="topbar-btn" onclick="paperlyQuickCopy('copy_text')">Copy</button>
         <button type="button" class="topbar-btn" onclick="paperlyQuickCopy('copy_refine')">Copy &amp; Refine</button>
       </div>
       <form id="chat-form" action="javascript:void(0);" onsubmit="handleChatFormSubmit(event)" novalidate>
-        <label class="icon-btn" for="file-upload-input" id="file-attach-btn" title="Attach files" aria-label="Attach files">
+        <label class="icon-btn" for="file-upload-input" id="file-attach-btn" style="display:none" title="Attach files" aria-label="Attach files">
           <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6.5 3.5h8l3 3V20H6.5z"/>
             <path d="M14 3.5V7h3.5M9 11h5.5M9 14.5h5.5M9 18h3.5"/>
           </svg>
         </label>
         <button type="button" class="icon-btn" id="at-command-btn" style="display:none" title="Select intent" aria-label="Select intent" onclick="toggleAtCommandMenu()">@</button>
+        <button type="button" class="icon-btn" id="paperly-plus-btn" title="যোগ করো" aria-label="যোগ করো"
+          onclick="paperlyPlusMenu()" style="font-size:1.35rem;line-height:1">+</button>
         <textarea id="chat-input-textarea" rows="1" placeholder="যেমন: Probability-র উপর নোট বানাও" oninput="handleChatInputChanged(this, event)" onkeydown="handleChatKeyPress(event)"></textarea>
         <button type="submit" class="icon-btn primary" id="send-message-btn" title="Send message" aria-label="Send message"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </form>

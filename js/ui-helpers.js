@@ -1633,3 +1633,51 @@ window.paperlyPdfSetup = function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+
+// ===== + menu: file attach + Skill / Copy / Copy & Refine in one place =====
+window.paperlyPlusMenu = function () {
+  var old = document.getElementById('paperly-plus-menu');
+  if (old) { old.remove(); return; }
+  var btn = document.getElementById('paperly-plus-btn');
+  var r = btn ? btn.getBoundingClientRect() : { left: 12, top: 100 };
+  var box = document.createElement('div');
+  box.id = 'paperly-plus-menu';
+  box.style.cssText = 'position:fixed;z-index:100002;min-width:220px;padding:6px;' +
+    'left:' + Math.max(8, r.left) + 'px;bottom:' + (window.innerHeight - r.top + 8) + 'px;' +
+    'background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);' +
+    'border:1px solid var(--line,#e5e7eb);border-radius:14px;box-shadow:0 12px 32px rgba(17,24,39,.16)';
+  var items = [
+    ['file', 'File যোগ করো', 'PDF, ছবি বা document'],
+    ['skill', 'Skill', 'নিজের নির্দেশনা যোগ করো'],
+    ['copy_text', 'Copy', 'লেখা হুবহু সাজিয়ে'],
+    ['copy_refine', 'Copy & Refine', 'file বা লেখা সুন্দর করে']
+  ];
+  box.innerHTML = items.map(function (it) {
+    return '<button type="button" data-act="' + it[0] + '" style="display:block;width:100%;text-align:left;' +
+      'padding:10px 12px;border:0;border-radius:9px;background:transparent;color:inherit;cursor:pointer">' +
+      '<b>' + it[1] + '</b><div style="font-size:.82rem;opacity:.65">' + it[2] + '</div></button>';
+  }).join('');
+  document.body.appendChild(box);
+  box.querySelectorAll('[data-act]').forEach(function (b) {
+    b.onclick = function () {
+      var act = b.dataset.act;
+      box.remove();
+      if (act === 'file') {
+        var inp = document.getElementById('file-upload-input');
+        if (inp) inp.click();
+      } else if (act === 'skill') {
+        if (window.PaperlySkills) window.PaperlySkills.open();
+      } else {
+        window.paperlyQuickCopy(act);
+      }
+    };
+  });
+  setTimeout(function () {
+    document.addEventListener('click', function h(e) {
+      if (!box.contains(e.target) && e.target.id !== 'paperly-plus-btn') {
+        box.remove(); document.removeEventListener('click', h);
+      }
+    });
+  }, 0);
+};
