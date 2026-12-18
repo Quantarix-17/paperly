@@ -2,7 +2,7 @@
 // SKILL — user-defined "skills" for the AI panel
 //
 //  * Type "/" in the chat box -> Skills modal opens. The same modal opens from
-//    the "Skills" card in the @ menu (like Create / Copy / Copy & Refine) and,
+//    the "Skills" entry in the + menu (like Copy / Copy & Refine) and,
 //    on desktop only, from a separate "/" button beside "@".
 //  * Add / edit / delete any number of skills (name + prompt).
 //  * Tick one or more skills -> they appear as chips above the chat box and
@@ -195,7 +195,7 @@
       '.dark{--sk-accent:#60a5fa;--sk-accent-hover:#93c5fd;--sk-on-accent:#0b1220;--sk-accent-soft:rgba(96,165,250,.16);--sk-accent-border:rgba(96,165,250,.6);--sk-text:#bfdbfe;--sk-glow:rgba(96,165,250,.28);}',
       /* chips (slash icon removed — Skill lives in the + menu) */
       '#skill-slash-btn{display:none!important;}',
-      /* "Skills" card inside the @ menu (same look as Create / Copy / Copy & Refine) */
+      /* "Skills" entry inside the + menu */
       '.skill-card-count{position:absolute;top:8px;right:8px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;',
       '  font-size:.68rem;font-weight:800;background:var(--sk-accent);color:var(--sk-on-accent);}',
       /* skill chips row */

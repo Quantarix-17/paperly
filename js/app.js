@@ -654,6 +654,12 @@ function convertTextToDocumentHTML(text) {
   }
 
   const escape = value => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  // Inline markdown (**bold**, *italic*, `code`) must render, never show raw.
+  const inline = value => escape(value)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^\n*]+)\*/g, '$1<em>$2</em>');
 
   const lines = raw.split('\n');
   const out = [];
@@ -662,7 +668,7 @@ function convertTextToDocumentHTML(text) {
 
   const flushParagraph = () => {
     if (!paragraph.length) return;
-    const textHtml = escape(paragraph.join(' ')).replace(/\s{2,}/g, ' ');
+    const textHtml = inline(paragraph.join(' ')).replace(/\s{2,}/g, ' ');
     out.push(`<p>${textHtml}</p>`);
     paragraph = [];
   };
@@ -682,8 +688,8 @@ function convertTextToDocumentHTML(text) {
       li += 2;
       while (li < lines.length && lines[li].trim().includes('|')) { body.push(splitRow(lines[li])); li++; }
       li--;
-      out.push('<table><thead><tr>' + head.map(c => `<th>${escape(c)}</th>`).join('') + '</tr></thead><tbody>' +
-        body.map(r => '<tr>' + r.map(c => `<td>${escape(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table>');
+      out.push('<table><thead><tr>' + head.map(c => `<th>${inline(c)}</th>`).join('') + '</tr></thead><tbody>' +
+        body.map(r => '<tr>' + r.map(c => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table>');
       continue;
     }
     if (!trimmed) { flushParagraph();
@@ -692,7 +698,7 @@ function convertTextToDocumentHTML(text) {
     if (heading) { flushParagraph();
       closeList();
       const level = heading[1].length;
-      out.push(`<h${level}>${escape(heading[2])}</h${level}>`);
+      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
       continue; }
     const bullet = trimmed.match(/^[-*•]\s+(.+)$/);
     const numbered = trimmed.match(/^\d+[.)]\s+(.+)$/);
@@ -701,7 +707,7 @@ function convertTextToDocumentHTML(text) {
       if (listType !== desired) { closeList();
         out.push(`<${desired}>`);
         listType = desired; }
-      out.push(`<li>${escape((bullet || numbered)[1])}</li>`);
+      out.push(`<li>${inline((bullet || numbered)[1])}</li>`);
       continue; }
     closeList();
     paragraph.push(trimmed);
@@ -720,7 +726,10 @@ function appendChatMessageToUI(role, messageText, recordHistory = true) {
   const messageDiv = document.createElement('div');
   messageDiv.className = `chat-message ${role}`;
   const messageValue = String(messageText || '');
-  messageDiv.innerHTML = role === 'user' ? `<div class="message-role-label">তুমি</div>${messageValue.replace(/\n/g, '<br>')}` : messageText;
+  const _isHtmlMsg = /<[a-z][\s\S]*>/i.test(messageValue);
+  messageDiv.innerHTML = role === 'user'
+    ? `<div class="message-role-label">তুমি</div>${messageValue.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g, '<br>')}`
+    : (_isHtmlMsg ? messageText : convertTextToDocumentHTML(messageValue));
   if (role === 'user') {
     messageDiv.dataset.prompt = messageValue;
     messageDiv.dataset.intentState = JSON.stringify((APP_STATE.decisionOptions || []).map(opt => ({
@@ -4093,7 +4102,7 @@ function isCopyStyleRequest(rawInputValue) {
   return /^copy$/i.test(stripped);
 }
 
-// Heading detection for @Copy and @Copy & Refine. Typed/pasted text has no HTML, so
+// Heading detection for Copy and Copy & Refine. Typed/pasted text has no HTML, so
 // before this rule the AI left headings as small ordinary lines.
 const _COPY_HEADING_RULES =
   `8. HEADING SIZES (MANDATORY): Recognize the headings in the source and render them as real, larger headings — never as ordinary small text. ` +
@@ -4101,7 +4110,7 @@ const _COPY_HEADING_RULES =
   `Map the hierarchy: document title → <h1>, major sections → <h2>, sub-topics → <h3>. If the source has only one heading level, use <h2> for them (and <h1> only for a clear overall title). ` +
   `Remove the markdown symbols themselves (#, **) because they are formatting marks, but keep the heading words exactly. Body sentences, list items and bold inline terms must stay normal paragraph/list/<b> text — never turn a normal sentence into a heading.\n`;
 
-// The "AI chatter" half of @Copy & Refine (also reused for slides mode).
+// The "AI chatter" half of Copy & Refine (also reused for slides mode).
 // Smarter version: it names every kind of non-content, and gives the model a test to apply to doubtful lines.
 const _COPY_REFINE_CHATTER_RULES =
   `The text below was copied from an AI assistant / chat page / chat-export file. Your job is to keep ONLY the real subject matter and delete everything that exists only because a conversation happened. ` +
@@ -4493,7 +4502,7 @@ function _refineChunkContextNote(chunk) {
 }
 
 function _buildCopyRefineRules(canvasOn) {
-  return `\n=== @COPY & REFINE — THESE RULES OVERRIDE RULES 1 AND 2 ABOVE ONLY WHERE STATED ===\n` +
+  return `\n=== COPY & REFINE — THESE RULES OVERRIDE RULES 1 AND 2 ABOVE ONLY WHERE STATED ===\n` +
     `R1. ${_COPY_REFINE_CHATTER_RULES}\n` +
     `R2. Apart from R1, change NOTHING in the source: no rewording, no summarizing, no correcting, no reordering, no extra commentary. Rule 1's "every word must appear" now means: every word of the real content.\n` +
     `R3. FIGURES: you MAY add figures that genuinely help understand a part of the content — data charts via the <!--CHART:...--> placeholder, graphs, tables, geometry/math figures, timelines — wrapped in the normal <figure class="figure-pro"> markup, placed right after the paragraph they support. Add them only when the source clearly contains the data/relationship to draw (never invent numbers); do not force a figure into every section. A figure is an ADDITION: the source text around it stays untouched.\n` +
@@ -4502,7 +4511,7 @@ function _buildCopyRefineRules(canvasOn) {
       : `R4. ILLUSTRATIONS: OFF — Canvas is NOT selected, so do NOT add any illustration (no decorative scenes, artwork, drawings of people/animals/plants/objects, clipart, icon pictures, <!--ILLUSTRATION:...--> or <!--ELEMENT:...--> placeholders). Charts, graphs, tables, geometry figures and timelines are still allowed.\n`);
 }
 
-// ===== PLAIN @COPY = VERBATIM TRANSCRIPTION (NO DOCUMENT-WRITING RULES) =====
+// ===== PLAIN COPY = VERBATIM TRANSCRIPTION (NO DOCUMENT-WRITING RULES) =====
 // Plain Copy must NEVER use buildSharedRules(): that block is written for "create a study
 // document" (solve problems, add Given/Step/Final Answer, callout boxes, charts, illustrations,
 // Bengali explanations, short paragraphs...). It made Copy rewrite and add content.
@@ -4552,7 +4561,7 @@ function _copyMarkEquationParagraphs(html) {
   return String(html || '').replace(/<p>(\s*\$\$[\s\S]+?\$\$\s*)<\/p>/g, '<p class="copy-eq">$1</p>');
 }
 
-// ===== @COPY / @COPY & REFINE FOLLOW THE FORMAT MENU =====
+// ===== COPY / COPY & REFINE FOLLOW THE FORMAT MENU =====
 // Whatever is selected in the Format menu (language format) and in the
 // creation-mode dropdown (PDF / Slides) decides what Copy and Copy & Refine
 // produce. If the source is not already in that format it is CONVERTED —
@@ -4813,7 +4822,7 @@ async function _copyCleanChatterChunked(text, chatterRules) {
 }
 
 // opts.entries  -> use these [key, {name, content, raw}] entries as the source
-//                  instead of the attached files (used by the @Copy command,
+//                  instead of the attached files (used by the Copy action,
 //                  where the source is the text typed in the chat box).
 // opts.userMessage / opts.restoreText -> chat bubble text / text put back in the
 //                  box if generation fails.
@@ -4845,7 +4854,7 @@ async function handleCopyStyleFlow(inputField, opts = {}) {
   const wantsSlides = _shouldCopyCreateSlides(fromTypedText);
   const _rawCopyLanguageFormat = _getCopyLanguageFormat();
 
-  // @Copy & Refine: same restyle as Copy, but (1) AI chat wrapper text is dropped and
+  // Copy & Refine: same restyle as Copy, but (1) AI chat wrapper text is dropped and
   // (2) figures may be added. Canvas chip decides whether ILLUSTRATIONS are allowed —
   // it has to be read here, BEFORE the chips are cleared below.
   const isRefine = !!opts.refine;
@@ -5049,9 +5058,9 @@ async function handleCopyStyleFlow(inputField, opts = {}) {
 }
 
 // ============================================================
-// @COPY COMMAND (menu option): copy + restyle typed text or attached files
+// COPY COMMAND (menu option): copy + restyle typed text or attached files
 // ============================================================
-// @Copy uses typed text as source. @Copy & Refine prefers attached files and
+// Copy uses typed text as source. Copy & Refine prefers attached files and
 // treats any typed text as an optional instruction for those files.
 function isCopyTextModeSelected() {
   return (APP_STATE.decisionOptions || []).some(c => c.id === 'copy_text' || c.id === 'copy_refine');
@@ -5075,7 +5084,7 @@ async function handleCopyTextMode(inputField) {
     });
     return;
   }
-  // Plain @Copy: same file behaviour. With a file attached and an empty box (or only the
+  // Plain Copy: same file behaviour. With a file attached and an empty box (or only the
   // auto-filled "Copy" word) the attached file is the source. Genuinely typed text still
   // wins as the source, so typed-text Copy keeps working even if an old file is attached.
   const _copyMin = typeof COPY_TEXT_MIN_CHARS === 'number' ? COPY_TEXT_MIN_CHARS : 500;
@@ -5246,7 +5255,7 @@ function _hasAttachedFiles0() {
   return !!(APP_STATE.attachedFiles && Object.keys(APP_STATE.attachedFiles).length > 0);
 }
 
-// ===== @ADD PLACEMENT (where should the new material go?) =====
+// ===== ADD PLACEMENT (where should the new material go?) =====
 function _bnDigitsToEn(str) {
   return String(str || '').replace(/[\u09E6-\u09EF]/g, d => String(d.charCodeAt(0) - 0x09E6));
 }
@@ -6177,16 +6186,16 @@ async function _sendChatPromptInner() {
 
     // AI-DECISION ROUTING ONLY (2026-12-18): no keyword heuristics.
     // gemini-decision-2 reads the message + context (toggle, pending
-    // clarify, existing content, attachments, manual chip) and decides
+    // clarify, existing content, attachments, manual action) and decides
     // chat / create_pdf / create_slides / exam / edit / add /
     // convert_markdown. Decision unavailable = safe chat fallback.
-    // Legacy chat-mode chip auto-clear: it must never block creation.
+    // Legacy chat-mode state auto-clear: it must never block creation.
     APP_STATE.decisionOptions = (APP_STATE.decisionOptions || []).filter(c => c.id !== 'chat');
     const _manualMode = APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf';
     if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
     APP_STATE.pendingClarify = _validatePendingClarify(APP_STATE.pendingClarify);
     if (!APP_STATE.pendingClarify) { try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {} }
-    const _manualIntentChips = (APP_STATE.decisionOptions || [])
+    const _manualIntentOptions = (APP_STATE.decisionOptions || [])
       .filter(c => c.category === 'intent' && !c.autoRouted);
     const _mdEntries = Object.values(APP_STATE.attachedFiles || {})
       .filter(f => f && (f.kind === 'markdown' || (typeof paperlyIsMarkdownFile === 'function' && paperlyIsMarkdownFile(f.name))))
@@ -6205,7 +6214,7 @@ async function _sendChatPromptInner() {
         pendingOutline: APP_STATE.pendingPDFOutline ? 'create_pdf'
           : APP_STATE.pendingExamOutline ? 'exam'
           : (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ? 'create_slides' : null,
-        manualChip: [_manualIntentChips.map(c => c.id).join(', '), APP_STATE._starterKind ? 'starter:' + APP_STATE._starterKind : ''].filter(Boolean).join(', ') || null,
+        manualAction: [_manualIntentOptions.map(c => c.id).join(', '), APP_STATE._starterKind ? 'starter:' + APP_STATE._starterKind : ''].filter(Boolean).join(', ') || null,
         hasMarkdown: _mdEntries.length > 0,
         attachments: Object.values(APP_STATE.attachedFiles || {}).filter(Boolean).map(f => String(f.name || f.kind || 'file')).slice(0, 6),
         recentUser: (APP_STATE.chatHistory || []).filter(m => m && m.role === 'user').slice(-3).map(m => String(m.content || '').slice(0, 200)),
@@ -6255,13 +6264,13 @@ async function _sendChatPromptInner() {
     if (_autoIntent === 'create_slides' && _decision.explicitFormat === 'slides' && typeof setCreationMode === 'function') setCreationMode('slides');
     if (_autoIntent === 'create_pdf' && _decision.explicitFormat === 'pdf' && typeof setCreationMode === 'function') setCreationMode('pdf');
     if (_pendingIntent === 'create_slides' && typeof setCreationMode === 'function') setCreationMode('slides');
-    const _slideChip = _manualIntentChips.find(c => c.id === 'edit_slide' || c.id === 'custom_background');
-    const _useSlideChip = !!(_slideChip && ['edit', 'add'].includes(_autoIntent));
-    const _cmdId = _useSlideChip ? _slideChip.id
+    const _slideOption = _manualIntentOptions.find(c => c.id === 'edit_slide' || c.id === 'custom_background');
+    const _useSlideOption = !!(_slideOption && ['edit', 'add'].includes(_autoIntent));
+    const _cmdId = _useSlideOption ? _slideOption.id
       : ['chat', 'edit', 'add'].includes(_autoIntent) ? _autoIntent : 'create_pdf';
     // Preserve a manually picked chip (with its param, e.g. edit pages)
     // when the decision agrees with it; otherwise add the decided intent.
-    const _manualMatch = _manualIntentChips.find(c => c.id === _cmdId);
+    const _manualMatch = _manualIntentOptions.find(c => c.id === _cmdId);
     if (_manualMatch) {
       _manualMatch.autoRouted = true;
       APP_STATE.decisionOptions.push(_manualMatch);
@@ -6349,21 +6358,23 @@ async function _sendChatPromptInner() {
     // Fine-tune wizard: exactly ONCE per creation request. A clarify
     // answer (e.g. level), outline approval/revision, or any continuation
     // of the same request must never re-open it.
-    const _decisionSetupAfterClarify = !!(APP_STATE.pendingClarify && APP_STATE.pendingClarify.decisionNeedsSetup &&
-      !APP_STATE.pendingClarify.pdfSetupDone);
-    const _isSetupContinuation = !!((APP_STATE.pendingClarify && !_decisionSetupAfterClarify) || APP_STATE.pendingPDFOutline ||
+    // Fine-tune wizard is GUARANTEED once per fresh PDF creation request:
+    // clarify first if decision asked, then wizard, then outline/creation.
+    // Decision needsSetup=false can no longer skip it (Tamim: normal flow
+    // must always show clarify/wizard/outline step before creating).
+    const _setupAfterClarify = !!(APP_STATE.pendingClarify && !APP_STATE.pendingClarify.pdfSetupDone);
+    const _isSetupContinuation = !!(APP_STATE.pendingPDFOutline ||
       APP_STATE.pendingExamOutline ||
       (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ||
       (typeof _isTypedOutlineApproval === 'function' && _isTypedOutlineApproval(promptText) &&
         (APP_STATE.pendingPDFOutline || APP_STATE.pendingExamOutline)));
-    // Wizard-ও decision model-এর সিদ্ধান্তে: needsSetup বললেই fine-tune
-    // wizard দেখাবে; না বললে decision-এর inferred length/language-ই চলবে।
     if (!_continuesClarify && _decision.source === 'decision') APP_STATE._pdfSetupDoneChain = false;
-    if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !intentPayload.examDecision && !_decision.needsClarify && (_decision.hasTopic || _decisionSetupAfterClarify) &&
+    const _setupHasFiles = !!(APP_STATE.attachedFiles && Object.keys(APP_STATE.attachedFiles).length > 0);
+    if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !intentPayload.examDecision && !_decision.needsClarify && (_decision.hasTopic || _setupAfterClarify || _setupHasFiles) &&
+        !APP_STATE._pdfSetupDoneChain &&
         typeof paperlyPdfSetup === 'function') {
-      const _setup = (_decision.needsSetup || _decisionSetupAfterClarify)
-        ? await paperlyPdfSetup(promptText)
-        : { length: _decision.setupLength, language: _decision.setupLanguage };
+      const _setup = await paperlyPdfSetup(
+        (APP_STATE.pendingClarify && APP_STATE.pendingClarify.originalPrompt) || promptText);
       if (_setup==='cancel') return;
       APP_STATE._pdfSetupDoneChain = true;
       if (_setup) {
@@ -6972,7 +6983,7 @@ async function _sendChatPromptInner() {
             : { ok: false, message: 'Slide Studio module লোড হয়নি।' };
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
           if (slideEditResult && slideEditResult.ok) {
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `${slideEditResult.slideNumber} নম্বর Slide আপডেট হয়েছে। এই chip-টা pinned থাকবে — এই Slide-টা আরও edit করতে আরেকটা prompt পাঠাও, অথবা সাধারণ chat-এ ফিরতে "Edit Slide ${slideEditResult.slideNumber}" chip-টা সরিয়ে দাও।`);
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `${slideEditResult.slideNumber} নম্বর Slide আপডেট হয়েছে। এই option-টা pinned থাকবে — এই Slide-টা আরও edit করতে আরেকটা prompt পাঠাও, অথবা সাধারণ chat-এ ফিরতে "Edit Slide ${slideEditResult.slideNumber}" option-টা সরিয়ে দাও।`);
             if (typeof switchPreviewTab === 'function') switchPreviewTab('slides');
           } else {
             const reason = (slideEditResult && slideEditResult.message) ? slideEditResult.message : 'অজানা ত্রুটি।';
@@ -7024,7 +7035,7 @@ async function _sendChatPromptInner() {
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
           if (bgResult && bgResult.ok) {
             const scopeText = bgTarget === 'all' ? 'সব Slide-এ' : `${bgTarget} নম্বর Slide-এ`;
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `Custom background "${bgResult.label}" ${scopeText} প্রয়োগ করা হয়েছে। এই chip-টা pinned থাকবে — আরও বদলাতে আরেকটা বর্ণনা পাঠাও, অথবা সাধারণ chat-এ ফিরতে chip-টা সরিয়ে দাও।`);
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `Custom background "${bgResult.label}" ${scopeText} প্রয়োগ করা হয়েছে। এই option-টা pinned থাকবে — আরও বদলাতে আরেকটা বর্ণনা পাঠাও, অথবা সাধারণ chat-এ ফিরতে option-টা সরিয়ে দাও।`);
             if (typeof switchPreviewTab === 'function') switchPreviewTab('slides');
           } else {
             const reason = (bgResult && bgResult.message) ? bgResult.message : 'অজানা ত্রুটি।';

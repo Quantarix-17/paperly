@@ -4829,7 +4829,7 @@ function startSlideAIEdit(index) {
   }
   const ta = document.getElementById('chat-input-textarea');
   if (ta) { try { ta.focus(); } catch (_) { /* noop */ } }
-  if (typeof displayToastNotification === 'function') displayToastNotification(`AI-এর উত্তর এখন শুধু Slide ${slideNumber}-ই এডিট করবে। সাধারণ চ্যাটে ফিরতে chip-টা সরিয়ে দাও।`);
+  if (typeof displayToastNotification === 'function') displayToastNotification(`AI-এর উত্তর এখন শুধু Slide ${slideNumber}-ই এডিট করবে। সাধারণ চ্যাটে ফিরতে option-টা বন্ধ করো।`);
 }
 
 function buildSingleSlideEditSystemPrompt(outputLanguage) {
@@ -5140,7 +5140,7 @@ function startCustomSlideBackground() {
   if (ta) { try { ta.focus(); } catch (_) { /* noop */ } }
   const scopeText = target === 'all' ? 'সব Slide-এর জন্য' : `Slide ${target}-এর জন্য`;
   if (typeof displayToastNotification === 'function') {
-    displayToastNotification(`তুমি যেমন ব্যাকগ্রাউন্ড চাও লিখে পাঠাও — AI ${scopeText} ডিজাইন করে দেবে। সাধারণ চ্যাটে ফিরতে chip-টা সরিয়ে দাও।`);
+    displayToastNotification(`তুমি যেমন ব্যাকগ্রাউন্ড চাও লিখে পাঠাও — AI ${scopeText} ডিজাইন করে দেবে। সাধারণ চ্যাটে ফিরতে option-টা বন্ধ করো।`);
   }
 }
 

@@ -1,6 +1,6 @@
 // ========================================================================
 // INTENT STATE — AI decision routing-এর option carrier.
-// পুরোনো @ command system নেই: কোনো menu, chip বা keyword routing নেই।
+// কোনো command system নেই: কোনো command menu/chip বা keyword routing নেই।
 // gemini-decision-2 (js/decision-model.js) প্রতিটা message-এর intent
 // decide করে; এখানে শুধু সেই সিদ্ধান্তের option (intent/length/language/
 // visual/target) আর + menu থেকে বেছে নেওয়া Copy mode ধরে রাখা হয়।
@@ -140,54 +140,11 @@ function _getCurrentLanguageFormatId() {
   return cur || 'default';
 }
 
-function _syncCopyModeChip() {
-  let bar = document.getElementById('copy-mode-chip-bar');
-  if (!bar) {
-    bar = document.createElement('div');
-    bar.id = 'copy-mode-chip-bar';
-    const form = document.getElementById('chat-form');
-    if (form && form.parentNode) form.parentNode.insertBefore(bar, form);
-    else return;
-  }
-  const sel = (window.APP_STATE && window.APP_STATE.decisionOptions) || [];
-  const active = sel.find(c => c.id === 'copy_refine') || sel.find(c => c.id === 'copy_text');
-  bar.innerHTML = '';
-  bar.style.display = active ? '' : 'none';
-  if (!active) return;
-  const chip = document.createElement('span');
-  chip.className = 'copy-mode-chip';
-  const label = document.createElement('span');
-  label.textContent = active.id === 'copy_refine'
-    ? 'Copy & Refine mode — file বা লেখা পাঠাও'
-    : 'Copy mode — লেখা হুবহু সাজিয়ে দেবে';
-  const x = document.createElement('button');
-  x.type = 'button';
-  x.className = 'copy-mode-chip-remove';
-  x.textContent = '×';
-  x.setAttribute('aria-label', 'Copy mode বন্ধ করো');
-  x.title = 'Copy mode বন্ধ করো';
-  x.onclick = () => {
-    removeDecisionOption(active.id);
-    const ta = document.getElementById('chat-input-textarea');
-    if (ta) {
-      if (/^copy( & refine)?$/i.test(ta.value.trim())) ta.value = '';
-      ta.placeholder = 'Paperly-কে জিজ্ঞেস করো…';
-      ta.focus();
-    }
-    if (typeof displayToastNotification === 'function') displayToastNotification('Copy mode বন্ধ হলো');
-  };
-  chip.appendChild(label);
-  chip.appendChild(x);
-  bar.appendChild(chip);
-}
-window._syncCopyModeChip = _syncCopyModeChip;
 
 
-// Only the Copy mode chip is ever shown; intent/length/theme/format are
-// decided by the AI / header / setup wizard, never shown as chips.
-function renderDecisionOptions() {
-  try { _syncCopyModeChip(); } catch (_) { /* chip is best-effort */ }
-}
+// No mode chip is ever shown. Copy/Copy & Refine live in the + menu;
+// intent/length/theme/format are decided by the AI / header / wizard.
+function renderDecisionOptions() {}
 window.renderDecisionOptions = renderDecisionOptions;
 
 function handleChatInputChanged(ta, event) {
@@ -210,8 +167,8 @@ function buildIntentPayload() {
   const languageCmd = findCat('language');
   const visualCmd = findCat('visual');
 
-  // Page numbers come from BOTH the intent chip (the Edit:3 style param) and
-  // the Page target chip. The old code dropped the first page of the
+  // Page numbers come from BOTH the intent option (the Edit:3 style param) and
+  // the Page target option. The old code dropped the first page of the
   // Edit param (only nums.slice(1) was kept), so a single selected page
   // produced an empty page list and the page picker re-opened on send.
   const parsePages = str => (str || '').split(/[\s,]+/).map(n => parseInt(n, 10)).filter(n => Number.isInteger(n) && n > 0);
@@ -240,7 +197,7 @@ function buildIntentPayload() {
     pageNumbers: pageNumbers,
     editPages: ['edit', 'refine', 'refine_equation'].includes(intentCmd.id) ? pageNumbers.slice() : null,
     // true when Chat is switched on next to Add/Edit/Refine: the AI must
-    // only SUGGEST (no document change) and the chips stay pinned.
+    // only SUGGEST (no document change) and the options stay pinned.
     chatCompanion: !!(chatSelected && intentCmd.id !== 'chat'),
     // Focus slide for "Edit Slide N" (pencil in the thumbnail rail):
     // 1-based slide number, or null. Other slides may still be touched
@@ -343,7 +300,7 @@ function buildIntentInstructionText(intentPayload) {
 }
 
 // ============================================================
-// WINDOW EXPOSURE – Command Menu
+// WINDOW EXPOSURE
 // ============================================================
 
 window.buildIntentPayload = buildIntentPayload;
@@ -358,8 +315,9 @@ window.hasDocumentContent = hasDocumentContent;
 const PaperlyMenuPrefs = (function () {
   const KEY = 'paperly_menu_prefs_v1';
   let ready = false, restoring = false, pushTimer = null;
-  // Migration: পুরোনো @ command-এর saved state (commands/recents) মুছে ফেলো।
+  // Migration: পুরোনো saved command state মুছে ফেলো।
   try { localStorage.removeItem('atCommandRecents_v1'); } catch (_) {}
+  try { localStorage.removeItem('paperly_command_chips_v1'); } catch (_) {}
 
   function normalize(o) {
     o = (o && typeof o === 'object') ? o : {};

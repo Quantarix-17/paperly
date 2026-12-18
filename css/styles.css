@@ -1366,7 +1366,7 @@ html.dark #creation-mode-select,
   display: block !important;
 }
 
-/* ===== @ COMMAND MENU ===== */
+/* ===== chat input ===== */
 #sidebar { position: relative; }
 @keyframes shakeError {
   0%, 100% { transform: translateX(0); }
@@ -1380,108 +1380,10 @@ html.dark #creation-mode-select,
   box-shadow: 0 0 0 2px var(--danger-color) !important;
 }
 
-/* ---- Selected theme chip in the AI panel: only the square swatch{ padding: 5px 6px 5px 8px; gap: 5px; }
 
-.at-recent-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 6px 14px;
-  overflow-x: auto;
-}
-.at-recent-icon {
-  width: 15px;
-  height: 15px;
-  color: var(--text-secondary);
-  opacity: 0.6;
-  flex-shrink: 0;
-}
-.at-recent-icon svg { width: 14px !important; height: 14px !important; display: block !important; }
-.at-recent-chip {
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  background: transparent;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  padding: 5px 10px;
-  cursor: pointer;
-  transition: none;
-}
-.at-recent-chip:hover { background: var(--surface-hover); }
-.at-recent-chip:disabled { opacity: 0.4; cursor: not-allowed; }
-.at-modifier-label{
-  margin: 0 6px 8px;
-  color: var(--text-secondary);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
 
-.at-modifier-wrap { margin-top: 6px; }
-.at-modifier-row {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin: 0 6px 6px;
-}
-.at-modifier-chip {
-  font-size: 0.74rem;
-  font-weight: 600;
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1px dashed var(--border-color);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: transform 0.12s var(--ease), opacity 0.12s var(--ease);
-}
-.at-modifier-chip:hover { background: var(--surface-hover); }
-.at-modifier-chip.selected {
-  background: rgba(var(--ink-rgb),0.12);
-  border: 1px solid var(--primary-color);
-  color: var(--primary-color);
-}
-.dark .at-modifier-chip.selected {
-  background: rgba(var(--ink-rgb),0.16);
-  color: var(--primary-color);
-}
-.at-modifier-chip.disabled { opacity: 0.4; cursor: not-allowed; }
-.dark .at-modifier-chip:hover { background: rgba(255,255,255,0.08); }
 
-.at-question-count-control {
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
-  margin-left:auto;
-  flex:0 0 auto;
-  white-space:nowrap;
-}
-.at-question-count-control label {
-  font-size:.68rem;
-  color:var(--text-secondary);
-  font-weight:600;
-}
-.at-question-count-control input {
-  width:64px;
-  height:30px;
-  padding:4px 8px;
-  border:1px solid var(--border-color);
-  border-radius:var(--radius-sm);
-  background:var(--bg-color);
-  color:var(--text-primary);
-  font:700 .8rem var(--font-ui);
-  text-align:center;
-  outline:none;
-}
-.at-question-count-control input:focus {
-  border-color:var(--primary-color);
-  box-shadow:0 0 0 3px rgba(0,0,0,.12);
-  background:var(--surface-color);
-}
+
 #resize-handle {
   width: 5px;
   cursor: col-resize;
@@ -4209,7 +4111,6 @@ html.dark .ai-model-card.active,
   .pdf-preview-loading-status { max-width: 260px; font-size: .76rem; }
   button, .tool-btn, .tab-btn, .mobile-nav-btn, .icon-btn, .topbar-btn, .chat-suggestion-chip, .chat-message-action { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   #topbar, #tab-bar, #mobile-nav-bar, #editor-toolbar, #preview-tabs{ user-select: none; -webkit-user-select: none; }
-  .at-question-count-control input { min-height: 34px; width: 68px; font-size: 16px !important; }
   #topbar, #tab-bar, #sidebar, #preview-panel, .chat-message, .progress-card { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 
   /* Touch feedback: hover styles don't give a phone screen any tactile
@@ -7242,7 +7143,7 @@ html:where(:not(.editor-page-light)).dark .doc-page-canvas:where(:not(.pdf-expor
 }
 :is(html, html.dark) #sidebar #chat-form #send-message-btn.icon-btn.primary:hover { background: var(--accent-gradient) !important; }
 
-/* ---------- 7. @ command sheet / menus ---------- */
+/* ---------- 7. menus ---------- */
 :is(html, html.dark){
   background: var(--glass-bg-strong);
   border: 1px solid var(--glass-border);
@@ -7254,7 +7155,6 @@ html:where(:not(.editor-page-light)).dark .doc-page-canvas:where(:not(.pdf-expor
 :is(html, html.dark){ background: transparent; }
 :is(html, html.dark)
 :is(html, html.dark)
-:is(html, html.dark) .at-recent-chip,
 :is(html, html.dark)
 :is(html, html.dark)
 :is(html, html.dark){
@@ -7283,11 +7183,6 @@ html:where(:not(.editor-page-light)).dark .doc-page-canvas:where(:not(.pdf-expor
 :is(html, html.dark){ background: rgba(var(--ink-rgb), .08); }
 :is(html, html.dark){ color: var(--text-primary); }
 :is(html, html.dark){ color: var(--text-secondary); }
-:is(html, html.dark) .at-modifier-chip.selected {
-  background: rgba(var(--ink-rgb), .14);
-  border: 1px solid rgba(var(--ink-rgb), .5);
-  color: var(--text-primary);
-}
 :is(html, html.dark){
   background: var(--glass-bg-strong) !important;
   border: 1px solid var(--glass-border) !important;
@@ -8392,7 +8287,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 :is(html, html.dark) #sidebar #chat-form #chat-input-textarea { color: var(--text-primary); background: transparent; }
 :is(html, html.dark) #sidebar #chat-form #chat-input-textarea::placeholder { color: var(--text-secondary); }
 
-/* ---------- 7. @ command menu ---------- */
+/* ---------- 7. menus ---------- */
 :is(html, html.dark){
   background: var(--surface-strong);
   border: 1px solid var(--border-color);
@@ -8402,7 +8297,6 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 }
 :is(html, html.dark)
 :is(html, html.dark)
-:is(html, html.dark) .at-recent-chip,
 :is(html, html.dark)
 :is(html, html.dark)
 :is(html, html.dark){
@@ -8418,13 +8312,6 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 :is(html, html.dark)
 :is(html, html.dark)
 :is(html, html.dark)
-:is(html, html.dark) .at-modifier-chip.selected {
-  background: var(--primary-light) !important;
-  border-color: #2563EB !important;
-  color: var(--primary-color) !important;
-  box-shadow: none !important;
-}
-.dark :is( .at-modifier-chip.selected) { color: var(--accent-color) !important; border-color: #60A5FA !important; }
 :is(html, html.dark)
 :is(html, html.dark)
 :is(html, html.dark){ background: var(--primary-soft); }
@@ -8752,10 +8639,6 @@ html.editor-page-light .doc-page-canvas:not(.pdf-export-measure-page) {
 
 /* সব ক্লিকযোগ্য জিনিসে ৩০০ms ডাবল-ট্যাপ অপেক্ষা বন্ধ + তাৎক্ষণিক সাড়া */
 button, a, [role="button"], select, summary, label,
-.tool-btn, .tab-btn, .tab-item, .icon-btn, .topbar-btn, .mobile-nav-btn, .at-modifier-chip, .chat-suggestion-chip {
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
 button:active, .tool-btn:active, .icon-btn:active, .topbar-btn:active {
   transition-duration: 0.05s !important;
 }
@@ -9029,20 +8912,6 @@ body.paste-chip-modal-open { overflow: hidden; }
 /* Empty-state exam type choice */
 #starter-exam-types[hidden] { display:none !important; }
 #starter-exam-types { margin-top:10px; }
-/* Copy mode chip (একমাত্র visible mode chip) */
-#copy-mode-chip-bar { padding:8px 14px 0; flex:0 0 auto; }
-#copy-mode-chip-bar:empty { display:none; padding:0; }
-.copy-mode-chip {
-  display:inline-flex; align-items:center; gap:8px; max-width:100%;
-  padding:6px 6px 6px 12px; border-radius:999px; font-size:.82rem; font-weight:700;
-  border:1px solid var(--brand,#1d4ed8); color:var(--brand,#1d4ed8);
-  background:rgba(29,78,216,.07);
-}
-.copy-mode-chip-remove {
-  width:28px; height:28px; border:0; border-radius:50%; cursor:pointer;
-  background:transparent; color:inherit; font-size:1.05rem; line-height:1; flex:0 0 auto;
-}
-.copy-mode-chip-remove:hover { background:rgba(29,78,216,.14); }
 /* Paste chip: × বড় tap target, held badge */
 .paste-chip-remove { width:44px; height:44px; min-width:44px; font-size:1.25rem; }
 .paste-chip-held-badge {

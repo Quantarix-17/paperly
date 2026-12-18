@@ -1486,8 +1486,8 @@ function paperlyStarter(kind) {
     explain:        { mode: null,     hint: 'কী বুঝতে চাও লেখো…' }
   };
   var t = starters[kind] || starters.note;
-  // Clear any pinned intent chip (chat/copy/edit…) first: a starter tap
-  // is a fresh choice and must never be trapped by an old chip.
+  // Clear any pinned intent option (chat/copy/edit…) first: a starter tap
+  // is a fresh choice and must never be trapped by an old option.
   try {
     if (window.APP_STATE && Array.isArray(APP_STATE.decisionOptions)) {
       APP_STATE.decisionOptions = APP_STATE.decisionOptions.filter(function (c) { return c.category !== 'intent'; });
@@ -1665,7 +1665,7 @@ window.paperlyQuickCopy = function (id) {
   if (typeof setDecisionOption === 'function') {
     setDecisionOption({ id: id, category: 'intent', label: id, icon: id });
   }
-  // Copy mode chip-টা input-এর উপরে দেখাও (× দিয়ে বন্ধ করা যায়)।
+  // Copy mode: কোনো chip নয়, placeholder/toast দিয়েই বোঝানো হয়।
   if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
   var ta = document.getElementById('chat-input-textarea');
   if (ta) {
@@ -1763,7 +1763,7 @@ window.paperlyPdfSetup = function (promptText) {
         '<div style="background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);border-radius:18px;padding:18px;max-width:400px;width:100%;max-height:92dvh;overflow-y:auto;box-sizing:border-box;box-shadow:0 20px 60px rgba(0,0,0,.3)">' +
         (topic ? '<div style="font-weight:700;font-size:.98rem;line-height:1.45">' + esc(topic) + '</div>' +
           '<div style="font-size:.82rem;opacity:.65;margin:2px 0 8px">' + approxPages() + '</div>' : '') +
-        (hasSaved && i === 0
+        (i === 0
           ? '<button type="button" class="topbar-btn btn-primary" id="pps-saved" style="width:100%;margin-bottom:12px">আগের পছন্দেই বানাও</button>' : '') +
         '<div style="font-size:.82rem;opacity:.65">ধাপ ' + (i + 1) + ' / ' + steps.length + '</div>' +
         '<div style="font-weight:800;font-size:1.18rem;margin:6px 0 10px">' + st.title + '</div>' + opts +
