@@ -5172,9 +5172,10 @@ function _rePinIntentCommandForClarify(intentId) {
 // "write my own" just focuses the input so the user can type freely (their
 // typed answer still continues the SAME creation request, per the
 // APP_STATE.pendingClarify plumbing in sendChatPromptToAI()).
-function _setPendingClarifyState(intentId, originalPrompt, question, language = null) {
+function _setPendingClarifyState(intentId, originalPrompt, question, language = null, extra = null) {
   const existing = APP_STATE.pendingClarify;
-  const qaHistory = (existing && existing.intent === intentId) ? existing.qaHistory : [];
+  const qaHistory = (extra && Array.isArray(extra.qaHistory)) ? extra.qaHistory
+    : (existing && existing.intent === intentId) ? existing.qaHistory : [];
   const resolvedLanguage = language ||
     ((existing && existing.intent === intentId && existing.language) ? existing.language : null) ||
     (typeof detectOutputLanguage === 'function' ? detectOutputLanguage(originalPrompt || '') : 'en');
@@ -5186,9 +5187,26 @@ function _setPendingClarifyState(intentId, originalPrompt, question, language = 
     qaHistory,
     // Fine-tune wizard already ran for this request chain (before the
     // clarify/outline question) — never show it again on the answer.
-    pdfSetupDone: !!((existing && existing.pdfSetupDone) || APP_STATE._pdfSetupDoneChain)
+    pdfSetupDone: !!((existing && existing.pdfSetupDone) || APP_STATE._pdfSetupDoneChain),
+    // Exam: জানা উত্তর (ক্লাস/সংখ্যা/কাঠিন্য/OMR) clarify→outline→generation জুড়ে
+    // বহন হয়, যাতে উত্তর পাওয়া জিনিস আবার জিজ্ঞেস না হয়। examResume থাকলে
+    // উত্তরটা outline-এ না ফিরে সরাসরি generation-এ যায়।
+    examAnswers: (extra && extra.examAnswers)
+      || ((existing && existing.intent === intentId) ? existing.examAnswers : null) || null,
+    examResume: (extra && extra.examResume) || null
   };
   try { localStorage.setItem('paperly_pending_clarify', JSON.stringify(APP_STATE.pendingClarify)); } catch (_) {}
+}
+
+// Exam-এর জানা উত্তর তোলা/মেশানো — exam-library-এর parser-ই ব্যবহার হয়,
+// যাতে অনুরোধ, বেছে নেওয়া option আর outline revision সব একইভাবে পার্স হয়।
+function _examAnswersFrom(text, opts) {
+  try { return (typeof parseExamAnswers === 'function') ? parseExamAnswers(text || '', opts || {}) : {}; }
+  catch (_) { return {}; }
+}
+function _mergeExamAnswers() {
+  try { return (typeof mergeExamAnswers === 'function') ? mergeExamAnswers(...arguments) : Object.assign({}, ...arguments); }
+  catch (_) { return {}; }
 }
 
 function _hasAttachedFiles0() {
@@ -6143,6 +6161,16 @@ async function sendChatPromptToAI() {
     if (_isPendingClarifyContinuation && intentPayload) {
       intentPayload._clarificationAlreadyAnswered = true;
       intentPayload._clarificationAnswer = _clarifyRawAnswer;
+      const _pcDone = APP_STATE.pendingClarify;
+      intentPayload._clarifyRounds = (_pcDone && Array.isArray(_pcDone.qaHistory)) ? _pcDone.qaHistory.length : 1;
+      intentPayload._clarifyQaHistory = (_pcDone && _pcDone.qaHistory) || [];
+      // উত্তরটা (option লেখাসহ, যেমন "একাদশ-দ্বাদশ ২০টি") structured-ভাবে মনে রাখো
+      intentPayload.examAnswers = _mergeExamAnswers(
+        _examAnswersFrom(_pcDone && _pcDone.originalPrompt),
+        _pcDone && _pcDone.examAnswers,
+        _examAnswersFrom(_clarifyRawAnswer, { bareTi: true, strictOmr: /omr|ওএমআর/i.test((_pcDone && _pcDone.question) || '') })
+      );
+      if (_pcDone && _pcDone.examResume) intentPayload._examResume = _pcDone.examResume;
     }
     // "AI suggestions" switch OFF: never ask the clarifying question (the
     // option-button "suggestions"). Reusing the same marker makes every PDF /
@@ -6863,14 +6891,31 @@ async function sendChatPromptToAI() {
               fileContextString ? `ATTACHED SOURCE CONTEXT:\n${fileContextString}` : ''
             ].filter(Boolean).join('\n\n');
 
+        // জানা উত্তর: অনুরোধ + আগের clarify উত্তর থেকে। জানা জিনিস আবার
+        // জিজ্ঞেস করা যাবে না; এক রাউন্ড clarify হয়ে গেলে আর প্রশ্নই নয়।
+        const knownExamAnswers = _mergeExamAnswers(
+          _examAnswersFrom(basePrompt),
+          intentPayload && intentPayload.examAnswers,
+          _examAnswersFrom(intentPayload && intentPayload._clarificationAnswer, { bareTi: true })
+        );
         try {
           if (!isRevision && !intentPayload?._clarificationAlreadyAnswered) {
+            const knownList = [
+              knownExamAnswers.classLevel ? `class/level=${knownExamAnswers.classLevel}` : '',
+              knownExamAnswers.count ? `question count=${knownExamAnswers.count}` : '',
+              knownExamAnswers.difficulty ? `difficulty=${knownExamAnswers.difficulty}` : '',
+              knownExamAnswers.omr ? `OMR=${knownExamAnswers.omr}` : ''
+            ].filter(Boolean).join(', ');
             const decisionSystemPrompt =
               `You are the planning gate for an exam-generation workflow. ` +
               `Decide ONLY whether one short clarifying question is still needed before creating the exam outline. ` +
               `Do not write exam questions or the outline in this response.\n` +
-              `Conversation language: ${conversationLanguage}. ALL user-facing text in this response MUST be in ${conversationLanguage === 'bn' ? 'Bengali (বাংলা)' : 'English'} only.\n` +
-              `Ask ONE short question with 2 to 5 concrete options whenever class/level, subject scope, marks/time, question mix, MCQ count, creative/short-question mix, or OMR needs are still reasonably ambiguous. ` +
+              `Conversation language: ${conversationLanguage}. ALL user-facing text in this response MUST be in ${conversationLanguage === 'bn' ? 'Bengali (বাংলা)' : 'English'} only. In Bangla address the user as তুমি, never আপনি.\n` +
+              (knownList ? `ALREADY ANSWERED by the user (never ask about these again): ${knownList}.\n` : '') +
+              `This is the ONLY clarifying round: after it, anything still missing gets a sensible default (25 questions, mixed difficulty, OMR included) instead of another question. So prefer proceed unless class/level or subject scope is genuinely ambiguous and would change the whole paper. ` +
+              `Never ask about question count, difficulty, OMR or pages on their own — defaults cover those.\n` +
+              `If you ask, ask about ONE thing only, with 2 to 5 concrete options. ` +
+              `Class/level options must contain ONLY the class/level (e.g. "নবম-দশম (SSC)", "একাদশ-দ্বাদশ (HSC)") — NEVER bundle a question count, difficulty or OMR choice into a class option, and never ask class and count in the same question.\n` +
               `When sufficiently resolved, return proceed.\n` +
               `Respond ONLY as JSON: {"action":"clarify","question":"...","options":["..."]} OR {"action":"proceed"}. ` +
               `Never add a write-my-own option; the app adds that automatically.` +
@@ -6883,16 +6928,21 @@ async function sendChatPromptToAI() {
             await ensureMinimumThinkingDelay(decisionStartedAt);
             const decisionJson = safeParseAIJson(decisionResult?.content, null) || attemptRepairAndParse(decisionResult?.content || '');
             if (decisionJson && decisionJson.action === 'clarify' && decisionJson.question) {
-              return {
-                ok: false,
-                clarify: {
-                  question: String(decisionJson.question).trim(),
-                  options: Array.isArray(decisionJson.options) ? decisionJson.options.filter(o => typeof o === 'string' && o.trim()).slice(0, 5).map(o => o.trim()) : []
-                },
-                language: conversationLanguage,
-                isBn,
-                scope: examScope
-              };
+              // Deterministic guard: জানা জিনিস আবার জিজ্ঞেস / ক্লাস option-এ
+              // সংখ্যা বান্ডল — AI যাই লিখুক, এখানে ঠিক হয়ে যায়। null = proceed।
+              const clean = (typeof sanitizeExamClarify === 'function')
+                ? sanitizeExamClarify(String(decisionJson.question), decisionJson.options, knownExamAnswers)
+                : { question: String(decisionJson.question).trim(), options: Array.isArray(decisionJson.options) ? decisionJson.options.filter(o => typeof o === 'string' && o.trim()).slice(0, 5).map(o => o.trim()) : [] };
+              if (clean && clean.question) {
+                return {
+                  ok: false,
+                  clarify: clean,
+                  language: conversationLanguage,
+                  isBn,
+                  scope: examScope,
+                  examAnswers: knownExamAnswers
+                };
+              }
             }
           }
 
@@ -6932,6 +6982,8 @@ async function sendChatPromptToAI() {
             isBn,
             resolvedPrompt: basePrompt,
             scope: examScope,
+            examAnswers: _mergeExamAnswers(knownExamAnswers,
+              isRevision ? _examAnswersFrom(promptText, { bareTi: true }) : null),
             outlineNote: isRevision ? scopeTxt.outlineUpdated : scopeTxt.outlineFresh
           };
         } catch (e) {
@@ -6948,11 +7000,15 @@ async function sendChatPromptToAI() {
           (_isExamLikeRequest(promptText) || APP_STATE.pendingExamOutline)) {
         const pendingExamOutline = APP_STATE.pendingExamOutline;
         const isOutlineApproval = !!(pendingExamOutline && pendingExamOutline.approveNow);
+        // Generation ধাপে clarify এলে (যেমন বিষয় জানা নেই) উত্তরটা নতুন outline
+        // না বানিয়ে সরাসরি generation-এ ফেরে — অনুমোদিত outline/উত্তর অক্ষত থাকে।
+        const examResume = (!isOutlineApproval && intentPayload._examResume) ? intentPayload._examResume : null;
 
-        if (pendingExamOutline && isOutlineApproval) {
-          const approvedOutline = _normalizeExamOutline(pendingExamOutline.outline);
+        if ((pendingExamOutline && isOutlineApproval) || examResume) {
+          const _approvedSrc = examResume || pendingExamOutline;
+          const approvedOutline = _normalizeExamOutline(_approvedSrc.outline);
           if (!approvedOutline) {
-            const _examLostBn = pendingExamOutline.language === 'bn' || _getCreationConversationLanguage(intentPayload, pendingExamOutline.originalPrompt || promptText) === 'bn';
+            const _examLostBn = _approvedSrc.language === 'bn' || _getCreationConversationLanguage(intentPayload, _approvedSrc.originalPrompt || _approvedSrc.approvedPrompt || promptText) === 'bn';
             APP_STATE.pendingExamOutline = null;
             if (loadingElement && loadingElement.isConnected) loadingElement.remove();
             APP_STATE.isAIGenerating = false;
@@ -6962,15 +7018,30 @@ async function sendChatPromptToAI() {
             return;
           }
 
-          const approvedPrompt = pendingExamOutline.resolvedPrompt || pendingExamOutline.originalPrompt || promptText;
-          const examLanguage = pendingExamOutline.language || _getCreationConversationLanguage(intentPayload, approvedPrompt);
-          const examScope = pendingExamOutline.scope || _detectExamScope(approvedPrompt) || 'exam';
+          const approvedPrompt = (_approvedSrc.approvedPrompt || _approvedSrc.resolvedPrompt || _approvedSrc.originalPrompt || promptText)
+            + (examResume ? `\n\n[Clarification already given — use this to resolve the request now]\nQ: ${examResume.clarifyQuestion || ''}\nA: ${_clarifyRawAnswer}` : '');
+          const examLanguage = _approvedSrc.language || _getCreationConversationLanguage(intentPayload, approvedPrompt);
+          const examScope = _approvedSrc.scope || _detectExamScope(approvedPrompt) || 'exam';
+          // জানা উত্তর চূড়ান্তভাবে মেশাও: outline ধাপের + clarify উত্তরের।
+          // এগুলো generation-এ গেলে আর কোনো প্রশ্ন করা হয় না (default বাকিটা)।
+          const examAnswers = _mergeExamAnswers(
+            _examAnswersFrom(approvedPrompt),
+            _approvedSrc.examAnswers,
+            intentPayload.examAnswers
+          );
+          intentPayload.examAnswers = examAnswers;
           const examScopeTxt = _examScopeText(examScope, examLanguage === 'bn');
           intentPayload.examScope = examScope;
           intentPayload.omrOnly = examScope === 'omr';
           intentPayload.questionsOnly = examScope === 'questions';
           const _scopeDirective = _examScopeDirective(examScope);
-          const examPrompt = `${approvedPrompt}${_scopeDirective ? `\n\n${_scopeDirective}` : ''}\n\n[APPROVED ${examScope === 'omr' ? 'OMR' : 'EXAM'} OUTLINE — follow this structure exactly]\n${_formatExamOutlineForPrompt(approvedOutline)}\n\n[CONVERSATION LANGUAGE — all user-facing questions, instructions, and exam content should follow this language unless the user explicitly requested another language: ${examLanguage === 'bn' ? 'Bengali (বাংলা)' : 'English'}]`;
+          const _resolvedLine = [
+            examAnswers.classLevel ? `class/level: ${examAnswers.classLevel}` : '',
+            examAnswers.count ? `question count: ${examAnswers.count}` : '',
+            examAnswers.difficulty ? `difficulty: ${examAnswers.difficulty}` : '',
+            examAnswers.omr ? `OMR: ${examAnswers.omr}` : ''
+          ].filter(Boolean).join('; ');
+          const examPrompt = `${approvedPrompt}${_scopeDirective ? `\n\n${_scopeDirective}` : ''}${_resolvedLine ? `\n\n[RESOLVED EXAM SETTINGS — already decided by the user, use exactly these and never ask again: ${_resolvedLine}]` : ''}\n\n[APPROVED ${examScope === 'omr' ? 'OMR' : 'EXAM'} OUTLINE — follow this structure exactly]\n${_formatExamOutlineForPrompt(approvedOutline)}\n\n[CONVERSATION LANGUAGE — all user-facing questions, instructions, and exam content should follow this language unless the user explicitly requested another language: ${examLanguage === 'bn' ? 'Bengali (বাংলা)' : 'English'}]`;
           intentPayload.examOutlineApproved = true;
           intentPayload.examOutline = approvedOutline;
           intentPayload.conversationLanguage = examLanguage;
@@ -6981,14 +7052,27 @@ async function sendChatPromptToAI() {
           const examResult = typeof generateExamPaper === 'function'
             ? await generateExamPaper(promptText, fileContextString, modelsUsed, intentPayload, {
                 isEmptyCanvas: isEmptyCanvasForStep,
-                isReplace: /(replace|rewrite|start over|নতুন করে|মুছে ফেলে|পুনরায় লিখ)/i.test(promptText)
+                isReplace: /(replace|rewrite|start over|নতুন করে|মুছে ফেলে|পুনরায় লিখ)/i.test(promptText),
+                examAnswers,
+                examScope,
+                outlineApproved: true,
+                clarifyRounds: Math.max(intentPayload._clarifyRounds || 0, _approvedSrc.clarifyRounds || 0)
               })
             : { ok: false, message: 'Exam Library module লোড হয়নি।' };
           if (examResult && examResult.clarify) await ensureMinimumThinkingDelay(examStartedAt);
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide && !(examResult && examResult.ok)) ProgressUI.hide();
           if (examResult && examResult.clarify) {
-            _setPendingClarifyState('create_pdf', approvedPrompt, examResult.clarify.question, examLanguage);
+            _setPendingClarifyState('create_pdf', approvedPrompt, examResult.clarify.question, examLanguage, {
+              examAnswers,
+              qaHistory: intentPayload._clarifyQaHistory || [],
+              examResume: {
+                outline: approvedOutline, approvedPrompt, scope: examScope,
+                clarifyQuestion: examResult.clarify.question,
+                language: examLanguage, examAnswers,
+                clarifyRounds: Math.max(intentPayload._clarifyRounds || 0, _approvedSrc.clarifyRounds || 0)
+              }
+            });
             _rePinIntentCommandForClarify('create_pdf');
             appendClarifyMessageToUI(examResult.clarify.question, examResult.clarify.options);
           } else if (examResult && examResult.ok) {
@@ -7026,6 +7110,7 @@ async function sendChatPromptToAI() {
               scope: revisionResult.scope || pendingExamOutline.scope || 'exam',
               language: revisionResult.language || pendingExamOutline.language,
               resolvedPrompt: revisionResult.resolvedPrompt || pendingExamOutline.resolvedPrompt || pendingExamOutline.originalPrompt,
+              examAnswers: _mergeExamAnswers(pendingExamOutline.examAnswers, revisionResult.examAnswers),
               approveNow: false
             };
             APP_STATE.pendingClarify = null;
@@ -7057,7 +7142,9 @@ async function sendChatPromptToAI() {
         if (loadingElement && loadingElement.isConnected) loadingElement.remove();
         if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
         if (outlineResult && outlineResult.clarify) {
-          _setPendingClarifyState('create_pdf', _clarifyOriginalPromptForThisTurn, outlineResult.clarify.question, outlineResult.language || _getCreationConversationLanguage(intentPayload, _clarifyOriginalPromptForThisTurn));
+          _setPendingClarifyState('create_pdf', _clarifyOriginalPromptForThisTurn, outlineResult.clarify.question, outlineResult.language || _getCreationConversationLanguage(intentPayload, _clarifyOriginalPromptForThisTurn), {
+            examAnswers: _mergeExamAnswers(_examAnswersFrom(_clarifyOriginalPromptForThisTurn), outlineResult.examAnswers, intentPayload.examAnswers)
+          });
           _rePinIntentCommandForClarify('create_pdf');
           appendClarifyMessageToUI(outlineResult.clarify.question, outlineResult.clarify.options);
         } else if (outlineResult && outlineResult.outline) {
@@ -7069,6 +7156,8 @@ async function sendChatPromptToAI() {
             isBn: outlineResult.isBn,
             scope: outlineResult.scope || 'exam',
             language: outlineResult.language || _getCreationConversationLanguage(intentPayload, _clarifyOriginalPromptForThisTurn),
+            examAnswers: _mergeExamAnswers(_examAnswersFrom(_clarifyOriginalPromptForThisTurn), outlineResult.examAnswers, intentPayload.examAnswers),
+            clarifyRounds: intentPayload._clarifyRounds || 0,
             approveNow: false
           };
           _rePinIntentCommandForClarify('create_pdf');

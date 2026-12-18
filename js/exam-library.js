@@ -1,6 +1,11 @@
 // ========================================================================
 // EXAM LIBRARY — MCQ + OMR (Compact / Classic / Grid 2×2 / Auto)
 // ------------------------------------------------------------------------
+// v1.9.0:
+//   • ★ Clarify উত্তর মনে থাকে: planner-এর AI প্রশ্নের উত্তর (ক্লাস/সংখ্যা/কাঠিন্য/OMR) option
+//     লেখা থেকেও পার্স হয় (বাংলা সংখ্যাসহ), outline অনুমোদনের পর আর জিজ্ঞেস করা হয় না।
+//     এক রাউন্ডের বেশি clarify নয় — বাকিটা sensible default (২৫ প্রশ্ন, মিশ্র, OMR auto)।
+//     ক্লাসের option-এ প্রশ্নসংখ্যা বান্ডল করা যাবে না (sanitizeExamClarify)।
 // v1.8.1:
 //   • ★ OMR: চাওয়া সবগুলো ঘর অবশ্যই পেজে বসে (fitOmrBlock — আসল রেন্ডারে মেপে কলাম/বাবল ঠিক করে;
 //     আগের মতো ঘরের সংখ্যা কমে না, নিচের সারি কেটেও যায় না)। শুধু-OMR সীমা ৬০০।
@@ -18,7 +23,7 @@
   const root = (typeof window !== 'undefined') ? window : globalThis;
 
   const EXAM_LIBRARY = {
-    version: '1.8.1',
+    version: '1.9.0',
     enabled: true,
 
     detect: {
@@ -78,6 +83,9 @@
       includeAnswerKey: false,
       questionsPerPageEstimate: { first: 20, other: 26 },
       countOptionFractions: [0.5, 0.75, 1, 1.25],
+      defaultCount: 25,          // এক রাউন্ড clarify-এর পরও সংখ্যা অজানা থাকলে (BD MCQ স্ট্যান্ডার্ড)
+      defaultOmrOnlyCount: 50,   // শুধু-OMR-এ সংখ্যা অজানা থাকলে
+      defaultDifficulty: 'mixed',
       omrOnlyPerPage: { compact: 100, full: 50, grid: 100 }
     },
 
@@ -415,17 +423,55 @@
     return EXAM_LIBRARY.detect.patterns.some(p => { try { return new RegExp(p, 'i').test(t); } catch (_) { return false; } });
   }
 
+  // সব [Clarification already given ...] ব্লক থেকে Q/A জোড়া তোলে (একাধিক ব্লক থাকলেও)।
+  // আগের সংস্করণ শুধু প্রথম ব্লক দেখত, আর planner-এর AI-লেখা প্রশ্ন (যেমন
+  // "কোন ক্লাসের জন্য এবং কতটি MCQ?") কোনো known key-তে মিলত না বলে উত্তরটা
+  // ("একাদশ-দ্বাদশ ২০টি") পুরোপুরি হারিয়ে যেত — তারপর outline অনুমোদনের পর
+  // আবার "মোট কতটি প্রশ্ন তৈরি করব?" জিজ্ঞেস হতো। এখন প্রতিটি উত্তর generic-ভাবে
+  // পার্স হয় (parseExamAnswers), key মিলুক বা না মিলুক।
   function splitClarification(promptText) {
     const text = String(promptText || '');
-    const idx = text.indexOf('[Clarification already given');
+    const marker = '[Clarification already given';
+    const idx = text.indexOf(marker);
     if (idx < 0) return { original: text.trim(), pairs: [] };
     const original = text.slice(0, idx).trim();
-    const tail = text.slice(idx).replace(/^\[[^\]]*\]\s*/, '');
     const pairs = [];
-    const re = /Q:\s*([\s\S]*?)\nA:\s*([\s\S]*?)(?=\nQ:|$)/g;
-    let m;
-    while ((m = re.exec(tail))) pairs.push({ q: m[1].trim(), a: m[2].trim() });
+    let rest = text.slice(idx);
+    while (rest) {
+      const head = rest.match(/^\[Clarification already given[^\]]*\]\s*/);
+      if (!head) break;
+      rest = rest.slice(head[0].length);
+      const nextIdx = rest.indexOf(marker);
+      let block = nextIdx >= 0 ? rest.slice(0, nextIdx) : rest;
+      // ব্লকের পরে আসা system অংশ ([APPROVED OUTLINE], [SCOPE], standing instruction)
+      // শেষ উত্তরের অংশ নয় — কেটে ফেলো।
+      const cut = block.search(/\n\s*(?:\[(?:APPROVED|SCOPE|CONVERSATION|RESOLVED)|=== STANDING INSTRUCTION)/);
+      if (cut >= 0) block = block.slice(0, cut);
+      const re = /Q:\s*([\s\S]*?)\nA:\s*([\s\S]*?)(?=\nQ:|$)/g;
+      let m;
+      while ((m = re.exec(block))) {
+        const q = m[1].trim(), a = m[2].trim();
+        if (q || a) pairs.push({ q, a });
+      }
+      rest = nextIdx >= 0 ? rest.slice(nextIdx) : '';
+    }
     return { original, pairs };
+  }
+
+  // System ব্লক ([APPROVED ... OUTLINE], [SCOPE ...], standing instruction ইত্যাদি)
+  // বাদ দিয়ে শুধু ব্যবহারকারীর আসল অনুরোধের লেখা — যাতে ওই ব্লকের সংখ্যা/শব্দ
+  // ভুল করে প্রশ্নসংখ্যা বা ক্লাস হিসেবে পার্স না হয়।
+  function stripSystemBlocks(text) {
+    let t = String(text || '');
+    const cut = t.search(/\n\s*(?:\[(?:APPROVED|SCOPE|CONVERSATION|RESOLVED|Clarification)|=== STANDING INSTRUCTION)/);
+    if (cut >= 0) t = t.slice(0, cut);
+    return t.trim();
+  }
+
+  function approvedOutlineText(text) {
+    const t = String(text || '');
+    const m = t.match(/\[APPROVED[^\]]*OUTLINE[^\]]*\]([\s\S]*?)(?=\n\s*(?:\[(?:SCOPE|CONVERSATION|RESOLVED|Clarification)|=== STANDING INSTRUCTION)|$)/);
+    return m ? m[1].trim() : '';
   }
 
   function clarifyKeyOfQuestion(q) {
@@ -471,7 +517,7 @@
     // পরিষ্কার অস্বীকার
     if (/(?:ওএমআর|ওমআর|omr)\s*(?:ছাড়া|ছাড়াই|লাগবে\s*না|লাগবেনা|দরকার\s*নেই|বাতিল|নয়)|\b(?:without|no)\s*omr\b|ছাড়া\s*(?:ওএমআর|omr)/i.test(t)) return 'none';
     if (strictStart) {
-      if (/^(?:না\b|না,|না |no\b|n\b|ছাড়া|লাগবে\s*না)/i.test(t)) return 'none';
+      if (/^(?:না(?=$|[\s,।.!])|no\b|n\b|ছাড়া|লাগবে\s*না)/i.test(t)) return 'none';
       if (/^(?:হ্যাঁ|হ্যা|হাঁ|yes|y\b|যুক্ত|চাই)/i.test(t)) return 'auto';
     }
     if (/ওএমআর|ওমআর|\bomr\b/i.test(t)) return 'auto';
@@ -486,6 +532,130 @@
     return null;
   }
 
+  // ---------- ক্লাস/স্তর পার্স (অনুরোধ, option লেখা, উত্তর — সব জায়গা থেকে) ----------
+  const BN_ORDINALS = { 'ষষ্ঠ': 6, 'সপ্তম': 7, 'অষ্টম': 8, 'নবম': 9, 'দশম': 10, 'একাদশ': 11, 'দ্বাদশ': 12 };
+  function parseClassLevel(text) {
+    const t = String(text || '');
+    if (!t.trim()) return undefined;
+    if (/একাদশ\s*[-–—ওএবং,]\s*দ্বাদশ|দ্বাদশ\s*[-–—ওএবং,]\s*একাদশ|\bhsc\b|এইচএসসি|উচ্চ\s*মাধ্যমিক/i.test(t)) return 'একাদশ-দ্বাদশ (HSC)';
+    if (/নবম\s*[-–—ওএবং,]\s*দশম|দশম\s*[-–—ওএবং,]\s*নবম|\bssc\b|এসএসসি|মাধ্যমিক(?!\s*ও\s*উচ্চ)/i.test(t)) return 'নবম-দশম (SSC)';
+    if (/ভর্তি\s*পরীক্ষা|admission/i.test(t)) return 'ভর্তি পরীক্ষা';
+    if (/বিসিএস|\bbcs\b/i.test(t)) return 'বিসিএস';
+    if (/জেএসসি|\bjsc\b/i.test(t)) return 'জেএসসি';
+    if (/প্রাইমারি|primary/i.test(t)) return 'প্রাইমারি';
+    if (/বিশ্ববিদ্যালয়|university/i.test(t)) return 'বিশ্ববিদ্যালয়';
+    const ascii = toAsciiDigits(t);
+    let m = ascii.match(/\bclass\s*[-:]?\s*(\d{1,2})\b/i) || ascii.match(/(\d{1,2})\s*(?:ম|র্থ|তম)?\s*শ্রেণি/);
+    if (m) { const n = parseInt(m[1], 10); if (n >= 1 && n <= 12) return `${fmtNum(n, 'bn')}ম শ্রেণি`; }
+    m = t.match(/(ষষ্ঠ|সপ্তম|অষ্টম|নবম|দশম|একাদশ|দ্বাদশ)\s*শ্রেণি/);
+    if (m) return `${m[1]} শ্রেণি`;
+    // একক ক্রমবাচক শব্দ ("দশম") — শুধু অধ্যায়ের প্রসঙ্গ না থাকলে ক্লাস ধরা হয়
+    // (option/উত্তরে "দশম" মানেই ক্লাস; "দশম অধ্যায়" মানে chapter)।
+    if (!/অধ্যায়|chapter/i.test(t)) {
+      m = t.match(/(ষষ্ঠ|সপ্তম|অষ্টম|নবম|দশম|একাদশ|দ্বাদশ)(?![\u0980-\u09FF])/);
+      if (m) return `${m[1]} শ্রেণি`;
+    }
+    return undefined;
+  }
+
+  // ---------- প্রশ্নসংখ্যা পার্স (বাংলা সংখ্যা + শব্দ-সংখ্যা) ----------
+  const BN_COUNT_WORDS = { 'দশ': 10, 'পনেরো': 15, 'পনের': 15, 'বিশ': 20, 'পঁচিশ': 25, 'পচিশ': 25, 'ত্রিশ': 30, 'পঁয়ত্রিশ': 35, 'চল্লিশ': 40, 'পঞ্চাশ': 50, 'ষাট': 60, 'সত্তর': 70, 'আশি': 80, 'নব্বই': 90, 'একশো': 100, 'একশ': 100 };
+  // opts.bareTi: option/উত্তরের লেখায় শুধু "২০টি" থাকলেও সংখ্যা ধরা হয়
+  // ("একাদশ-দ্বাদশ ২০টি")। আসল অনুরোধে bare "৩টি অধ্যায়" যেন ভুল না হয়,
+  // সেখানে প্রশ্ন/MCQ শব্দের পাশে থাকা বাধ্যতামূলক।
+  function parseCountFromText(text, opts) {
+    const bareTi = !!(opts && opts.bareTi);
+    const t = toAsciiDigits(String(text || ''));
+    if (!t.trim()) return undefined;
+    // নোট: বাংলা শব্দের পরে \b মেলে না (JS-এ বাংলা \w নয়) — তাই \b নয়
+    let m = t.match(/(\d+)\s*(?:টি|টা)?\s*(?:প্রশ্ন|এমসিকিউ|বহুনির্বাচনি|mcqs?|questions?)(?![a-z])/i)
+      || t.match(/(?:প্রশ্ন(?:\s*সংখ্যা)?|এমসিকিউ|mcqs?|questions?|মোট|total)\s*[:：\-=]?\s*(\d+)\s*(?:টি|টা)?/i);
+    if (!m && bareTi) m = t.match(/(\d+)\s*(?:টি|টা)(?!\s*(?:পেজ|পৃষ্ঠা|পাতা|অধ্যায়|বিষয়|সেকশন|অংশ|ঘণ্টা|মিনিট|মার্ক|নম্বর))/);
+    if (m) { const n = parseInt(m[1], 10); if (n >= 1 && n <= 600) return n; }
+    const words = Object.keys(BN_COUNT_WORDS).sort((a, b) => b.length - a.length).join('|');
+    m = t.match(new RegExp(`(${words})\\s*(?:টি|টা)?\\s*(?:প্রশ্ন|এমসিকিউ|mcqs?|questions?)`, 'i'));
+    if (!m && bareTi) m = t.match(new RegExp(`(${words})\\s*(?:টি|টা)(?!\\s*(?:পেজ|পৃষ্ঠা|অধ্যায়|বিষয়))`, 'i'));
+    if (m) return BN_COUNT_WORDS[m[1]];
+    return undefined;
+  }
+
+  function parsePagesFromText(text) {
+    const t = toAsciiDigits(String(text || ''));
+    const m = t.match(/(\d+)\s*(?:পেজ|পৃষ্ঠা|পাতা|pages?|pgs?\b)/i);
+    if (m) return parseInt(m[1], 10);
+    const w = String(text || '').match(/(এক|দুই|তিন|চার|পাঁচ|ছয়|সাত|আট)\s*(?:পেজ|পৃষ্ঠা|পাতা)/);
+    return w ? BN_WORD_NUMS[w[1]] : undefined;
+  }
+
+  // যেকোনো লেখা (অনুরোধ / বেছে নেওয়া option / clarify উত্তর / outline revision)
+  // থেকে exam-এর জানা উত্তরগুলো তোলে। শুধু পাওয়া ক্ষেত্রগুলোই থাকে — তাই
+  // merge করলে আগের জানা উত্তর কখনো মুছে যায় না, নতুনটা পুরোনোটাকে বদলায়।
+  function parseExamAnswers(text, opts) {
+    const o = opts || {};
+    const t = String(text || '');
+    const out = {};
+    const cls = parseClassLevel(t); if (cls) out.classLevel = cls;
+    const count = parseCountFromText(t, { bareTi: !!o.bareTi }); if (count) out.count = count;
+    const diff = parseDifficulty(t); if (diff) out.difficulty = diff;
+    const omr = parseOmrChoice(t, !!o.strictOmr); if (omr !== undefined) out.omr = omr;
+    const pages = parsePagesFromText(t); if (pages) out.pages = pages;
+    const cw = parseCreateWhat(t); if (cw) out.createWhat = cw;
+    return out;
+  }
+
+  function mergeExamAnswers() {
+    const out = {};
+    for (const part of arguments) {
+      if (!part || typeof part !== 'object') continue;
+      for (const k of ['classLevel', 'count', 'difficulty', 'omr', 'pages', 'createWhat']) {
+        if (part[k] !== undefined && part[k] !== null && part[k] !== '') out[k] = part[k];
+      }
+    }
+    return out;
+  }
+
+  // Planner-এর AI clarify-কে নিরাপদ করে:
+  //  • ক্লাসের option-এ প্রশ্নসংখ্যা বান্ডল থাকলে সংখ্যাটা ছেঁটে শুধু ক্লাস রাখে
+  //  • ক্লাস+সংখ্যা একসাথে জিজ্ঞেস করলে শুধু ক্লাস জিজ্ঞেস করে (সংখ্যা পরে একবার,
+  //    অজানা থাকলে; জানা থাকলে আর জিজ্ঞেসই করে না)
+  //  • জানা জিনিস আবার জিজ্ঞেস করলে null ফেরত দেয় = proceed (default দিয়ে এগোও)
+  function sanitizeExamClarify(question, options, known) {
+    const k = known || {};
+    const q = String(question || '').trim();
+    let opts = (Array.isArray(options) ? options : []).filter(o => typeof o === 'string' && o.trim()).map(o => o.trim());
+    if (!q) return null;
+    const asksClass = /ক্লাস|শ্রেণি|class|level|স্তর/i.test(q);
+    const asksCount = /কতটি|কয়টি|কতগুলো|কত\s*প্রশ্ন|how\s*many|সংখ্যা/i.test(q);
+    if (asksClass && asksCount) {
+      if (k.classLevel && k.count) return null;
+      if (k.classLevel) {
+        return { question: 'মোট কতটি প্রশ্ন তৈরি করব?', options: ['২০টি প্রশ্ন', '২৫টি প্রশ্ন', '৩০টি প্রশ্ন', '৫০টি প্রশ্ন'] };
+      }
+      opts = opts.map(o => o
+        .replace(/[,،\-–—]?\s*[০-৯\d]+\s*(?:টি|টা)?\s*(?:প্রশ্ন|এমসিকিউ|mcqs?|questions?)?/gi, '')
+        .replace(/\s+/g, ' ').replace(/[\s,،\-–—]+$/, '').trim())
+        .filter(Boolean);
+      opts = [...new Set(opts)];
+      if (opts.length < 2) opts = ['নবম-দশম (SSC)', 'একাদশ-দ্বাদশ (HSC)', 'ভর্তি পরীক্ষা', 'বিসিএস'];
+      return { question: 'কোন ক্লাসের জন্য পরীক্ষাটা তৈরি করব?', options: opts.slice(0, 5) };
+    }
+    if (asksClass) {
+      if (k.classLevel) return null;
+      opts = opts.map(o => o
+        .replace(/[,،\-–—]?\s*[০-৯\d]+\s*(?:টি|টা)\s*(?:প্রশ্ন|এমসিকিউ|mcqs?|questions?)?/gi, '')
+        .replace(/\s+/g, ' ').replace(/[\s,،\-–—]+$/, '').trim())
+        .filter(Boolean);
+      return { question: q, options: [...new Set(opts)].slice(0, 5) };
+    }
+    if (asksCount) {
+      if (k.count) return null;
+      const counts = [...new Set(opts.map(o => parseCountFromText(o, { bareTi: true })).filter(Boolean))];
+      if (counts.length >= 2) opts = counts.map(n => `${fmtNum(n, 'bn')}টি প্রশ্ন`);
+      return { question: q, options: opts.slice(0, 5) };
+    }
+    return { question: q, options: opts.slice(0, 5) };
+  }
+
   function parseTopicWords(text) {
     let t = ' ' + toAsciiDigits(String(text || '')).toLowerCase() + ' ';
     const fillers = EXAM_LIBRARY.detect.topicFillerWords.slice().sort((a, b) => b.length - a.length);
@@ -497,74 +667,118 @@
   function parseExamRequest(promptText, opts) {
     const o = opts || {};
     const { original, pairs } = splitClarification(promptText);
+    // আসল অনুরোধ = system ব্লক ছাড়া অংশ; outline আলাদা করে fallback হিসেবে।
+    const requestText = stripSystemBlocks(original);
+    const outlineText = approvedOutlineText(promptText);
     const spec = {
       promptText: String(promptText || ''),
-      original,
-      lang: hasBengali(original) ? 'bn' : 'en',
+      original: requestText,
+      lang: hasBengali(requestText) ? 'bn' : 'en',
       isEmptyCanvas: !!o.isEmptyCanvas,
       isReplace: !!o.isReplace,
       hasAttachment: !!o.hasAttachment,
-      topicAnswer: ''
+      topicAnswer: '',
+      // কত রাউন্ড clarify ইতিমধ্যে উত্তর পেয়েছে + outline অনুমোদিত কি না —
+      // এক রাউন্ডের পর আর প্রশ্ন নয়, default দিয়ে এগোনো হয় (nextClarification)।
+      clarifyRounds: Math.max(pairs.length, o.clarifyRounds || 0),
+      outlineApproved: !!o.outlineApproved || !!outlineText
     };
-    const orig = toAsciiDigits(original);
+    const orig = toAsciiDigits(requestText);
 
-    spec.omrOnly = isOmrOnlyRequest(original);
+    spec.omrOnly = o.examScope === 'omr' ? true
+      : (o.examScope === 'questions' || o.examScope === 'exam') ? false
+      : isOmrOnlyRequest(requestText);
+    if (o.examScope === 'questions') spec.createWhat = 'questionsOnly';
+    if (o.examScope === 'exam') spec.createWhat = 'questionsPlusOmr';
 
-    let m = orig.match(/(\d+)\s*(?:পেজ|পৃষ্ঠা|পাতা|pages?|pgs?\b)/i);
-    if (m) spec.pages = parseInt(m[1], 10);
-    else { const w = original.match(/(এক|দুই|তিন|চার|পাঁচ|ছয়|সাত|আট)\s*(?:পেজ|পৃষ্ঠা|পাতা)/); if (w) spec.pages = BN_WORD_NUMS[w[1]]; }
+    // ১) আসল অনুরোধ থেকে
+    let answers = parseExamAnswers(requestText);
+    // ২) app-এর structured state (pendingClarify/pendingExamOutline থেকে বহন করা)
+    answers = mergeExamAnswers(answers, o.examAnswers);
+    // ৩) প্রতিটি clarify উত্তর — key মিলুক বা না মিলুক, option লেখা থেকেও
+    //    ("একাদশ-দ্বাদশ ২০টি" → ক্লাস + ২০)। পরের উত্তর আগেরটাকে বদলায়।
+    pairs.forEach(({ q, a }) => {
+      const key = clarifyKeyOfQuestion(q);
+      const fromAnswer = parseExamAnswers(a, {
+        bareTi: true,
+        strictOmr: key === 'omr' || /omr|ওএমআর/i.test(q)
+      });
+      if (key === 'count' || key === 'countOmrOnly') { const n = firstInt(a); if (n) fromAnswer.count = n; }
+      if (key === 'pages' || key === 'pagesOmrOnly') { const n = firstInt(a) || wordNumber(a); if (n) fromAnswer.pages = n; }
+      if (key === 'topic') spec.topicAnswer = (spec.topicAnswer + ' ' + a).trim();
+      answers = mergeExamAnswers(answers, fromAnswer);
+    });
+    // ৪) অনুমোদিত outline-এ লেখা থাকলে সেটা fallback (ব্যবহারকারী দেখে অনুমোদন দিয়েছে)
+    if (outlineText) {
+      const fromOutline = parseExamAnswers(outlineText);
+      for (const k of Object.keys(fromOutline)) if (answers[k] === undefined) answers[k] = fromOutline[k];
+    }
 
-    m = orig.match(/(\d+)\s*(?:টি|টা|ট)?\s*(?:প্রশ্ন|মাল্টিপল|এমসিকিউ|mcqs?|questions?|q\b)/i)
-      || orig.match(/(?:প্রশ্ন(?:\s*সংখ্যা)?|questions?|total)\s*[:：\-=]?\s*(\d+)/i)
-      || orig.match(/(\d+)\s*(?:টি|টা)(?!\s*(?:পেজ|পৃষ্ঠা))/);
-    if (m) spec.count = parseInt(m[1], 10);
+    spec.classLevel = answers.classLevel;
+    spec.count = answers.count;
+    spec.pages = answers.pages;
+    spec.difficulty = answers.difficulty;
+    spec.omr = answers.omr;
+    if (answers.createWhat) spec.createWhat = answers.createWhat;
 
     const hours = orig.match(/(\d+(?:\.\d+)?)\s*(?:ঘণ্টা|ঘন্টা|hours?|hrs?)/i);
     const mins  = orig.match(/(\d+)\s*(?:মিনিট|minutes?|mins?)/i);
     if (hours || mins) spec.minutes = Math.round((hours ? parseFloat(hours[1]) * 60 : 0) + (mins ? parseInt(mins[1], 10) : 0));
 
-    m = orig.match(/(?:পূর্ণমান|পূর্ণ\s*মান|full\s*marks?|total\s*marks?|marks)\s*[:：\-=]?\s*(\d+)/i);
-    if (m) spec.fullMarks = parseInt(m[1], 10);
+    const fm = orig.match(/(?:পূর্ণমান|পূর্ণ\s*মান|full\s*marks?|total\s*marks?|marks)\s*[:：\-=]?\s*(\d+)/i);
+    if (fm) spec.fullMarks = parseInt(fm[1], 10);
 
-    spec.omr = parseOmrChoice(original, false);
-    spec.difficulty = parseDifficulty(original);
-
+    if (spec.createWhat === 'omrOnly') { spec.omrOnly = true; if (!spec.omr) spec.omr = 'auto'; }
+    else if (spec.createWhat === 'questionsOnly') { spec.omrOnly = false; spec.omr = 'none'; }
+    else if (spec.createWhat === 'questionsPlusOmr') { spec.omrOnly = false; if (!spec.omr) spec.omr = 'auto'; }
     if (spec.omrOnly && !spec.omr) spec.omr = 'auto';
-
-    pairs.forEach(({ q, a }) => {
-      const key = clarifyKeyOfQuestion(q);
-      if (key === 'createWhat') {
-        const v = parseCreateWhat(a);
-        if (v) {
-          spec.createWhat = v;
-          if (v === 'omrOnly') { spec.omrOnly = true; if (!spec.omr) spec.omr = 'auto'; }
-          else if (v === 'questionsOnly') { spec.omr = 'none'; }
-        }
-      }
-      else if (key === 'pages' || key === 'pagesOmrOnly') { const n = firstInt(a) || wordNumber(a); if (n) spec.pages = n; }
-      else if (key === 'count' || key === 'countOmrOnly') { const n = firstInt(a); if (n) spec.count = n; }
-      else if (key === 'omr') { const v = parseOmrChoice(a, true); if (v !== undefined) spec.omr = v; }
-      else if (key === 'difficulty') { const v = parseDifficulty(a); if (v) spec.difficulty = v; }
-      else if (key === 'topic') { spec.topicAnswer = (spec.topicAnswer + ' ' + a).trim(); }
-    });
 
     if (spec.pages) spec.pages = Math.min(spec.pages, 20);
     if (spec.count) spec.count = Math.min(spec.count, spec.omrOnly ? EXAM_LIBRARY.defaults.maxOmrBubbles : EXAM_LIBRARY.defaults.maxQuestions);
 
-    const topicText = parseTopicWords(original) || parseTopicWords(spec.topicAnswer);
-    spec.hasTopic = spec.hasAttachment || topicText.length >= 3 || parseTopicWords(spec.topicAnswer).length >= 2;
+    const topicText = parseTopicWords(requestText) || parseTopicWords(spec.topicAnswer);
+    spec.hasTopic = spec.hasAttachment || spec.outlineApproved
+      || topicText.length >= 3 || parseTopicWords(spec.topicAnswer).length >= 2;
 
     if (!spec.omrOnly && spec.omr === undefined && !spec.hasTopic && !spec.count
-        && !spec.createWhat && isGenericExamCreate(original)) {
+        && !spec.createWhat && spec.clarifyRounds === 0 && isGenericExamCreate(requestText)) {
       spec.needsCreateWhat = true;
+    }
+    spec.answers = mergeExamAnswers(answers, {
+      classLevel: spec.classLevel, count: spec.count, difficulty: spec.difficulty,
+      omr: spec.omr, pages: spec.pages, createWhat: spec.createWhat
+    });
+    return spec;
+  }
+
+  // এক রাউন্ড clarify হয়ে গেলে / outline অনুমোদিত হলে বাকি অজানা জিনিসের
+  // sensible default — আর প্রশ্ন করা হয় না। pages অজানা থাকলে undefined-ই
+  // থাকে (লেআউট যত পেজ লাগে তত নেয়), জোর করে পেজসংখ্যা বসানো হয় না।
+  function applyExamDefaults(spec) {
+    const D = EXAM_LIBRARY.defaults;
+    if (spec.count === undefined || spec.count === null) {
+      spec.count = spec.omrOnly ? D.defaultOmrOnlyCount : D.defaultCount;
+      spec.countDefaulted = true;
+    }
+    if (!spec.difficulty) spec.difficulty = D.defaultDifficulty;
+    if (spec.omr === undefined || spec.omr === null) {
+      spec.omr = (spec.createWhat === 'questionsOnly') ? 'none' : 'auto';
     }
     return spec;
   }
 
+  // সর্বোচ্চ এক রাউন্ড clarify। প্রথমবার শুধু সবচেয়ে জরুরি একটা জিনিসই
+  // জিজ্ঞেস করা হয় (বিষয় → কী তৈরি করব → প্রশ্নসংখ্যা); pages/OMR/কাঠিন্য
+  // কখনো আলাদা রাউন্ডে জিজ্ঞেস হয় না — সেগুলোর default আছে। উত্তর পাওয়া
+  // জিনিস (spec-এ থাকা মান) কখনো আবার জিজ্ঞেস হয় না।
   function nextClarification(spec) {
     const C = EXAM_LIBRARY.clarify;
     const L = spec.lang;
 
+    if (spec.clarifyRounds >= 1 || spec.outlineApproved) {
+      applyExamDefaults(spec);
+      return null;
+    }
     if (spec.needsCreateWhat && !spec.createWhat) {
       const opt = C.createWhatOptions;
       return {
@@ -572,27 +786,19 @@
         options: [opt.omrOnly[L], opt.questionsOnly[L], opt.questionsPlusOmr[L]]
       };
     }
-
     if (spec.omrOnly) {
       if (spec.count === undefined) {
         const q = C.countOmrOnly ? (C.countOmrOnly[L] || C.countOmrOnly.en) : 'OMR-এ কতটি প্রশ্নের ঘর থাকবে?';
         return { question: q, options: countOmrOptions(L) };
       }
-      if (spec.pages === undefined) {
-        const def = C.pagesOmrOnly || C.pages;
-        return { question: def[L] || def.en, options: def.options.map(op => op[L] || op.en) };
-      }
+      applyExamDefaults(spec);
       return null;
     }
-
     if (!spec.hasTopic) return { question: C.topic[L] || C.topic.en, options: [] };
-    for (const key of C.order) {
-      if (spec[key] !== undefined && spec[key] !== null) continue;
-      if (key === 'count') return { question: C.count[L] || C.count.en, options: countOptions(spec.pages || 1, L) };
-      const def = C[key];
-      if (!def) continue;
-      return { question: def[L] || def.en, options: def.options.map(op => op[L] || op.en) };
+    if (spec.count === undefined) {
+      return { question: C.count[L] || C.count.en, options: countOptions(spec.pages || 1, L) };
     }
+    applyExamDefaults(spec);
     return null;
   }
 
@@ -636,6 +842,7 @@
       'EXAM LIBRARY RULES:', rules,
       subj ? `SUBJECT GUIDANCE:\n${subj}` : '',
       `DIFFICULTY: ${difficultyBlock(spec)}`,
+      spec.classLevel ? `CLASS/LEVEL (already decided by the user — match the syllabus and standard of this level, never ask again): ${spec.classLevel}` : '',
       `FORMAT EXAMPLE (style only): ${samples}`,
       tplRef,
       `Write exactly ${batchCount} NEW questions in this response.`,
@@ -1257,7 +1464,12 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
     const o = options || {};
     const spec = parseExamRequest(promptText, {
       isEmptyCanvas: o.isEmptyCanvas, isReplace: o.isReplace,
-      hasAttachment: !!(fileContextString && String(fileContextString).trim())
+      hasAttachment: !!(fileContextString && String(fileContextString).trim()),
+      // outline/clarify ধাপ থেকে বহন করা জানা উত্তর — এগুলো থাকলে আর জিজ্ঞেস হয় না
+      examAnswers: o.examAnswers || (intentPayload && intentPayload.examAnswers),
+      examScope: o.examScope || (intentPayload && intentPayload.examScope),
+      outlineApproved: !!o.outlineApproved || !!(intentPayload && intentPayload.examOutlineApproved),
+      clarifyRounds: o.clarifyRounds || (intentPayload && intentPayload._clarifyRounds) || 0
     });
     const sessionId = (typeof APP_STATE !== 'undefined') ? APP_STATE.activeSessionId : null;
 
@@ -1293,7 +1505,7 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
         const parsed = await callExamBatch(spec, n, all.length === 0, all.map(q => q.q), fileContextString, modelsUsedSet);
         if (parsed && parsed.action === 'need_topic' && all.length === 0) {
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
-          return { clarify: { question: EXAM_LIBRARY.clarify.topic[spec.lang] || EXAM_LIBRARY.clarify.topic.en, options: [] } };
+          return { clarify: { question: EXAM_LIBRARY.clarify.topic[spec.lang] || EXAM_LIBRARY.clarify.topic.en, options: [], resumeGeneration: true } };
         }
         if (!parsed) continue;
         if (!title && parsed.title) title = String(parsed.title).trim();
@@ -1395,11 +1607,16 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
   root.formatExamSummary = formatExamSummary;
   root.getExamCatalogForPrompt = getExamCatalogForPrompt;
   root.parseExamRequest = parseExamRequest;
+  root.parseExamAnswers = parseExamAnswers;
+  root.mergeExamAnswers = mergeExamAnswers;
+  root.sanitizeExamClarify = sanitizeExamClarify;
   root.__examLibraryInternals = {
     nextClarification, splitClarification, normalizeQuestions, packColumns, balanceSplit,
     omrHtml, omrCompactHtml, omrClassicHtml, omrGridHtml, questionHtml, headerHtml, countOptions,
     fmtNum, parseDifficulty, parseOmrChoice, hasOmr, resolveOmrStyle,
     isOmrOnlyRequest, countOmrOptions, renderOmrOnlyPages, generateOmrOnlyPaper,
-    isGenericExamCreate, parseCreateWhat, computeOmrFit, fitOmrBlock, omrBubbleHtml, ensureOmrFont, omrFontLoaded
+    isGenericExamCreate, parseCreateWhat, computeOmrFit, fitOmrBlock, omrBubbleHtml, ensureOmrFont, omrFontLoaded,
+    parseClassLevel, parseCountFromText, parseExamAnswers, mergeExamAnswers, sanitizeExamClarify,
+    applyExamDefaults, stripSystemBlocks, approvedOutlineText
   };
 })();
