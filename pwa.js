@@ -11,8 +11,12 @@
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (!hadController) return;                       // first-ever install: reload dorkar nei
       try {
-        if (sessionStorage.getItem('paperlyUpdatedOnce')) return;
-        sessionStorage.setItem('paperlyUpdatedOnce', '1');
+        // Reload for EVERY new service worker, not once per session: many
+        // updates can land in one session and the once-guard left the page
+        // running stale JS. Timestamp guard only prevents a reload loop.
+        var _last = +(sessionStorage.getItem('paperlyUpdatedAt') || 0);
+        if (Date.now() - _last < 10000) return;
+        sessionStorage.setItem('paperlyUpdatedAt', String(Date.now()));
       } catch (_) {}
       location.reload();
     });

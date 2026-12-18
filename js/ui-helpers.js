@@ -2021,6 +2021,15 @@ window.paperlySetMode = function (mode) {
   var sel=document.getElementById('creation-mode-select');
   if(sel&&sel.disabled){ if(typeof displayToastNotification==='function') displayToastNotification('এই ফাইলটা তৈরি হয়ে গেছে, নতুন ফাইলের জন্য + চাপো'); return; }
   if (typeof setCreationMode === 'function') setCreationMode(mode);
+  // Manual toggle is final: switching format abandons a pending clarify
+  // for the other format, so it cannot flip the toggle back on next send.
+  try {
+    var _pc = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null');
+    if (_pc && ((_pc.intent === 'create_slides' && mode === 'pdf') || (_pc.intent === 'create_pdf' && mode === 'slides'))) {
+      localStorage.removeItem('paperly_pending_clarify');
+      if (window.APP_STATE) APP_STATE.pendingClarify = null;
+    }
+  } catch (_) {}
   window.paperlySyncModeToggle();
 };
 window.paperlySyncModeToggle = function () {

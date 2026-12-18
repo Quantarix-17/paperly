@@ -6245,6 +6245,23 @@ async function sendChatPromptToAI() {
     if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
     APP_STATE.pendingClarify = _validatePendingClarify(APP_STATE.pendingClarify);
     if (!APP_STATE.pendingClarify) { try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {} }
+    // A stale pending clarify must NEVER hijack a fresh message. It was
+    // created by an earlier (possibly mis-routed) request and persisted in
+    // localStorage, so without this guard every later message — a greeting,
+    // or a PDF request with PDF selected — was treated as the clarify
+    // answer and dragged back into the old slide flow, flipping the toggle.
+    if (APP_STATE.pendingClarify) {
+      const _pcIntent = APP_STATE.pendingClarify.intent;
+      const _modeNow = APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf';
+      const _explicitNow = typeof paperlyExplicitFormat === 'function' ? paperlyExplicitFormat(promptText) : null;
+      const _isGreeting = typeof paperlyIsSmallTalk === 'function' && paperlyIsSmallTalk(promptText);
+      const _formatClash = (_pcIntent === 'create_slides' && _modeNow === 'pdf' && _explicitNow !== 'slides')
+        || (_pcIntent === 'create_pdf' && _modeNow === 'slides' && _explicitNow !== 'pdf');
+      if (_isGreeting || _formatClash) {
+        APP_STATE.pendingClarify = null;
+        try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
+      }
+    }
     const _pendingIntent = APP_STATE.pendingClarify && APP_STATE.pendingClarify.intent;
     // A manually picked @ intent chip (e.g. @স্লাইড তৈরি করো, @Chat, the
     // slide-pencil edit chip) is the user's explicit choice for THIS send:
