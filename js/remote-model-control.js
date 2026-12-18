@@ -106,7 +106,7 @@
     var on = enabled() && !!controlledModelId();
     var n = geminiCount();
     card.innerHTML =
-      '<div style="font-weight:800;font-size:.98rem;margin-bottom:4px">Paperly Model Control</div>' +
+      '<div style="font-weight:800;font-size:.98rem;margin-bottom:4px">Paperly model ঠিক করে দেয়</div>' +
       '<div style="font-size:.86rem;line-height:1.55;opacity:.85">' +
       (on
         ? 'Gemini model এখন Paperly থেকে ঠিক করা: <b>' + controlledModelId() + '</b>' +
@@ -115,7 +115,7 @@
         : 'তুমি নিজের পছন্দের model ব্যবহার করছো। চাইলে Paperly-র recommended model-এ ফিরতে পারো।') +
       '</div>' +
       '<button type="button" class="topbar-btn" style="margin-top:10px" onclick="paperlyToggleModelControl()">' +
-      (on ? 'Customize — নিজের model ব্যবহার করবো' : 'Paperly model ব্যবহার করো') +
+      (on ? 'নিজে বেছে নাও — নিজের model ব্যবহার করবো' : 'Paperly-র model ব্যবহার করো') +
       '</button>';
   }
 
@@ -141,13 +141,13 @@
       (has ? 'Key বদলাতে চাইলে নতুন key বসিয়ে Save করো।'
            : '১. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"><b>এখানে চাপ দাও</b></a> → Google account দিয়ে login করো<br>' +
              '২. <b>Create API key</b> বাটনে চাপ দাও → key-টা copy করো<br>' +
-             '৩. এই page-এ ফিরে এসে নিচে paste করে <b>Save</b> করো<br>' +
+             '৩. এই page-এ ফিরে এসে নিচে paste করে <b>Save করো</b> চাপ দাও<br>' +
              '<span style="opacity:.75">একবারই করতে হবে। key শুধু তোমার ফোনেই থাকবে।</span>') +
       '</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
       '<input id="paperly-simple-key-input" type="password" placeholder="তোমার Gemini API key" autocomplete="off" ' +
       'style="flex:1;min-width:200px;padding:10px 12px;border:1.5px solid var(--glass-border,rgba(0,0,0,.15));border-radius:10px;background:var(--bg-color,transparent);color:var(--text-primary);font-size:.9rem">' +
-      '<button type="button" class="topbar-btn btn-primary" onclick="paperlySaveSimpleKey(this)">Save</button></div>' +
+      '<button type="button" class="topbar-btn btn-primary" onclick="paperlySaveSimpleKey(this)">Save করো</button></div>' +
       '<div id="paperly-simple-key-status" style="font-size:.84rem;margin-top:8px"></div>' +
       '<button type="button" class="topbar-btn" style="margin-top:10px" onclick="paperlyShowKeyGuide()">ছবি দেখে শেখো</button>';
     var _newInput = document.getElementById('paperly-simple-key-input');
@@ -162,7 +162,7 @@
     var key = input ? input.value.trim() : '';
     if (!key) { if (status) status.textContent = 'আগে key-টা বসাও।'; return; }
     if (btn) btn.disabled = true;
-    if (status) status.textContent = 'Check করছি…';
+    if (status) status.textContent = 'যাচাই করছি…';
     var form = {
       name: 'Gemini (Paperly)',
       apiUrl: 'https://generativelanguage.googleapis.com/v1beta',
@@ -202,7 +202,7 @@
     try { localStorage.setItem(OPT_OUT_KEY, enabled() ? 'off' : 'on'); } catch (_) {}
     apply();
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification(enabled() ? 'Paperly model control চালু' : 'নিজের model ব্যবহার হচ্ছে');
+      displayToastNotification(enabled() ? 'Paperly-র model চালু হয়েছে' : 'এখন নিজের model ব্যবহার হচ্ছে');
     }
   };
   window.paperlyRemoteModelControl = { apply: apply, refresh: loadRemote, isGeminiModel: isGeminiModel };

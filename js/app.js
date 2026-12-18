@@ -1179,7 +1179,7 @@ async function callAIAPI(messages, opts = {}) {
   const { modelConfig, modelsUsedSet } = opts;
   const startCfg = modelConfig || getActiveAIModel();
   if (!startCfg) {
-    const err = new Error('আগে API key বসাও: Settings (⋮) → API key → key বসিয়ে Save করো।');
+    const err = new Error('আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।');
     err.noModelConfigured = true;
     throw err;
   }

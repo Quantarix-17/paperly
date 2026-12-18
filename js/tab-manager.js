@@ -416,7 +416,7 @@ function _studioBuildRowShell(idBase, labelText, descText) {
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'studio-details-toggle';
-  toggle.textContent = 'See details';
+  toggle.textContent = 'বিস্তারিত দেখো';
   toggle.setAttribute('aria-expanded', 'false');
 
   const details = document.createElement('div');
@@ -438,7 +438,7 @@ function _studioBuildRowShell(idBase, labelText, descText) {
     e.stopPropagation();
     const open = toggle.getAttribute('aria-expanded') !== 'true';
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    toggle.textContent = open ? 'Hide details' : 'See details';
+    toggle.textContent = open ? 'বিস্তারিত লুকাও' : 'বিস্তারিত দেখো';
     details.hidden = !open;
   });
 
@@ -510,7 +510,7 @@ window.renderStudioSwitches = function (containerEl, options) {
       btn.setAttribute('aria-disabled', locked ? 'true' : 'false');
       row.classList.toggle('is-on', on);
       row.classList.toggle('is-disabled', locked);
-      stateText.textContent = on ? 'On' : 'Off';
+      stateText.textContent = on ? 'চালু' : 'বন্ধ';
       shell.status.textContent = locked ? cfg.lockedStatus : (on ? cfg.onStatus : cfg.offStatus);
       btn.title = locked ? cfg.lockedStatus : '';
     }
@@ -534,62 +534,62 @@ window.renderStudioSwitches = function (containerEl, options) {
 
   rows.push(buildSwitch({
     key: 'useAIVision',
-    label: 'Use AI Vision',
-    desc: 'Read scanned pages and images that local OCR can\u2019t handle.',
-    onStatus: 'Local OCR runs first; AI vision steps in only when it can\u2019t read something.',
-    offStatus: 'AI vision is off. Unreadable images and scans are kept as they are.'
+    label: 'AI দিয়ে ছবি পড়ো',
+    desc: 'Scan করা page আর ছবি, যেগুলো ফোনের OCR পড়তে পারে না, সেগুলো AI দিয়ে পড়া হবে।',
+    onStatus: 'আগে ফোনের OCR চেষ্টা করবে; পড়তে না পারলেই AI আসবে।',
+    offStatus: 'AI দিয়ে ছবি পড়া বন্ধ। পড়া না গেলে ছবি/scan যেমন আছে তেমনই থাকবে।'
   }));
   rows.push(buildSwitch({
     key: 'keepFiguresAsImage',
-    label: 'Keep figures as images',
-    desc: 'How diagrams and figures on text-based pages are handled.',
+    label: 'ছবি/চিত্র ছবি হিসেবেই রাখো',
+    desc: 'লেখার page-এ থাকা diagram আর চিত্র কীভাবে রাখা হবে।',
     requires: 'useAIVision',
     lockedValue: true,
-    onStatus: 'Figures are cropped from the page and inserted as images.',
-    offStatus: 'AI recreates figures from the page text. Results may differ from the original.',
-    lockedStatus: 'Locked on while AI Vision is off. Turn on \u201cUse AI Vision\u201d to let AI recreate figures.'
+    onStatus: 'চিত্র page থেকে কেটে ছবি হিসেবে বসানো হবে।',
+    offStatus: 'AI page-এর লেখা থেকে চিত্র আবার বানাবে। আসলের সাথে নাও মিলতে পারে।',
+    lockedStatus: '“AI দিয়ে ছবি পড়ো” বন্ধ থাকলে এটা চালুই থাকবে। AI দিয়ে চিত্র বানাতে চাইলে ওটা চালু করো।'
   }));
   rows.push(buildSwitch({
     key: 'showQuotes',
-    label: 'Show quotes',
-    desc: 'Show a short quote in the processing window while your file is being processed.',
-    onStatus: 'A fresh AI-written quote appears in the processing window.',
-    offStatus: 'No quote is shown, and no AI request is made for quotes.'
+    label: 'উক্তি দেখাও',
+    desc: 'তোমার ফাইল তৈরি হওয়ার সময় ছোট্ট একটা উক্তি দেখানো হবে।',
+    onStatus: 'কাজ চলার সময় AI-এর লেখা নতুন একটা উক্তি দেখাবে।',
+    offStatus: 'কোনো উক্তি দেখাবে না, উক্তির জন্য AI-কেও ডাকা হবে না।'
   }));
   rows.push(buildSwitch({
     key: 'showToasts',
-    label: 'Toast notifications',
-    desc: 'Small pop-up messages that appear briefly at the edge of the screen (for example when a note is generated).',
-    onStatus: 'Toast notifications are shown.',
-    offStatus: 'Toast notifications are hidden. Messages in the chat are not affected.'
+    label: 'ছোট বার্তা দেখাও',
+    desc: 'Screen-এর ধারে কিছুক্ষণের জন্য ভেসে ওঠা ছোট বার্তা (যেমন নোট তৈরি হলে)।',
+    onStatus: 'ছোট বার্তাগুলো দেখানো হবে।',
+    offStatus: 'ছোট বার্তা দেখানো হবে না। Chat-এর লেখায় কোনো বদল হবে না।'
   }));
   rows.push(buildSwitch({
     key: 'pdfOutlineReview',
-    label: 'Outline before creating PDF',
-    desc: 'Show a short outline in the chat for you to review before the PDF is written.',
-    onStatus: 'You review and approve an outline first, then the PDF is written from it.',
-    offStatus: 'The outline step is skipped. The PDF is written directly from your request.'
+    label: 'PDF বানানোর আগে রূপরেখা দেখাও',
+    desc: 'PDF লেখার আগে chat-এ ছোট্ট রূপরেখা দেখাবে, তুমি দেখে নিতে পারবে।',
+    onStatus: 'আগে রূপরেখা দেখে তুমি ঠিক বললে, তারপর সেই অনুযায়ী PDF লেখা হবে।',
+    offStatus: 'রূপরেখার ধাপ বাদ। তোমার কথা অনুযায়ী সরাসরি PDF লেখা হবে।'
   }));
   rows.push(buildSwitch({
     key: 'showPdfSummary',
-    label: 'Summary after creating PDF',
-    desc: 'Show a summary card in the chat (pages, words, reading time, sections and more) once the PDF is ready.',
-    onStatus: 'A summary card appears in the chat after the PDF is generated.',
-    offStatus: 'No summary card is shown after the PDF is generated.'
+    label: 'PDF তৈরির পর সারসংক্ষেপ',
+    desc: 'PDF তৈরি হলে chat-এ সারসংক্ষেপের card দেখাবে (কয় page, কয় শব্দ, পড়তে কতক্ষণ, কোন কোন অংশ)।',
+    onStatus: 'PDF তৈরি হলে chat-এ সারসংক্ষেপের card আসবে।',
+    offStatus: 'PDF তৈরি হলেও সারসংক্ষেপের card দেখাবে না।'
   }));
   rows.push(buildSwitch({
     key: 'aiSuggestions',
-    label: 'AI suggestions',
-    desc: 'Lets the AI offer tap-to-choose suggestions: a clarifying question with options before it creates a PDF, exam or slides, and 3–5 ideas when Chat is on next to Add, Edit or Refine.',
-    onStatus: 'The AI may ask a question with options first, and shows suggestion buttons you can tap.',
-    offStatus: 'No questions or suggestion buttons. Create goes straight to the outline (or straight to processing if the outline is off), and Chat replies with a short plain message.'
+    label: 'AI-এর পরামর্শ',
+    desc: 'AI চাপ দিয়ে বেছে নেওয়ার মতো পরামর্শ দিতে পারবে: PDF, প্রশ্নপত্র বা স্লাইড বানানোর আগে option-সহ প্রশ্ন, আর chat-এ ৩–৫টা ধারণা।',
+    onStatus: 'AI আগে option-সহ প্রশ্ন করতে পারে, আর চাপ দেওয়ার মতো পরামর্শের বাটন দেখাবে।',
+    offStatus: 'কোনো প্রশ্ন বা পরামর্শের বাটন না। সরাসরি কাজ শুরু হবে, আর chat-এ ছোট্ট সাধারণ উত্তর আসবে।'
   }));
   rows.push(buildSwitch({
     key: 'darkEditorPage',
-    label: 'Black editor page in dark mode',
-    desc: 'Choose whether the editor page turns black when the app is in dark mode.',
-    onStatus: 'In dark mode the editor page stays black.',
-    offStatus: 'In dark mode the editor page stays white, like in light mode.'
+    label: 'Dark mode-এ লেখার page কালো রাখো',
+    desc: 'App dark mode-এ থাকলে লেখার page-টা কালো হবে কিনা বেছে নাও।',
+    onStatus: 'Dark mode-এ লেখার page কালোই থাকবে।',
+    offStatus: 'Dark mode-এও লেখার page সাদা থাকবে, light mode-এর মতো।'
   }));
 
   let resetBtn = null;
@@ -606,12 +606,12 @@ window.renderStudioSwitches = function (containerEl, options) {
     resetBtn = document.createElement('button');
     resetBtn.type = 'button';
     resetBtn.className = 'studio-reset-btn';
-    resetBtn.textContent = 'Reset to defaults';
+    resetBtn.textContent = 'আগের মতো করে দাও';
     resetBtn.addEventListener('click', function () {
       window.resetStudioSettings();
       rows.forEach(function (r) { r.render(); });
       renderReset();
-      if (typeof displayToastNotification === 'function') displayToastNotification('Settings reset to defaults');
+      if (typeof displayToastNotification === 'function') displayToastNotification('সেটিংস আগের মতো করে দেওয়া হয়েছে');
     });
     footer.appendChild(resetBtn);
     containerEl.appendChild(footer);
@@ -777,8 +777,8 @@ function _studioMoveAutoSwitch() {
 
   const shell = _studioBuildRowShell(
     'studio-autoswitch',
-    'Auto-switch on error',
-    'Automatically switches to another working AI model when the current one fails.'
+    'ভুল হলে নিজে model বদলাও',
+    'এখনকার model কাজ না করলে নিজে নিজে অন্য চলতি model-এ চলে যাবে।'
   );
   shell.row.setAttribute('data-setting-key', 'autoSwitch');
   shell.status.remove();
@@ -809,7 +809,7 @@ function _studioMoveAutoSwitch() {
     if (native.checked !== on) native.checked = on;   // keep the hidden checkbox aligned (no event fired)
     proxy.setAttribute('aria-checked', on ? 'true' : 'false');
     proxy.setAttribute('aria-disabled', native.disabled ? 'true' : 'false');
-    stateText.textContent = on ? 'On' : 'Off';
+    stateText.textContent = on ? 'চালু' : 'বন্ধ';
     shell.row.classList.toggle('is-on', on);
   };
   const toggle = function () {
@@ -847,7 +847,7 @@ function _studioMoveAutoSwitch() {
   section.id = 'studio-autoswitch-section';
   const title = document.createElement('h4');
   title.className = 'settings-subsection-title';
-  title.textContent = 'AI Behavior';
+  title.textContent = 'AI কীভাবে কাজ করবে';
   const list = document.createElement('div');
   list.className = 'studio-settings-list';
   list.appendChild(shell.row);
@@ -907,8 +907,8 @@ function _studioMoveAddModelButton() {
     });
     return hit;
   };
-  const addBtn = findBtn(/^\+?\s*add new ai model$/i);
-  const importBtn = findBtn(/^import$/i);
+  const addBtn = findBtn(/^\+?\s*(add new ai model|নতুন ai model যোগ করো)$/i);
+  const importBtn = findBtn(/^(import|ফাইল থেকে আনো)$/i);
   if (!addBtn || !importBtn) return false;
   const toolbar = importBtn.parentElement;
   if (!toolbar) return false;
@@ -930,7 +930,7 @@ function _studioMoveAddModelButton() {
   panels.forEach(function (p) {
     if (heading) return;
     p.querySelectorAll('*').forEach(function (el) {
-      if (!heading && !el.children.length && /^\s*add a new model\s*$/i.test(el.textContent || '')) heading = el;
+      if (!heading && !el.children.length && /^\s*(add a new model|নতুন model যোগ করো)\s*$/i.test(el.textContent || '')) heading = el;
     });
   });
   if (heading) {
@@ -1095,7 +1095,7 @@ function _studioCollapseAiPanelTop() {
       if (heading) return;
       p.querySelectorAll('*').forEach(function (el) {
         if (heading || el.children.length) return;
-        if (/^\s*model list\s*$/i.test(el.textContent || '') && _studioIsShown(el)) heading = el;
+        if (/^\s*(model list|model-এর তালিকা)\s*$/i.test(el.textContent || '') && _studioIsShown(el)) heading = el;
       });
     });
     if (!heading) return changed;

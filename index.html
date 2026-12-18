@@ -488,7 +488,7 @@
         <span id="mode-toggle-label" class="mode-label">Color</span>
       </button>
       <button class="topbar-btn" onclick="openAIModelsModal()">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v7A2.5 2.5 0 0 1 17.5 15H11l-4.5 4v-4.6A2.5 2.5 0 0 1 4 12.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>Settings
+        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v7A2.5 2.5 0 0 1 17.5 15H11l-4.5 4v-4.6A2.5 2.5 0 0 1 4 12.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>সেটিংস
       </button>
       <button class="topbar-btn" onclick="startNewProject()">
         <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3V20H6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14.5 3.5V7H18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>New
@@ -794,19 +794,19 @@
       <div class="settings-sheet-handle" aria-hidden="true"></div>
       <div class="ai-models-modal-header">
         <div class="ai-models-modal-title-wrap">
-          <h3>Settings</h3>
-          <div class="ai-models-modal-subtitle">Manage AI models and preferences</div>
+          <h3>সেটিংস</h3>
+          <div class="ai-models-modal-subtitle">তোমার পছন্দ আর AI model এখান থেকে ঠিক করো</div>
         </div>
-        <button type="button" class="ai-model-head-btn" onclick="toggleAIModelsInfo()" aria-label="Information" title="Information">
+        <button type="button" class="ai-model-head-btn" onclick="toggleAIModelsInfo()" aria-label="তথ্য" title="তথ্য">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v6"/><circle cx="12" cy="7.2" r=".8" fill="currentColor" stroke="none"/></svg>
         </button>
-        <button type="button" class="ai-model-head-btn close" onclick="closeAIModelsModal()" aria-label="Close" title="Close">
+        <button type="button" class="ai-model-head-btn close" onclick="closeAIModelsModal()" aria-label="বন্ধ করো" title="বন্ধ করো">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
         </button>
       </div>
 
       <!-- ===== Horizontal section tabs ===== -->
-      <nav class="settings-tab-bar" role="tablist" aria-label="Settings sections">
+      <nav class="settings-tab-bar" role="tablist" aria-label="সেটিংসের অংশ">
         <button type="button" class="settings-tab active" data-tab="preference" role="tab" aria-selected="true">সাধারণ</button>
         <button type="button" class="settings-tab" data-tab="ai-models" role="tab" aria-selected="false">API key</button>
         <button type="button" class="settings-tab" data-tab="permissions" role="tab" aria-selected="false">অনুমতি</button>
@@ -825,9 +825,9 @@
       <div class="settings-tab-panel" data-panel="ai-models" hidden>
         <div id="ai-model-info-panel" class="ai-model-info-panel">
           <div class="ai-model-info-grid">
-            <div class="ai-model-info-row"><span class="ai-model-info-label">Connection</span><span>OpenAI-compatible, Gemini, Anthropic and Ollama endpoints (cloud or local) can be configured; only the URL is required. API keys remain in this browser.</span></div>
-            <div class="ai-model-info-row"><span class="ai-model-info-label">Fallback</span><span>Models are tried in the order shown below when an AI request fails.</span></div>
-            <div class="ai-model-info-row"><span class="ai-model-info-label">Reorder</span><span>Use the handle at the left of a model card to change its priority.</span></div>
+            <div class="ai-model-info-row"><span class="ai-model-info-label">সংযোগ</span><span>OpenAI-compatible, Gemini, Anthropic আর Ollama — সব ধরনের model-ই যোগ করতে পারো (cloud বা নিজের computer-এ চলা)। শুধু URL-টাই দিতে হবে। তোমার API key এই browser-এই থাকে।</span></div>
+            <div class="ai-model-info-row"><span class="ai-model-info-label">বিকল্প model</span><span>একটা model কাজ না করলে নিচের তালিকার ক্রম অনুযায়ী পরেরটা চেষ্টা করা হবে।</span></div>
+            <div class="ai-model-info-row"><span class="ai-model-info-label">ক্রম বদলানো</span><span>Model card-এর বাঁয়ের হাতলটা টেনে কোনটা আগে চেষ্টা হবে সেটা বদলাতে পারো।</span></div>
             <!-- Real auto-switch control (kept for ai-models.js). Its visible switch lives in Preference. -->
             <div class="ai-model-auto-row" hidden style="display:none">
               <input type="checkbox" id="ai-model-autoswitch-checkbox" onchange="handleAutoSwitchToggle(this.checked)">
@@ -836,83 +836,83 @@
         </div>
 
         <div class="settings-subsection">
-          <h4 class="settings-subsection-title">Add a new model</h4>
+          <h4 class="settings-subsection-title">নতুন model যোগ করো</h4>
           <div class="ai-models-toolbar" style="margin-bottom:8px;">
             <button class="topbar-btn btn-primary" onclick="toggleAIModelAddForm()">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-              <span class="label-desktop">Add new AI model</span>
+              <span class="label-desktop">নতুন AI model যোগ করো</span>
             </button>
           </div>
           <div class="ai-model-add-form" id="ai-model-add-form">
-            <h4 class="ai-model-add-title">Add model</h4>
-            <div style="font-size:.8rem;opacity:.75;margin:-4px 0 10px;">Only the <b>API URL</b> is required. Key, Model ID and Name are optional — local servers (FreeLLMAPI, Ollama, LM Studio…) often need neither.</div>
+            <h4 class="ai-model-add-title">Model যোগ করো</h4>
+            <div style="font-size:.8rem;opacity:.75;margin:-4px 0 10px;">শুধু <b>API URL</b>-টাই দিতে হবে। Key, Model ID আর নাম না দিলেও চলবে — নিজের computer-এর server-এ (FreeLLMAPI, Ollama, LM Studio…) এগুলো লাগেই না।</div>
             <details style="margin-bottom:12px;">
-              <summary style="cursor:pointer;font-size:.88rem;font-weight:600;">Paste anything (curl, URL, JSON, .env, "url key model")</summary>
+              <summary style="cursor:pointer;font-size:.88rem;font-weight:600;">যেকোনো লেখা paste করো (curl, URL, JSON, .env, "url key model")</summary>
               <textarea id="ai-model-paste-input" rows="4" placeholder="curl http://localhost:3001/v1/chat/completions -H 'Authorization: Bearer sk-...' -d '{&quot;model&quot;:&quot;auto&quot;}'&#10;or: http://localhost:3001&#10;or: base_url=...  api_key=...  model=..." style="width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid var(--glass-border);border-radius:var(--radius-sm);background:var(--bg-color);color:var(--text-primary);font-size:.85rem;font-family:monospace;margin-top:8px;"></textarea>
-              <button type="button" class="topbar-btn" style="margin-top:6px;" onclick="handleSmartPasteModel()">Fill the form from this text</button>
+              <button type="button" class="topbar-btn" style="margin-top:6px;" onclick="handleSmartPasteModel()">এই লেখা থেকে form ভরো</button>
             </details>
             <div class="ai-model-form-grid">
-              <div class="ai-field ai-field-full"><label for="ai-model-url-input">API URL <span style="opacity:.6">(required)</span></label><input type="text" id="ai-model-url-input" placeholder="https://api.openai.com/v1/chat/completions  or  http://localhost:3001"></div>
-              <div class="ai-field ai-field-full"><label for="ai-model-key-input">API Key <span style="opacity:.6">(optional — leave blank for local servers)</span></label><input type="password" id="ai-model-key-input" placeholder="API key"></div>
-              <div class="ai-field"><label for="ai-model-id-input">Model ID <span style="opacity:.6">(optional)</span></label><input type="text" id="ai-model-id-input" list="ai-model-id-list" placeholder="blank = server decides"><datalist id="ai-model-id-list"></datalist></div>
-              <div class="ai-field"><label for="ai-model-name-input">Name <span style="opacity:.6">(optional)</span></label><input type="text" id="ai-model-name-input" placeholder="e.g. My local router"></div>
+              <div class="ai-field ai-field-full"><label for="ai-model-url-input">API URL <span style="opacity:.6">(দিতেই হবে)</span></label><input type="text" id="ai-model-url-input" placeholder="https://api.openai.com/v1/chat/completions  or  http://localhost:3001"></div>
+              <div class="ai-field ai-field-full"><label for="ai-model-key-input">API key <span style="opacity:.6">(না দিলেও চলবে — নিজের server হলে খালি রাখো)</span></label><input type="password" id="ai-model-key-input" placeholder="API key"></div>
+              <div class="ai-field"><label for="ai-model-id-input">Model ID <span style="opacity:.6">(না দিলেও চলবে)</span></label><input type="text" id="ai-model-id-input" list="ai-model-id-list" placeholder="খালি রাখলে server ঠিক করবে"><datalist id="ai-model-id-list"></datalist></div>
+              <div class="ai-field"><label for="ai-model-name-input">নাম <span style="opacity:.6">(না দিলেও চলবে)</span></label><input type="text" id="ai-model-name-input" placeholder="যেমন: আমার local router"></div>
               <div class="ai-field">
-                <label for="ai-model-api-type-select">API Type</label>
+                <label for="ai-model-api-type-select">API-এর ধরন</label>
                 <select id="ai-model-api-type-select">
-                  <option value="auto" selected>Auto-detect from URL</option>
+                  <option value="auto" selected>URL দেখে নিজে বুঝে নেবে</option>
                   <option value="openai">OpenAI-compatible</option>
                   <option value="gemini">Google Gemini</option>
                   <option value="anthropic">Anthropic (Claude)</option>
-                  <option value="ollama">Ollama (native)</option>
+                  <option value="ollama">Ollama (সরাসরি)</option>
                 </select>
               </div>
               <div class="ai-field">
-                <label for="ai-model-auth-select">Authentication</label>
+                <label for="ai-model-auth-select">Key পাঠানোর নিয়ম</label>
                 <select id="ai-model-auth-select">
-                  <option value="auto" selected>Auto (Bearer key; none if no key)</option>
+                  <option value="auto" selected>নিজে বুঝে নেবে (Bearer ke; key না থাকলে কিছু পাঠাবে না)</option>
                   <option value="bearer">Authorization: Bearer</option>
                   <option value="x-api-key">x-api-key header</option>
                   <option value="api-key">api-key header (Azure)</option>
-                  <option value="none">No authentication</option>
+                  <option value="none">কোনো key পাঠাবে না</option>
                 </select>
               </div>
             </div>
             <details style="margin-top:10px;">
-              <summary style="cursor:pointer;font-size:.85rem;">Advanced: extra headers / extra body (JSON)</summary>
-              <label for="ai-model-headers-input" style="display:block;font-size:.78rem;margin:8px 0 4px;">Extra headers</label>
+              <summary style="cursor:pointer;font-size:.85rem;">আরো option: বাড়তি header / বাড়তি body (JSON)</summary>
+              <label for="ai-model-headers-input" style="display:block;font-size:.78rem;margin:8px 0 4px;">বাড়তি header</label>
               <textarea id="ai-model-headers-input" rows="2" placeholder='{"X-Custom-Header": "value"}' style="width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid var(--glass-border);border-radius:var(--radius-sm);background:var(--bg-color);color:var(--text-primary);font-size:.85rem;font-family:monospace;"></textarea>
-              <label for="ai-model-body-input" style="display:block;font-size:.78rem;margin:8px 0 4px;">Extra body fields <span style="opacity:.6">(a null value removes a field, e.g. {"temperature": null})</span></label>
+              <label for="ai-model-body-input" style="display:block;font-size:.78rem;margin:8px 0 4px;">বাড়তি body field <span style="opacity:.6">(null দিলে ওই field বাদ যাবে, যেমন {"temperature": null})</span></label>
               <textarea id="ai-model-body-input" rows="2" placeholder='{"max_tokens": 16000}' style="width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid var(--glass-border);border-radius:var(--radius-sm);background:var(--bg-color);color:var(--text-primary);font-size:.85rem;font-family:monospace;"></textarea>
             </details>
-            <label class="ai-model-json-label"><input type="checkbox" id="ai-model-json-checkbox" checked> Supports JSON response format</label>
-            <label class="ai-model-json-label"><input type="checkbox" id="ai-model-search-checkbox" checked> Enable Google Search grounding (Gemini only)</label>
+            <label class="ai-model-json-label"><input type="checkbox" id="ai-model-json-checkbox" checked> JSON উত্তরের format চলবে</label>
+            <label class="ai-model-json-label"><input type="checkbox" id="ai-model-search-checkbox" checked> Google Search দিয়ে যাচাই চালু রাখো (শুধু Gemini-তে)</label>
             <div id="ai-model-add-status" class="ai-model-add-status"></div>
             <div class="ai-model-form-actions">
-              <button type="button" class="topbar-btn" onclick="clearAIModelForm()">Clear</button>
-              <button type="button" class="topbar-btn" onclick="handleDetectAIModels()" title="Ask the server which models it offers">Detect models</button>
-              <button type="button" class="topbar-btn btn-primary" id="ai-model-add-btn" onclick="handleAddNewAIModel()">Verify &amp; Add</button>
+              <button type="button" class="topbar-btn" onclick="clearAIModelForm()">মুছে ফেলো</button>
+              <button type="button" class="topbar-btn" onclick="handleDetectAIModels()" title="Server-কে জিজ্ঞেস করো ওর কাছে কোন কোন model আছে">Model খুঁজে দেখো</button>
+              <button type="button" class="topbar-btn btn-primary" id="ai-model-add-btn" onclick="handleAddNewAIModel()">যাচাই করে যোগ করো</button>
             </div>
           </div>
         </div>
 
         <div class="settings-subsection">
-          <h4 class="settings-subsection-title">Model list</h4>
+          <h4 class="settings-subsection-title">Model-এর তালিকা</h4>
           <div class="ai-models-toolbar">
             <button class="topbar-btn" onclick="document.getElementById('ai-models-import-input').click()">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
-              <span class="label-desktop">Import</span>
+              <span class="label-desktop">ফাইল থেকে আনো</span>
             </button>
             <button class="topbar-btn" onclick="exportAIModels()">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9V20"/><path d="m8 16 4 4 4-4"/><path d="M5 4h14v6"/></svg>
-              <span class="label-desktop">Export</span>
+              <span class="label-desktop">ফাইলে রাখো</span>
             </button>
-            <button class="topbar-btn" id="ai-models-testall-btn" onclick="handleTestAllModels()" title="Test every model one by one automatically">
+            <button class="topbar-btn" id="ai-models-testall-btn" onclick="handleTestAllModels()" title="সব model একে একে নিজে test করবে">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.7"/><path d="M20 12a8 8 0 0 1-13.7 5.7"/><path d="M17 3v4h-4M7 21v-4h4"/></svg>
-              <span class="label-desktop" id="ai-models-testall-label">Test all</span>
+              <span class="label-desktop" id="ai-models-testall-label">সব test করো</span>
             </button>
-            <button class="topbar-btn" id="ai-models-remove-btn" onclick="toggleAIModelsRemoveMode()" title="Mark models and remove them together">
+            <button class="topbar-btn" id="ai-models-remove-btn" onclick="toggleAIModelsRemoveMode()" title="Model বেছে একসাথে সরিয়ে ফেলো">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M8 10v7M12 10v7M16 10v7M7 7l1 14h8l1-14"/></svg>
-              <span class="label-desktop" id="ai-models-remove-label">Remove</span>
+              <span class="label-desktop" id="ai-models-remove-label">সরাও</span>
             </button>
             <div class="ai-models-toolbar-spacer"></div>
             <input type="file" id="ai-models-import-input" accept=".json" style="display:none;" onchange="importAIModels(this.files)">
@@ -924,8 +924,8 @@
       <!-- ========== TAB 3: PERMISSIONS ========== -->
       <div class="settings-tab-panel" data-panel="permissions" hidden>
         <div class="settings-subsection">
-          <h4 class="settings-subsection-title">Permissions</h4>
-          <p style="font-size:13px;opacity:.72;margin:0 0 10px;">Additional permission controls will appear here. Current permissions are managed automatically by the application based on your AI model configuration.</p>
+          <h4 class="settings-subsection-title">অনুমতি</h4>
+          <p style="font-size:13px;opacity:.72;margin:0 0 10px;">আরো অনুমতির option এখানে আসবে। এখন তোমার AI model-এর সেটিং অনুযায়ী অনুমতিগুলো নিজে নিজেই ঠিক হয়ে যায়, তোমাকে কিছু করতে হবে না।</p>
         </div>
       </div>
     </div>

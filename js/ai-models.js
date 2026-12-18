@@ -77,14 +77,14 @@ function setActiveAIModel(id) {
   if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
   if (typeof renderAIModelsListInModal === 'function') renderAIModelsListInModal();
   const m = getActiveAIModel();
-  if (m && typeof displayToastNotification === 'function') displayToastNotification(`Active model: ${m.name}`);
+  if (m && typeof displayToastNotification === 'function') displayToastNotification(`এখন এই model চলবে: ${m.name}`);
 }
 
 // ===== DELETE MODEL =====
 function deleteAIModel(id) {
   const m = AI_MODELS_STATE.models.find(x => x.id === id);
   if (!m) return;
-  if (!confirm(`Delete the model "${m.name}"?`)) return;
+  if (!confirm(`"${m.name}" model-টা মুছে ফেলবে?`)) return;
   AI_MODELS_STATE.models = AI_MODELS_STATE.models.filter(x => x.id !== id);
   if (AI_MODELS_STATE.activeModelId === id) {
     AI_MODELS_STATE.activeModelId = AI_MODELS_STATE.models.length ? AI_MODELS_STATE.models[0].id : null;
@@ -92,7 +92,7 @@ function deleteAIModel(id) {
   saveAIModelsState();
   if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
   if (typeof renderAIModelsListInModal === 'function') renderAIModelsListInModal();
-  if (typeof displayToastNotification === 'function') displayToastNotification(`"${m.name}" deleted`);
+  if (typeof displayToastNotification === 'function') displayToastNotification(`"${m.name}" মুছে ফেলা হয়েছে`);
 }
 
 // ========================================================================
@@ -135,7 +135,7 @@ function autoModelName(f) {
   if (f && f.modelId) return f.modelId;
   let host = '';
   try { host = new URL(completeAIBareUrl(f && f.apiUrl)).host; } catch (_) {}
-  return host ? `Model @ ${host}` : 'Custom model';
+  return host ? `Model @ ${host}` : 'নিজের model';
 }
 
 function _aiParseJsonObject(v) {
@@ -160,9 +160,9 @@ function _aiNetworkHint(url) {
     const u = new URL(url);
     const pageIsHttps = typeof location !== 'undefined' && location.protocol === 'https:';
     if (pageIsHttps && u.protocol === 'http:' && !/^(localhost|127\.|\[::1\])/.test(u.hostname)) {
-      return ' Hint: this page is HTTPS but the URL is http:// (browsers block that). Use an https URL/tunnel, or open the app over http.';
+      return ' পরামর্শ: এই page HTTPS, কিন্তু URL-টা http:// — browser এটা আটকে দেয়। https URL/tunnel ব্যবহার করো, অথবা app-টা http দিয়ে খোলো।';
     }
-    if (_aiIsLocalHost(u.hostname)) return ' Hint: is the local server running, and does it allow CORS from this page? If not, run local-proxy.js and use its address (see the instructions that came with the app).';
+    if (_aiIsLocalHost(u.hostname)) return ' পরামর্শ: তোমার computer-এর server-টা চলছে তো? এই page থেকে CORS অনুমতি দিয়েছে তো? না হলে local-proxy.js চালিয়ে ওর ঠিকানাটা ব্যবহার করো (app-এর সাথে দেওয়া নির্দেশনা দেখো)।';
   } catch (_) {}
   return '';
 }
@@ -182,7 +182,7 @@ async function _aiExplainNetworkFailure(url) {
   if (/HTTPS but the URL is http/.test(sync)) return sync;
   try {
     await fetch(u.origin + '/', Object.assign({ mode: 'no-cors', signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined }, _aiLocalFetchOpts(url)));
-    return ' The server IS running, but the browser blocked its reply (CORS or the browser\'s local-network permission). Fix: run  node local-proxy.js ' + u.origin + '  and use http://127.0.0.1:31416 instead; if the browser asks to allow access to local devices, choose Allow.';
+    return ' Server চলছে ঠিকই, কিন্তু browser ওর উত্তর আটকে দিয়েছে (CORS বা local network-এর অনুমতি)। সমাধান:  node local-proxy.js ' + u.origin + '  চালিয়ে http://127.0.0.1:31416 ব্যবহার করো; browser local device-এর অনুমতি চাইলে Allow বেছে নাও।';
   } catch (_) {
     return _aiIsLocalHost(u.hostname) ? ' No answer from ' + u.origin + '. Either the server is not running / the port is wrong, or this browser denied "Local network access" for this website (Chrome: lock icon next to the address bar > Site settings > Local network access > Allow, then reload). Safari blocks this completely — use Chrome or Edge.' : sync;
   }
@@ -343,7 +343,7 @@ async function fetchAIModelList(cfg) {
   let res;
   try { res = await fetch(listUrl, Object.assign({ headers, signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }, _aiLocalFetchOpts(listUrl))); }
   catch (e) { throw new Error('Could not reach ' + u.origin + '.' + await _aiExplainNetworkFailure(u.href)); }
-  if (!res.ok) throw new Error(`The server answered HTTP ${res.status} for the model list.`);
+  if (!res.ok) throw new Error(`Model-এর তালিকা চাইতে server HTTP ${res.status} উত্তর দিয়েছে।`);
   const j = await res.json();
   const arr = Array.isArray(j) ? j : (j.data || j.models || j.results || []);
   const ids = (Array.isArray(arr) ? arr : []).map(x => typeof x === 'string' ? x : (type === 'gemini' && Array.isArray(x.supportedGenerationMethods) && !x.supportedGenerationMethods.includes('generateContent') ? '' : (x.id || x.name || x.model || '')))
@@ -507,7 +507,7 @@ async function _testWithModelAutoPick(cfg) {
     for (const alt of ['api-key', 'x-api-key']) {
       cfg.authType = alt;
       const r2 = await _testAIModelConnectionOnce(cfg);
-      if (r2.ok) return Object.assign({}, r2, { message: `${r2.message} — auth header "${alt}" used` });
+      if (r2.ok) return Object.assign({}, r2, { message: `${r2.message} — "${alt}" auth header ব্যবহার করা হয়েছে` });
     }
     cfg.authType = 'auto';
   }
@@ -517,7 +517,7 @@ async function _testWithModelAutoPick(cfg) {
     for (const id of ids) {
       cfg.modelId = id;
       const r2 = await _testAIModelConnectionOnce(cfg);
-      if (r2.ok) return Object.assign({}, r2, { message: `${r2.message} — model auto-selected: ${id}` });
+      if (r2.ok) return Object.assign({}, r2, { message: `${r2.message} — model নিজে বেছে নেওয়া হয়েছে: ${id}` });
     }
     cfg.modelId = '';
   }
@@ -531,10 +531,10 @@ async function testAIModelConnection(cfg) {
   let typeNote = '';
   if (!cfg.apiType || cfg.apiType === 'auto') {
     cfg.apiType = resolveAIModelApiType(cfg);
-    typeNote = ` — type detected: ${cfg.apiType}`;
+    typeNote = ` — ধরন বোঝা গেছে: ${cfg.apiType}`;
   } else if (cfg.apiType !== 'gemini' && /generativelanguage\.googleapis\.com/i.test(original) && /:(stream)?generatecontent/i.test(original)) {
     cfg.apiType = 'gemini';
-    typeNote = ' — type switched to Gemini (URL is a Gemini endpoint)';
+    typeNote = ' — ধরন Gemini করে দেওয়া হয়েছে (URL-টা Gemini-র)';
   }
   const fixed = normalizeAIModelApiUrl(original, cfg.apiType, cfg.modelId);
   if (!fixed.changed) {
@@ -543,12 +543,12 @@ async function testAIModelConnection(cfg) {
   }
   cfg.apiUrl = fixed.url;
   const r = await _testWithModelAutoPick(cfg);
-  if (r.ok) return Object.assign({}, r, { urlFixed: true, message: `${r.message} — URL auto-fixed${typeNote}` });
+  if (r.ok) return Object.assign({}, r, { urlFixed: true, message: `${r.message} — URL নিজে ঠিক করা হয়েছে${typeNote}` });
   cfg.apiUrl = original;
   const r2 = await _testWithModelAutoPick(cfg);
   if (r2.ok) return r2;
   cfg.apiUrl = fixed.url;
-  return Object.assign({}, r, { message: `${r.message} (URL auto-completed)` });
+  return Object.assign({}, r, { message: `${r.message} (URL নিজে পূরণ করা হয়েছে)` });
 }
 
 async function _testAIModelConnectionOnce(cfg) {
@@ -570,22 +570,22 @@ async function _testAIModelConnectionOnce(cfg) {
         if (/api key not valid|api_key_invalid|invalid api key/i.test(detail)) hint = ' — Hint: Gemini says the API key is not valid; check the key.';
         else if (/invalid json payload|unknown name|cannot find field/i.test(detail)) hint = ' — Hint: this URL looks like an OpenAI-compatible endpoint, not a native Gemini one.';
         else if (/is not found|not supported for generatecontent|not found for api version/i.test(detail)) hint = ' — Hint: check the Model ID (and that the URL has models/<model-id>:generateContent).';
-        return { ok: false, message: `HTTP ${response.status}: ${detail || 'No further details returned'}${hint}` };
+        return { ok: false, message: `HTTP ${response.status}: ${detail || 'আর কোনো তথ্য পাওয়া যায়নি'}${hint}` };
       }
       const data = await response.json();
       if (!data?.candidates?.length) {
-        return { ok: false, message: 'Gemini responded but not in the expected format.' };
+        return { ok: false, message: 'Gemini উত্তর দিয়েছে, কিন্তু যেমন format আশা করা হয়েছিল তেমন না।' };
       }
-      return { ok: true, message: 'Gemini connection successful' };
+      return { ok: true, message: 'Gemini-র সাথে সংযোগ হয়েছে' };
     } catch (networkError) {
-      return { ok: false, message: 'Network/CORS error: could not reach this Gemini URL.' };
+      return { ok: false, message: 'Network/CORS সমস্যা: এই Gemini URL-এ পৌঁছানো যায়নি।' };
     }
   }
 
   const type = resolveAIModelApiType(cfg);
   let req;
   try { req = buildAIRequest(cfg, type, [{ role: 'user', content: 'Hi' }], { temperature: 0, maxTokens: 5, json: false }); }
-  catch (cfgErr) { return { ok: false, message: cfgErr.message || 'Invalid model settings.' }; }
+  catch (cfgErr) { return { ok: false, message: cfgErr.message || 'Model-এর সেটিং ঠিক নেই।' }; }
   try {
     const response = await fetch(req.url, {
       method: 'POST',
@@ -599,30 +599,30 @@ async function _testAIModelConnectionOnce(cfg) {
       try { const j = await response.json();
         detail = (j.error && (j.error.message || j.error.type || (typeof j.error === 'string' ? j.error : ''))) || j.message || j.detail || JSON.stringify(j); } catch (e) { try {
           detail = await response.text(); } catch (e2) {} }
-      return { ok: false, message: `HTTP ${response.status}: ${detail || 'No further details returned'}` };
+      return { ok: false, message: `HTTP ${response.status}: ${detail || 'আর কোনো তথ্য পাওয়া যায়নি'}` };
     }
     let rawText = '';
     try { rawText = await response.text(); } catch (_) {}
     const parsed = parseAIResponseText(rawText);
     if (!parsed) {
-      return { ok: false, message: `API responded but the reply format is not recognised: ${String(rawText).slice(0, 140)}` };
+      return { ok: false, message: `API উত্তর দিয়েছে, কিন্তু উত্তরের format বোঝা যায়নি: ${String(rawText).slice(0, 140)}` };
     }
     const label = { openai: 'Text', anthropic: 'Anthropic', ollama: 'Ollama' }[type] || 'Text';
-    return { ok: true, message: `${label} connection successful` };
+    return { ok: true, message: `${label} সংযোগ হয়েছে` };
   } catch (networkError) {
-    if (networkError && networkError.name === 'TimeoutError') return { ok: false, message: 'Timed out: no answer from this URL within 60 seconds.' };
-    return { ok: false, message: 'Network/CORS error: could not reach this URL.' + await _aiExplainNetworkFailure(req.url) };
+    if (networkError && networkError.name === 'TimeoutError') return { ok: false, message: 'সময় শেষ: ৬০ সেকেন্ডেও এই URL থেকে কোনো উত্তর আসেনি।' };
+    return { ok: false, message: 'Network/CORS সমস্যা: এই URL-এ পৌঁছানো যায়নি।' + await _aiExplainNetworkFailure(req.url) };
   }
 }
 
 async function probeAIModelHealth(cfg) {
-  if (!cfg) return { ok: false, message: 'No model selected.' };
+  if (!cfg) return { ok: false, message: 'কোনো model বেছে নেওয়া হয়নি।' };
   try {
     const result = await testAIModelConnection(cfg);
-    if (result?.ok) return { ok: true, message: result.message || 'Model healthy' };
-    return { ok: false, message: result?.message || 'Model probe failed' };
+    if (result?.ok) return { ok: true, message: result.message || 'Model ঠিকমতো চলছে' };
+    return { ok: false, message: result?.message || 'Model যাচাই করা যায়নি' };
   } catch (err) {
-    return { ok: false, message: err?.message || 'Model probe failed' };
+    return { ok: false, message: err?.message || 'Model যাচাই করা যায়নি' };
   }
 }
 
@@ -705,17 +705,17 @@ function askImportApiType(models) {
     const finish = (v) => { if (resolved) return; resolved = true; resolve(v); };
 
     const overlay = _createAIDialog(`
-      <h3 style="margin:0 0 4px;font-size:1.05rem;">Import ${valid.length} model(s)</h3>
-      <div style="font-size:.85rem;color:var(--text-secondary);">What API type are these models?</div>
-      ${radio('auto', 'Auto-detect', 'Guess from each URL (recommended)', !allTyped)}
-      ${radio('openai', 'OpenAI-compatible', 'OpenAI, Groq, OpenRouter, DeepSeek, local servers and others', false)}
-      ${radio('gemini', 'Google Gemini', 'Gemini API URL with generateContent', false)}
-      ${radio('anthropic', 'Anthropic (Claude)', 'Native /v1/messages endpoint', false)}
-      ${radio('ollama', 'Ollama (native)', '/api/chat endpoint', false)}
-      ${typed.length ? radio('file', 'Use the type saved in the file', allTyped ? 'Every model in the file has its own type' : `${typed.length} of ${valid.length} have a type; the rest are auto-detected`, allTyped) : ''}
+      <h3 style="margin:0 0 4px;font-size:1.05rem;">${valid.length}টা model আনো</h3>
+      <div style="font-size:.85rem;color:var(--text-secondary);">এই model-গুলোর API কোন ধরনের?</div>
+      ${radio('auto', 'নিজে বুঝে নেবে', 'প্রতিটা URL দেখে আন্দাজ করবে (এটাই ভালো)', !allTyped)}
+      ${radio('openai', 'OpenAI-compatible', 'OpenAI, Groq, OpenRouter, DeepSeek, নিজের server আর অন্যান্য', false)}
+      ${radio('gemini', 'Google Gemini', 'generateContent-সহ Gemini API URL', false)}
+      ${radio('anthropic', 'Anthropic (Claude)', 'সরাসরি /v1/messages ঠিকানা', false)}
+      ${radio('ollama', 'Ollama (সরাসরি)', '/api/chat ঠিকানা', false)}
+      ${typed.length ? radio('file', 'ফাইলে যেমন ধরন দেওয়া আছে তেমনই রাখো', allTyped ? 'ফাইলের প্রতিটা model-এর নিজের ধরন দেওয়া আছে' : `${valid.length}টার মধ্যে ${typed.length}টার ধরন দেওয়া আছে; বাকিগুলো নিজে বুঝে নেবে`, allTyped) : ''}
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
-        <button type="button" class="topbar-btn" data-act="cancel">Cancel</button>
-        <button type="button" class="topbar-btn btn-primary" data-act="ok">Import</button>
+        <button type="button" class="topbar-btn" data-act="cancel">বাদ দাও</button>
+        <button type="button" class="topbar-btn btn-primary" data-act="ok">আনো</button>
       </div>`, () => finish(null));
 
     overlay.querySelector('[data-act="cancel"]').onclick = () => { finish(null); overlay._closeFn(); };
@@ -734,54 +734,54 @@ function openAIModelEditDialog(id) {
   const type = AI_API_TYPES.includes(m.apiType) ? m.apiType : 'auto';
   const auth = m.authType || 'auto';
   const overlay = _createAIDialog(`
-    <h3 style="margin:0 0 2px;font-size:1.05rem;">Edit model</h3>
-    <div style="font-size:.8rem;color:var(--text-secondary);">API URL and API key cannot be changed here.</div>
+    <h3 style="margin:0 0 2px;font-size:1.05rem;">Model বদলাও</h3>
+    <div style="font-size:.8rem;color:var(--text-secondary);">API URL আর API key এখান থেকে বদলানো যাবে না।</div>
 
-    <label style="${_AI_DLG_LABEL}">Name (optional)</label>
+    <label style="${_AI_DLG_LABEL}">নাম (না দিলেও চলবে)</label>
     <input type="text" id="edit-ai-name" value="${escapeHTML(m.name)}" style="${_AI_DLG_INPUT}">
 
-    <label style="${_AI_DLG_LABEL}">Model ID (optional - blank = the server decides)</label>
+    <label style="${_AI_DLG_LABEL}">Model ID (না দিলেও চলবে — খালি রাখলে server ঠিক করবে)</label>
     <input type="text" id="edit-ai-modelid" value="${escapeHTML(m.modelId)}" style="${_AI_DLG_INPUT}">
 
-    <label style="${_AI_DLG_LABEL}">API URL (locked)</label>
+    <label style="${_AI_DLG_LABEL}">API URL (বদলানো যাবে না)</label>
     <div style="${_AI_DLG_INPUT}opacity:.65;word-break:break-all;">${escapeHTML(m.apiUrl)}</div>
-    <label style="${_AI_DLG_LABEL}">API Key (locked)</label>
+    <label style="${_AI_DLG_LABEL}">API key (বদলানো যাবে না)</label>
     <div style="${_AI_DLG_INPUT}opacity:.65;">••••••••••••</div>
 
     <details id="edit-ai-more" style="margin-top:16px;border-top:1px solid var(--border-color);padding-top:10px;">
-      <summary style="cursor:pointer;font-size:.88rem;font-weight:600;color:var(--text-secondary);padding:4px 0;">More options</summary>
+      <summary style="cursor:pointer;font-size:.88rem;font-weight:600;color:var(--text-secondary);padding:4px 0;">আরো option</summary>
 
-      <label style="${_AI_DLG_LABEL}">API Type</label>
+      <label style="${_AI_DLG_LABEL}">API-এর ধরন</label>
       <select id="edit-ai-type" style="${_AI_DLG_INPUT}">
-        <option value="auto" ${type === 'auto' ? 'selected' : ''}>Auto-detect from URL</option>
+        <option value="auto" ${type === 'auto' ? 'selected' : ''}>URL দেখে নিজে বুঝে নেবে</option>
         <option value="openai" ${type === 'openai' ? 'selected' : ''}>OpenAI-compatible</option>
         <option value="gemini" ${type === 'gemini' ? 'selected' : ''}>Google Gemini</option>
         <option value="anthropic" ${type === 'anthropic' ? 'selected' : ''}>Anthropic (Claude)</option>
-        <option value="ollama" ${type === 'ollama' ? 'selected' : ''}>Ollama (native)</option>
+        <option value="ollama" ${type === 'ollama' ? 'selected' : ''}>Ollama (সরাসরি)</option>
       </select>
 
-      <label style="${_AI_DLG_LABEL}">Authentication</label>
+      <label style="${_AI_DLG_LABEL}">Key পাঠানোর নিয়ম</label>
       <select id="edit-ai-auth" style="${_AI_DLG_INPUT}">
-        <option value="auto" ${auth === 'auto' ? 'selected' : ''}>Auto (Bearer key; none if no key)</option>
+        <option value="auto" ${auth === 'auto' ? 'selected' : ''}>নিজে বুঝে নেবে (Bearer ke; key না থাকলে কিছু পাঠাবে না)</option>
         <option value="bearer" ${auth === 'bearer' ? 'selected' : ''}>Authorization: Bearer</option>
         <option value="x-api-key" ${auth === 'x-api-key' ? 'selected' : ''}>x-api-key header</option>
         <option value="api-key" ${auth === 'api-key' ? 'selected' : ''}>api-key header (Azure)</option>
-        <option value="none" ${auth === 'none' ? 'selected' : ''}>No authentication</option>
+        <option value="none" ${auth === 'none' ? 'selected' : ''}>কোনো key পাঠাবে না</option>
       </select>
 
-      <label style="${_AI_DLG_LABEL}">Extra headers (JSON, optional)</label>
+      <label style="${_AI_DLG_LABEL}">বাড়তি header (JSON, না দিলেও চলবে)</label>
       <textarea id="edit-ai-headers" rows="2" placeholder='{"X-Custom": "value"}' style="${_AI_DLG_INPUT}font-family:monospace;">${escapeHTML(m.extraHeaders || '')}</textarea>
-      <label style="${_AI_DLG_LABEL}">Extra body fields (JSON, optional)</label>
+      <label style="${_AI_DLG_LABEL}">বাড়তি body field (JSON, না দিলেও চলবে)</label>
       <textarea id="edit-ai-body" rows="2" placeholder='{"max_tokens": 16000}' style="${_AI_DLG_INPUT}font-family:monospace;">${escapeHTML(m.extraBody || '')}</textarea>
 
-      <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:.88rem;"><input type="checkbox" id="edit-ai-json" ${m.supportsJson !== false ? 'checked' : ''}> Supports JSON response format</label>
-      <label id="edit-ai-search-row" style="display:${type === 'gemini' ? 'flex' : 'none'};gap:8px;align-items:center;margin-top:8px;font-size:.88rem;"><input type="checkbox" id="edit-ai-search" ${m.enableGoogleSearch !== false ? 'checked' : ''}> Enable Google Search grounding (Gemini only)</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:.88rem;"><input type="checkbox" id="edit-ai-json" ${m.supportsJson !== false ? 'checked' : ''}> JSON উত্তরের format চলবে</label>
+      <label id="edit-ai-search-row" style="display:${type === 'gemini' ? 'flex' : 'none'};gap:8px;align-items:center;margin-top:8px;font-size:.88rem;"><input type="checkbox" id="edit-ai-search" ${m.enableGoogleSearch !== false ? 'checked' : ''}> Google Search দিয়ে যাচাই চালু রাখো (শুধু Gemini-তে)</label>
     </details>
 
     <div id="edit-ai-error" style="color:var(--danger-color);font-size:.82rem;margin-top:10px;min-height:1em;"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
-      <button type="button" class="topbar-btn" data-act="cancel">Cancel</button>
-      <button type="button" class="topbar-btn btn-primary" data-act="save">Save</button>
+      <button type="button" class="topbar-btn" data-act="cancel">বাদ দাও</button>
+      <button type="button" class="topbar-btn btn-primary" data-act="save">Save করো</button>
     </div>`);
 
   const $ = sel => overlay.querySelector(sel);
@@ -791,7 +791,7 @@ function openAIModelEditDialog(id) {
     const modelId = $('#edit-ai-modelid').value.trim();
     const name = $('#edit-ai-name').value.trim() || autoModelName({ apiUrl: m.apiUrl, modelId });
     const hdrs = $('#edit-ai-headers').value.trim(), bdy = $('#edit-ai-body').value.trim();
-    if ((hdrs && !_aiParseJsonObject(hdrs)) || (bdy && !_aiParseJsonObject(bdy))) { const _more = $('#edit-ai-more'); if (_more) _more.open = true; $('#edit-ai-error').textContent = 'Extra headers / body must be a valid JSON object, e.g. {"key": "value"}.'; return; }
+    if ((hdrs && !_aiParseJsonObject(hdrs)) || (bdy && !_aiParseJsonObject(bdy))) { const _more = $('#edit-ai-more'); if (_more) _more.open = true; $('#edit-ai-error').textContent = 'বাড়তি header / body ঠিক JSON object হতে হবে, যেমন {"key": "value"}।'; return; }
     const newType = AI_API_TYPES.includes($('#edit-ai-type').value) ? $('#edit-ai-type').value : 'auto';
     const newAuth = $('#edit-ai-auth').value || 'auto';
     const newJson = $('#edit-ai-json').checked;
@@ -805,12 +805,12 @@ function openAIModelEditDialog(id) {
     { const f = normalizeAIModelApiUrl(m.apiUrl, newType, modelId); if (f.changed) m.apiUrl = f.url; }
     m.supportsJson = newJson;
     m.enableGoogleSearch = $('#edit-ai-search').checked;
-    if (coreChanged) { m.status = 'idle'; m.statusMessage = 'Settings changed - test again'; }
+    if (coreChanged) { m.status = 'idle'; m.statusMessage = 'সেটিং বদলেছে — আবার test করো'; }
     saveAIModelsState();
     overlay._closeFn();
     if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
     if (typeof renderAIModelsListInModal === 'function') renderAIModelsListInModal();
-    if (typeof displayToastNotification === 'function') displayToastNotification(`"${m.name}" updated${coreChanged ? ' - please test it again' : ''}`);
+    if (typeof displayToastNotification === 'function') displayToastNotification(`"${m.name}" বদলানো হয়েছে${coreChanged ? ' — আবার test করে নাও' : ''}`);
   };
   setTimeout(() => { const el = $('#edit-ai-name'); if (el) el.focus(); }, 40);
 }
@@ -841,7 +841,7 @@ function removeMarkedAIModels() {
   const ids = AI_MODELS_STATE.models.map(m => m.id).filter(id => _removeMode.selected.has(id));
   if (!ids.length) return;
   const everything = ids.length === AI_MODELS_STATE.models.length;
-  if (!confirm(everything ? `Remove ALL ${ids.length} model(s)? This cannot be undone.` : `Remove ${ids.length} marked model(s)? This cannot be undone.`)) return;
+  if (!confirm(everything ? `সব ${ids.length}টা model সরিয়ে ফেলবে? এটা আর ফেরানো যাবে না।` : `বেছে নেওয়া ${ids.length}টা model সরিয়ে ফেলবে? এটা আর ফেরানো যাবে না।`)) return;
   const idSet = new Set(ids);
   AI_MODELS_STATE.models = AI_MODELS_STATE.models.filter(m => !idSet.has(m.id));
   if (!AI_MODELS_STATE.models.some(m => m.id === AI_MODELS_STATE.activeModelId)) {
@@ -852,7 +852,7 @@ function removeMarkedAIModels() {
   saveAIModelsState();
   if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
   if (typeof renderAIModelsListInModal === 'function') renderAIModelsListInModal();
-  if (typeof displayToastNotification === 'function') displayToastNotification(`Removed ${ids.length} model(s)`);
+  if (typeof displayToastNotification === 'function') displayToastNotification(`${ids.length}টা model সরানো হয়েছে`);
 }
 
 // ===== TEST ALL MODELS =====
@@ -862,7 +862,7 @@ async function handleTestAllModels() {
   if (_testAllState.running) return;
   const models = AI_MODELS_STATE.models.slice();
   if (!models.length) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('No models to test.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('Test করার মতো কোনো model নেই।');
     return;
   }
   _testAllState = { running: true, done: 0, total: models.length, summary: '' };
@@ -876,7 +876,7 @@ async function handleTestAllModels() {
       const m = models[next++];
       let result;
       try { result = await testAIModelConnection(m); }
-      catch (err) { result = { ok: false, message: (err && err.message) || 'Test failed' }; }
+      catch (err) { result = { ok: false, message: (err && err.message) || 'Test করা যায়নি' }; }
       if (AI_MODELS_STATE.models.some(x => x.id === m.id)) {
         m.status = result.ok ? 'ok' : 'error';
         m.statusMessage = result.message;
@@ -891,7 +891,7 @@ async function handleTestAllModels() {
   try { await Promise.all(Array.from({ length: lanes }, lane)); }
   finally {
     _testAllState.running = false;
-    _testAllState.summary = `Tested ${models.length}: ${okCount} working, ${failCount} failed`;
+    _testAllState.summary = `${models.length}টা test করা হয়েছে: ${okCount}টা চলছে, ${failCount}টা চলছে না`;
     if (typeof renderAIModelsListInModal === 'function') renderAIModelsListInModal();
     if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
     if (typeof displayToastNotification === 'function') displayToastNotification(_testAllState.summary);
@@ -904,13 +904,13 @@ function _syncTestAllButton() {
   if (btn) {
     const label = document.getElementById('ai-models-testall-label');
     btn.disabled = _testAllState.running || none;
-    if (label) label.textContent = _testAllState.running ? `Testing ${_testAllState.done}/${_testAllState.total}…` : 'Test all';
+    if (label) label.textContent = _testAllState.running ? `Test হচ্ছে ${_testAllState.done}/${_testAllState.total}…` : 'সব test করো';
   }
   const rbtn = document.getElementById('ai-models-remove-btn');
   if (rbtn) {
     const rlabel = document.getElementById('ai-models-remove-label');
     rbtn.disabled = none || _testAllState.running;
-    if (rlabel) rlabel.textContent = _removeMode.active ? 'Cancel' : 'Remove';
+    if (rlabel) rlabel.textContent = _removeMode.active ? 'বাদ দাও' : 'সরাও';
   }
 }
 
@@ -971,68 +971,68 @@ function openAIModelAddDialog() {
 
   _modelAddDialogOverlay = _createAIDialog(`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-      <h3 style="margin:0;font-size:1.05rem;">Add new model</h3>
-      <button type="button" data-act="close" aria-label="Close" style="background:none;border:none;font-size:1.5rem;cursor:pointer;color:var(--text-secondary);line-height:1;padding:0 4px;">&times;</button>
+      <h3 style="margin:0;font-size:1.05rem;">নতুন model যোগ করো</h3>
+      <button type="button" data-act="close" aria-label="বন্ধ করো" style="background:none;border:none;font-size:1.5rem;cursor:pointer;color:var(--text-secondary);line-height:1;padding:0 4px;">&times;</button>
     </div>
 
-    <label style="${_AI_DLG_LABEL}">API URL (required)</label>
+    <label style="${_AI_DLG_LABEL}">API URL (দিতেই হবে)</label>
     <input type="text" id="ai-model-url-input" placeholder="https://api.example.com/v1/chat/completions" style="${_AI_DLG_INPUT}" autocomplete="off">
 
-    <label style="${_AI_DLG_LABEL}">API Key</label>
+    <label style="${_AI_DLG_LABEL}">API key</label>
     <input type="password" id="ai-model-key-input" placeholder="sk-..." style="${_AI_DLG_INPUT}" autocomplete="off">
 
     <label style="${_AI_DLG_LABEL}">Model ID</label>
     <input type="text" id="ai-model-id-input" list="ai-model-id-list" placeholder="gpt-4o" style="${_AI_DLG_INPUT}" autocomplete="off">
     <datalist id="ai-model-id-list"></datalist>
 
-    <label style="${_AI_DLG_LABEL}">Name</label>
-    <input type="text" id="ai-model-name-input" placeholder="My model" style="${_AI_DLG_INPUT}" autocomplete="off">
+    <label style="${_AI_DLG_LABEL}">নাম</label>
+    <input type="text" id="ai-model-name-input" placeholder="আমার model" style="${_AI_DLG_INPUT}" autocomplete="off">
 
     <details style="margin-top:16px;border-top:1px solid var(--border-color);padding-top:10px;">
-      <summary style="cursor:pointer;font-size:.88rem;font-weight:600;color:var(--text-secondary);padding:4px 0;">More options</summary>
+      <summary style="cursor:pointer;font-size:.88rem;font-weight:600;color:var(--text-secondary);padding:4px 0;">আরো option</summary>
 
-      <label style="${_AI_DLG_LABEL}">API Type</label>
+      <label style="${_AI_DLG_LABEL}">API-এর ধরন</label>
       <select id="ai-model-api-type-select" style="${_AI_DLG_INPUT}">
-        <option value="auto">Auto-detect from URL</option>
+        <option value="auto">URL দেখে নিজে বুঝে নেবে</option>
         <option value="openai">OpenAI-compatible</option>
         <option value="gemini">Google Gemini</option>
         <option value="anthropic">Anthropic (Claude)</option>
-        <option value="ollama">Ollama (native)</option>
+        <option value="ollama">Ollama (সরাসরি)</option>
       </select>
 
-      <label style="${_AI_DLG_LABEL}">Authentication</label>
+      <label style="${_AI_DLG_LABEL}">Key পাঠানোর নিয়ম</label>
       <select id="ai-model-auth-select" style="${_AI_DLG_INPUT}">
-        <option value="auto">Auto (Bearer key; none if no key)</option>
+        <option value="auto">নিজে বুঝে নেবে (Bearer ke; key না থাকলে কিছু পাঠাবে না)</option>
         <option value="bearer">Authorization: Bearer</option>
         <option value="x-api-key">x-api-key header</option>
         <option value="api-key">api-key header (Azure)</option>
-        <option value="none">No authentication</option>
+        <option value="none">কোনো key পাঠাবে না</option>
       </select>
 
-      <label style="${_AI_DLG_LABEL}">Extra headers (JSON)</label>
+      <label style="${_AI_DLG_LABEL}">বাড়তি header (JSON)</label>
       <textarea id="ai-model-headers-input" rows="2" placeholder='{"X-Custom": "value"}' style="${_AI_DLG_INPUT}font-family:monospace;"></textarea>
 
-      <label style="${_AI_DLG_LABEL}">Extra body fields (JSON)</label>
+      <label style="${_AI_DLG_LABEL}">বাড়তি body field (JSON)</label>
       <textarea id="ai-model-body-input" rows="2" placeholder='{"max_tokens": 16000}' style="${_AI_DLG_INPUT}font-family:monospace;"></textarea>
 
-      <label style="${_AI_DLG_LABEL}">Smart paste</label>
+      <label style="${_AI_DLG_LABEL}">লেখা paste করে ভরো</label>
       <textarea id="ai-model-paste-input" rows="2" placeholder="curl / JSON / .env lines / url key model" style="${_AI_DLG_INPUT}font-family:monospace;"></textarea>
-      <button type="button" class="topbar-btn" data-act="paste" style="margin-top:6px;">Apply paste</button>
+      <button type="button" class="topbar-btn" data-act="paste" style="margin-top:6px;">Paste করা লেখা বসাও</button>
 
       <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:.88rem;">
-        <input type="checkbox" id="ai-model-json-checkbox" checked> Supports JSON response format
+        <input type="checkbox" id="ai-model-json-checkbox" checked> JSON উত্তরের format চলবে
       </label>
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:.88rem;">
-        <input type="checkbox" id="ai-model-search-checkbox" checked> Enable Google Search grounding (Gemini only)
+        <input type="checkbox" id="ai-model-search-checkbox" checked> Google Search দিয়ে যাচাই চালু রাখো (শুধু Gemini-তে)
       </label>
     </details>
 
     <div id="ai-model-add-status" class="ai-model-add-status" style="margin-top:14px;"></div>
 
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap;">
-      <button type="button" class="topbar-btn" data-act="cancel">Cancel</button>
-      <button type="button" class="topbar-btn" data-act="detect">Detect models</button>
-      <button type="button" class="topbar-btn btn-primary" data-act="add" id="ai-model-add-btn">Verify &amp; Add</button>
+      <button type="button" class="topbar-btn" data-act="cancel">বাদ দাও</button>
+      <button type="button" class="topbar-btn" data-act="detect">Model খুঁজে দেখো</button>
+      <button type="button" class="topbar-btn btn-primary" data-act="add" id="ai-model-add-btn">যাচাই করে যোগ করো</button>
     </div>
   `, () => {
     _modelAddDialogOverlay = null;
@@ -1066,17 +1066,17 @@ async function handleAddNewAIModel() {
   const statusEl = _addFormEl('ai-model-add-status');
   if (!form.apiUrl) {
     statusEl.className = 'ai-model-add-status error';
-    statusEl.innerHTML = 'Please enter the API URL - it is the only required field. Name, API key and Model ID are optional.';
+    statusEl.innerHTML = 'API URL-টা দাও — শুধু এটাই দিতে হবে। নাম, API key আর Model ID না দিলেও চলবে।';
     return;
   }
   if ((form.extraHeaders && !_aiParseJsonObject(form.extraHeaders)) || (form.extraBody && !_aiParseJsonObject(form.extraBody))) {
     statusEl.className = 'ai-model-add-status error';
-    statusEl.innerHTML = 'Extra headers / Extra body must be a valid JSON object, e.g. {"key": "value"}.';
+    statusEl.innerHTML = 'বাড়তি header / বাড়তি body ঠিক JSON object হতে হবে, যেমন {"key": "value"}।';
     return;
   }
   form.apiUrl = completeAIBareUrl(form.apiUrl);
   statusEl.className = 'ai-model-add-status testing';
-  statusEl.innerHTML = '<span class="ai-model-mini-spinner"></span>Processing... verifying connection.';
+  statusEl.innerHTML = '<span class="ai-model-mini-spinner"></span>একটু অপেক্ষা করো… সংযোগ যাচাই করছি।';
   const addBtn = _addFormEl('ai-model-add-btn');
   if (addBtn) addBtn.disabled = true;
 
@@ -1091,7 +1091,7 @@ async function handleAddNewAIModel() {
   if (result.ok) {
     _pendingFailedModelSave = null;
     statusEl.className = 'ai-model-add-status success';
-    statusEl.innerHTML = `${result.message} - saving...`;
+    statusEl.innerHTML = `${result.message} — save করছি…`;
     saveNewAIModel(form, 'ok', result.message);
   } else {
     _pendingFailedModelSave = { form, message: result.message };
@@ -1101,7 +1101,7 @@ async function handleAddNewAIModel() {
     if (idEl && form.modelId) idEl.value = form.modelId;
     statusEl.className = 'ai-model-add-status error';
     statusEl.innerHTML =
-      `Test failed: ${escapeHTML(result.message)}<br><button type="button" class="topbar-btn" style="margin-top:8px;" onclick="handleAddNewAIModel()">Retry</button> <button type="button" class="topbar-btn" style="margin-top:8px;" onclick="saveFailedModelAnyway()">Save anyway</button>`;
+      `Test করা যায়নি: ${escapeHTML(result.message)}<br><button type="button" class="topbar-btn" style="margin-top:8px;" onclick="handleAddNewAIModel()">আবার চেষ্টা করো</button> <button type="button" class="topbar-btn" style="margin-top:8px;" onclick="saveFailedModelAnyway()">তবুও save করো</button>`;
   }
 }
 
@@ -1136,7 +1136,7 @@ function saveNewAIModel(form, status, statusMessage) {
   closeAIModelAddDialog();
   if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
   if (typeof renderAIModelsListInModal === 'function') renderAIModelsListInModal();
-  if (typeof displayToastNotification === 'function') displayToastNotification(`"${newModel.name}" added.`);
+  if (typeof displayToastNotification === 'function') displayToastNotification(`"${newModel.name}" যোগ করা হয়েছে।`);
 }
 
 // ===== SMART PASTE + MODEL DETECTION (add form) =====
@@ -1145,7 +1145,7 @@ function handleSmartPasteModel() {
   const text = _addFormEl('ai-model-paste-input')?.value || '';
   const c = parseModelPasteText(text);
   if (!c || !c.apiUrl) {
-    if (statusEl) { statusEl.className = 'ai-model-add-status error'; statusEl.innerHTML = 'Could not find a URL in the pasted text. Paste a curl command, JSON, .env lines, or "url key model".'; }
+    if (statusEl) { statusEl.className = 'ai-model-add-status error'; statusEl.innerHTML = 'Paste করা লেখায় কোনো URL পাওয়া যায়নি। curl command, JSON, .env লাইন, অথবা "url key model" paste করো।'; }
     return;
   }
   const set = (id, v) => { const el = _addFormEl(id); if (el && v != null) el.value = v; };
@@ -1156,19 +1156,19 @@ function handleSmartPasteModel() {
   if (c.extraHeaders) set('ai-model-headers-input', c.extraHeaders);
   if (c.extraBody) set('ai-model-body-input', c.extraBody);
   if (statusEl) {
-    const found = ['URL', c.apiKey && 'API key', c.modelId && 'Model ID', c.authType && 'auth style', c.extraHeaders && 'headers'].filter(Boolean).join(', ');
+    const found = ['URL', c.apiKey && 'API key', c.modelId && 'Model ID', c.authType && 'key পাঠানোর নিয়ম', c.extraHeaders && 'header'].filter(Boolean).join(', ');
     statusEl.className = 'ai-model-add-status success';
-    statusEl.innerHTML = `Filled: ${found}. Check the fields, then press "Verify & Add".`;
+    statusEl.innerHTML = `ভরা হয়েছে: ${found}। ঘরগুলো দেখে নাও, তারপর "যাচাই করে যোগ করো" চাপ দাও।`;
   }
 }
 
 async function handleDetectAIModels() {
   const form = readAIModelForm();
   const statusEl = _addFormEl('ai-model-add-status');
-  if (!form.apiUrl) { statusEl.className = 'ai-model-add-status error'; statusEl.innerHTML = 'Enter the API URL first.'; return; }
+  if (!form.apiUrl) { statusEl.className = 'ai-model-add-status error'; statusEl.innerHTML = 'আগে API URL-টা দাও।'; return; }
   form.apiUrl = completeAIBareUrl(form.apiUrl);
   statusEl.className = 'ai-model-add-status testing';
-  statusEl.innerHTML = '<span class="ai-model-mini-spinner"></span>Asking the server which models it has...';
+  statusEl.innerHTML = '<span class="ai-model-mini-spinner"></span>Server-কে জিজ্ঞেস করছি ওর কাছে কোন কোন model আছে…';
 
   const dialogAtStart = _modelAddDialogOverlay;
   try {
@@ -1178,21 +1178,21 @@ async function handleDetectAIModels() {
     const dl = _addFormEl('ai-model-id-list');
     if (dl) dl.innerHTML = ids.map(id => `<option value="${escapeHTML(id)}"></option>`).join('');
     const idEl = _addFormEl('ai-model-id-input');
-    if (!ids.length) { statusEl.className = 'ai-model-add-status error'; statusEl.innerHTML = 'The server answered but listed no models. You can leave Model ID blank and press "Verify & Add".'; return; }
+    if (!ids.length) { statusEl.className = 'ai-model-add-status error'; statusEl.innerHTML = 'Server উত্তর দিয়েছে, কিন্তু কোনো model-এর নাম বলেনি। Model ID খালি রেখে "যাচাই করে যোগ করো" চাপ দিতে পারো।'; return; }
     if (idEl && !idEl.value.trim()) idEl.value = _aiChatCapableFirst(ids)[0] || ids[0];
     statusEl.className = 'ai-model-add-status success';
-    statusEl.innerHTML = `Found ${ids.length} model(s). Click the Model ID box to choose another one.`;
+    statusEl.innerHTML = `${ids.length}টা model পাওয়া গেছে। অন্য একটা বেছে নিতে Model ID-র ঘরে চাপ দাও।`;
   } catch (e) {
     if (_modelAddDialogOverlay !== dialogAtStart) return;
     statusEl.className = 'ai-model-add-status error';
-    statusEl.innerHTML = `${escapeHTML(e.message || 'Could not list models')} - this is fine; leave Model ID blank or type it by hand.`;
+    statusEl.innerHTML = `${escapeHTML(e.message || 'Model-এর তালিকা আনা যায়নি')} — সমস্যা নেই; Model ID খালি রাখো অথবা নিজে লিখে দাও।`;
   }
 }
 
 // ===== EXPORT / IMPORT MODELS =====
 function exportAIModels() {
   if (AI_MODELS_STATE.models.length === 0) {
-    if (typeof displayToastNotification === 'function') displayToastNotification("No models to export.");
+    if (typeof displayToastNotification === 'function') displayToastNotification("ফাইলে রাখার মতো কোনো model নেই।");
     return;
   }
   const data = {
@@ -1222,7 +1222,7 @@ function exportAIModels() {
   link.download = 'ai_models_backup.json';
   link.click();
   URL.revokeObjectURL(link.href);
-  if (typeof displayToastNotification === 'function') displayToastNotification(`Exported ${data.models.length} model(s).`);
+  if (typeof displayToastNotification === 'function') displayToastNotification(`${data.models.length}টা model ফাইলে রাখা হয়েছে।`);
 }
 
 function importAIModels(fileList) {
@@ -1234,12 +1234,12 @@ function importAIModels(fileList) {
       const rawList = Array.isArray(data) ? data : (Array.isArray(data && data.models) ? data.models : (data && typeof data === 'object' ? [data] : null));
       const list = (rawList || []).map(coerceImportedModel).filter(m => m && m.apiUrl);
       if (!list.length) {
-        if (typeof displayToastNotification === 'function') displayToastNotification("Invalid file - no model with an API URL was found.");
+        if (typeof displayToastNotification === 'function') displayToastNotification("ফাইলটা ঠিক নেই — API URL-সহ কোনো model পাওয়া যায়নি।");
         return;
       }
       const importType = await askImportApiType(list);
       if (!importType) {
-        if (typeof displayToastNotification === 'function') displayToastNotification('Import cancelled.');
+        if (typeof displayToastNotification === 'function') displayToastNotification('আনা বাদ দেওয়া হয়েছে।');
         return;
       }
       let added = 0;
@@ -1277,9 +1277,9 @@ function importAIModels(fileList) {
       saveAIModelsState();
       if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
       if (typeof renderAIModelsListInModal === 'function') renderAIModelsListInModal();
-      if (typeof displayToastNotification === 'function') displayToastNotification(`Imported ${added} new model(s).`);
+      if (typeof displayToastNotification === 'function') displayToastNotification(`${added}টা নতুন model আনা হয়েছে।`);
     } catch (err) {
-      if (typeof displayToastNotification === 'function') displayToastNotification("Failed to import: " + err.message);
+      if (typeof displayToastNotification === 'function') displayToastNotification("আনা যায়নি: " + err.message);
     }
   };
   reader.readAsText(fileList[0]);
@@ -1336,8 +1336,8 @@ function handleAutoSwitchToggle(checked) {
   _syncAutoSwitchCheckbox();
   if (typeof displayToastNotification === 'function') {
     displayToastNotification(enabled
-      ? 'Auto-switch enabled - errors will move to the next model.'
-      : 'Auto-switch disabled - errors will stay on the current model.');
+      ? 'নিজে model বদলানো চালু — ভুল হলে পরের model-এ যাবে।'
+      : 'নিজে model বদলানো বন্ধ — ভুল হলেও এখনকার model-এই থাকবে।');
   }
 }
 
@@ -1382,15 +1382,15 @@ function handleModelDrop(evt, targetId) {
 // ===== STATUS BADGE HTML =====
 function aiModelStatusBadgeHTML(m) {
   if (m.status === 'testing') {
-    return `<span class="ai-model-badge testing"><span class="ai-model-mini-spinner"></span>Testing</span>`;
+    return `<span class="ai-model-badge testing"><span class="ai-model-mini-spinner"></span>Test হচ্ছে</span>`;
   }
   if (m.status === 'ok') {
-    return `<span class="ai-model-badge ok" title="${(m.statusMessage || '').replace(/"/g, '&quot;')}">Working</span>`;
+    return `<span class="ai-model-badge ok" title="${(m.statusMessage || '').replace(/"/g, '&quot;')}">চলছে</span>`;
   }
   if (m.status === 'error') {
-    return `<span class="ai-model-badge error" title="${(m.statusMessage || '').replace(/"/g, '&quot;')}">Error</span>`;
+    return `<span class="ai-model-badge error" title="${(m.statusMessage || '').replace(/"/g, '&quot;')}">সমস্যা</span>`;
   }
-  return `<span class="ai-model-badge idle">Untested</span>`;
+  return `<span class="ai-model-badge idle">Test করা হয়নি</span>`;
 }
 
 // ===== RENDER MODELS LIST IN MODAL =====
@@ -1400,7 +1400,7 @@ function renderAIModelsListInModal() {
   if (AI_MODELS_STATE.models.length === 0) { _removeMode.active = false; _removeMode.selected.clear(); }
   _syncTestAllButton();
   if (AI_MODELS_STATE.models.length === 0) {
-    listEl.innerHTML = `<div class="ai-model-empty">No model configured yet. Use <b>Add model</b> to connect one.</div>`;
+    listEl.innerHTML = `<div class="ai-model-empty">এখনো কোনো model যোগ করা হয়নি। <b>Model যোগ করো</b> দিয়ে একটা যোগ করো।</div>`;
     return;
   }
 
@@ -1422,14 +1422,14 @@ function renderAIModelsListInModal() {
     const allMarked = total > 0 && n === total;
     listEl.innerHTML = `
       <div class="ai-models-remove-bar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
-        <button type="button" class="topbar-btn" onclick="markAllModelsForRemove()"><span>${allMarked ? 'Unmark all' : 'Mark all'}</span></button>
-        <button type="button" class="topbar-btn" style="color:var(--danger-color);" onclick="removeMarkedAIModels()" ${n ? '' : 'disabled'}>${trashIcon}<span>Remove selected (${n})</span></button>
-        <span style="font-size:.85em;opacity:.8;">${n} of ${total} marked</span>
+        <button type="button" class="topbar-btn" onclick="markAllModelsForRemove()"><span>${allMarked ? 'সব বাছাই তুলে দাও' : 'সব বেছে নাও'}</span></button>
+        <button type="button" class="topbar-btn" style="color:var(--danger-color);" onclick="removeMarkedAIModels()" ${n ? '' : 'disabled'}>${trashIcon}<span>বেছে নেওয়াগুলো সরাও (${n})</span></button>
+        <span style="font-size:.85em;opacity:.8;">${total}টার মধ্যে ${n}টা বেছে নেওয়া</span>
       </div>` + AI_MODELS_STATE.models.map((m, idx) => {
         const marked = _removeMode.selected.has(m.id);
         return `
       <div class="ai-model-card" data-model-id="${m.id}" onclick="toggleModelRemoveMark('${m.id}')" style="cursor:pointer;${marked ? 'outline:2px solid var(--danger-color);outline-offset:-2px;' : ''}">
-        <input type="checkbox" ${marked ? 'checked' : ''} style="margin:0 8px 0 4px;width:18px;height:18px;pointer-events:none;flex:none;" aria-label="Mark for removal">
+        <input type="checkbox" ${marked ? 'checked' : ''} style="margin:0 8px 0 4px;width:18px;height:18px;pointer-events:none;flex:none;" aria-label="সরানোর জন্য বেছে নাও">
         <span class="ai-model-order-badge">${idx + 1}</span>
         <div class="ai-model-card-main">
           <div class="ai-model-card-title"><strong>${escapeHTML(m.name)}</strong> ${aiModelStatusBadgeHTML(m)}</div>
@@ -1449,31 +1449,31 @@ function renderAIModelsListInModal() {
       ondragend="handleModelDragEnd(event)"
       ondragover="handleModelDragOver(event)"
       ondrop="handleModelDrop(event, '${m.id}')">
-      <button class="ai-model-drag-handle" title="Drag to reorder" aria-label="Drag to reorder">${gripIcon}</button>
+      <button class="ai-model-drag-handle" title="টেনে ক্রম বদলাও" aria-label="টেনে ক্রম বদলাও">${gripIcon}</button>
       <span class="ai-model-order-badge">${idx + 1}</span>
       <div class="ai-model-card-main">
         <div class="ai-model-card-title">
-          ${m.id === AI_MODELS_STATE.activeModelId ? '<span class="ai-model-active-dot" title="Active model"></span>' : ''}
+          ${m.id === AI_MODELS_STATE.activeModelId ? '<span class="ai-model-active-dot" title="এখন এই model চলছে"></span>' : ''}
           <strong>${escapeHTML(m.name)}</strong>
           ${aiModelStatusBadgeHTML(m)}
-          <button class="ai-model-info-btn" onclick="toggleModelInfoPopover('${m.id}')" title="Model details" aria-label="Model details">${infoIcon}</button>
+          <button class="ai-model-info-btn" onclick="toggleModelInfoPopover('${m.id}')" title="Model-এর তথ্য" aria-label="Model-এর তথ্য">${infoIcon}</button>
         </div>
         <div class="ai-model-card-sub">${escapeHTML(m.modelId)}</div>
         <div class="ai-model-info-popover" id="popover-${m.id}">
           <span class="info-label">Model ID</span><span class="info-value">${escapeHTML(m.modelId)}</span>
           <span class="info-label">API URL</span><span class="info-value">${escapeHTML(m.apiUrl)}</span>
-          <span class="info-label">API Type</span><span class="info-value">${escapeHTML(m.apiType || 'openai')}</span>
-          ${m.apiType === 'gemini' ? `<span class="info-label">Google Search</span><span class="info-value">${m.enableGoogleSearch !== false ? 'Enabled' : 'Disabled'}</span>` : ''}
-          <span class="info-label">Status</span><span class="info-value">${escapeHTML(m.statusMessage || 'OK')}</span>
+          <span class="info-label">API-এর ধরন</span><span class="info-value">${escapeHTML(m.apiType || 'openai')}</span>
+          ${m.apiType === 'gemini' ? `<span class="info-label">Google Search</span><span class="info-value">${m.enableGoogleSearch !== false ? 'চালু' : 'বন্ধ'}</span>` : ''}
+          <span class="info-label">অবস্থা</span><span class="info-value">${escapeHTML(m.statusMessage || 'ঠিক আছে')}</span>
         </div>
       </div>
       <div class="ai-model-card-actions">
         ${m.id !== AI_MODELS_STATE.activeModelId ?
-          `<button type="button" class="topbar-btn" onclick="setActiveAIModel('${m.id}')">${checkIcon}<span class="label-desktop">Use</span></button>` :
-          `<span class="topbar-btn" style="opacity:.65;cursor:default;">${checkIcon}<span class="label-desktop">Active</span></span>`}
-        <button type="button" class="topbar-btn" onclick="handleTestExistingModel('${m.id}')">${testIcon}<span class="label-desktop">Test</span></button>
-        <button type="button" class="topbar-btn" onclick="openAIModelEditDialog('${m.id}')">${editIcon}<span class="label-desktop">Edit</span></button>
-        <button type="button" class="topbar-btn" style="color:var(--danger-color);" onclick="deleteAIModel('${m.id}')">${trashIcon}<span class="label-desktop">Delete</span></button>
+          `<button type="button" class="topbar-btn" onclick="setActiveAIModel('${m.id}')">${checkIcon}<span class="label-desktop">ব্যবহার করো</span></button>` :
+          `<span class="topbar-btn" style="opacity:.65;cursor:default;">${checkIcon}<span class="label-desktop">চলছে</span></span>`}
+        <button type="button" class="topbar-btn" onclick="handleTestExistingModel('${m.id}')">${testIcon}<span class="label-desktop">Test করো</span></button>
+        <button type="button" class="topbar-btn" onclick="openAIModelEditDialog('${m.id}')">${editIcon}<span class="label-desktop">বদলাও</span></button>
+        <button type="button" class="topbar-btn" style="color:var(--danger-color);" onclick="deleteAIModel('${m.id}')">${trashIcon}<span class="label-desktop">মুছে ফেলো</span></button>
       </div>
     </div>
   `).join('');
@@ -1549,7 +1549,7 @@ function renderAIModelSelectBar() {
   const select = document.getElementById('active-model-select');
   if (!select) return;
   if (AI_MODELS_STATE.models.length === 0) {
-    select.innerHTML = `<option value="">No model added</option>`;
+    select.innerHTML = `<option value="">কোনো model যোগ করা হয়নি</option>`;
   } else {
     select.innerHTML = AI_MODELS_STATE.models.map(m =>
       `<option value="${m.id}" ${m.id === AI_MODELS_STATE.activeModelId ? 'selected' : ''}>${escapeHTML(m.name)}</option>`
@@ -1587,13 +1587,13 @@ function openAIModelsInfoDialog() {
   }
 
   if (!contentHTML.trim()) {
-    contentHTML = '<p style="color:var(--text-secondary);font-size:.9rem;">No information available.</p>';
+    contentHTML = '<p style="color:var(--text-secondary);font-size:.9rem;">কোনো তথ্য নেই।</p>';
   }
 
   _infoDialogOverlay = _createAIDialog(`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-      <h3 style="margin:0;font-size:1.05rem;">Model information</h3>
-      <button type="button" data-act="close" aria-label="Close" style="background:none;border:none;font-size:1.5rem;cursor:pointer;color:var(--text-secondary);line-height:1;padding:0 4px;">&times;</button>
+      <h3 style="margin:0;font-size:1.05rem;">Model-এর তথ্য</h3>
+      <button type="button" data-act="close" aria-label="বন্ধ করো" style="background:none;border:none;font-size:1.5rem;cursor:pointer;color:var(--text-secondary);line-height:1;padding:0 4px;">&times;</button>
     </div>
     <div>${contentHTML}</div>
   `, () => { _infoDialogOverlay = null; });
@@ -1671,7 +1671,7 @@ function markModelSuccess(cfg) {
     const stateModel = AI_MODELS_STATE.models.find(m => m.id === cfg.id);
     if (!stateModel) return;
     stateModel.status = 'ok';
-    stateModel.statusMessage = 'Connection successful';
+    stateModel.statusMessage = 'সংযোগ হয়েছে';
     stateModel.lastSuccessAt = Date.now();
     stateModel.failureCount = 0;
     saveAIModelsState();
@@ -1690,28 +1690,28 @@ function switchActiveModelTo(cfg, previousCfg) {
   } catch (e) {}
   if (cfg.id !== (previousCfg && previousCfg.id)) {
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification(`Switched to "${cfg.name}"`);
+      displayToastNotification(`"${cfg.name}" model-এ চলে গেছে`);
     }
   }
 }
 
 function describeAIErrorForToast(err) {
-  if (!err) return 'API error';
+  if (!err) return 'API-তে সমস্যা';
   const status = Number(err.status) || 0;
   const detail = String((err.detail || err.message) || '').toLowerCase();
   const kind = err.kind || '';
 
   if (detail.includes('quota') || /rate.?limit|too many requests|insufficient_quota|billing|payment|required.*balance|exceeded.*limit|usage.?limit|credits?\b/.test(detail) || status === 429) {
-    return 'quota/rate limit';
+    return 'quota/সীমা শেষ';
   }
   if (/model.*(not found|unavailable|does not exist|deprecated|retired)|unknown model|invalid model/.test(detail)) {
-    return 'model unavailable';
+    return 'model পাওয়া যাচ্ছে না';
   }
   if (status === 401 || status === 403) return `HTTP ${status}`;
   if (kind === 'network' || /network|cors|timeout|timed out|fetch failed|gateway|temporarily|overloaded|server error|service unavailable|bad gateway|connection/.test(detail)) {
-    return `temporary/API error${status ? ` (${status})` : ''}`;
+    return `সাময়িক/API সমস্যা${status ? ` (${status})` : ''}`;
   }
-  return status ? `HTTP ${status}` : 'API error';
+  return status ? `HTTP ${status}` : 'API-তে সমস্যা';
 }
 
 function classifyAIError(err) {

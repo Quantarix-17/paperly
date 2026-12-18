@@ -1444,7 +1444,7 @@ window.paperlyStarter = paperlyStarter;
   var KEY = 'paperly_tour_done_v1';
   var steps = [
     { icon: '', title: 'Paperly-তে স্বাগতম!', text: 'নোট, স্লাইড আর প্রশ্নপত্র বানানো এখন খুব সহজ। মাত্র ৩ ধাপ।' },
-    { icon: '', title: 'ধাপ ১: API key বসাও', text: 'Settings (⋮) → API key-তে গিয়ে free Gemini key-টা বসিয়ে Save করো। একবারই লাগবে।' },
+    { icon: '', title: 'ধাপ ১: API key বসাও', text: 'সেটিংস (⋮) → API key-তে গিয়ে free Gemini key-টা বসিয়ে Save করো। একবারই লাগবে।' },
     { icon: '', title: 'ধাপ ২: লিখো কী চাও', text: 'নিচের box-এ সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"। @ command লাগবে না।' },
     { icon: '↓', title: 'ধাপ ৩: Download করো', text: 'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস!' }
   ];
