@@ -132,8 +132,59 @@ function _mirrorPageFormatClasses(snapEl, pageEl) {
 // at or above padTop + contentHeight - bottomSafety. Measuring scrollHeight
 // against the full page height let content run ~58px into the bottom margin,
 // so the editor kept lines the export then pushed to an extra page.
+const _childStyleCache = new WeakMap();
+function _childBoxStyle(child, sig) {
+  let e = _childStyleCache.get(child);
+  if (!e || e.sig !== sig) {
+    const cs = getComputedStyle(child);
+    e = { sig, display: cs.display, position: cs.position,
+          marginBottom: parseFloat(cs.marginBottom) || 0 };
+    _childStyleCache.set(child, e);
+  }
+  return e;
+}
 function _pageContentBottom(page) {
   if (!page) return 0;
+  const padTop = (typeof PDF_LAYOUT !== 'undefined' && PDF_LAYOUT.padTop) || 58;
+  try {
+    // Fast path: offsetTop/offsetHeight are layout px relative to the page
+    // (the offsetParent), unaffected by the fit-to-screen transform, and
+    // reading them for every child costs one layout instead of a
+    // getComputedStyle + getBoundingClientRect per child. Computed style
+    // (display/position/margin) is only needed for children near the max
+    // bottom, and is cached per element until the format/compact sig changes.
+    const kids = page.children;
+    let maxB = 0, saw = false, offsetOk = true;
+    const bottoms = [];
+    for (let i = 0; i < kids.length; i++) {
+      const child = kids[i];
+      if (child.classList && child.classList.contains('page-footer-number')) continue;
+      if (child.offsetParent !== page) {
+        // display:none (offsetParent null, zero size) is skippable; anything
+        // else positioned against another ancestor needs the rect path.
+        if (!child.offsetHeight && !child.offsetWidth) continue;
+        offsetOk = false; break;
+      }
+      const b = child.offsetTop + child.offsetHeight;
+      bottoms.push([child, b]);
+      if (b > maxB) maxB = b;
+      saw = true;
+    }
+    if (offsetOk) {
+      if (!saw) return padTop; // blank / footer-only page
+      const sig = (document.documentElement.getAttribute('data-paginate-compact') || '') +
+        '|' + page.className + '|' + (page.getAttribute('data-tight') || '');
+      let bottom = padTop;
+      for (const [child, b] of bottoms) {
+        if (b < maxB - 96 && b < bottom) continue; // cannot win, skip style read
+        const st = _childBoxStyle(child, sig);
+        if (st.display === 'none' || st.position === 'absolute' || st.position === 'fixed') continue;
+        const v = b + (st.marginBottom > 0 ? st.marginBottom : 0);
+        if (v > bottom) bottom = v;
+      }
+      return bottom;
+    }
+  } catch (_) { /* fall through to rect path */ }
   let bottom = 0;
   try {
     const pr = page.getBoundingClientRect();
@@ -149,10 +200,7 @@ function _pageContentBottom(page) {
       if (b > bottom) bottom = b;
     }
     if (bottom > 0) return bottom;
-    // No in-flow content (blank / footer-only page): the content bottom is
-    // the top margin. The scrollHeight fallback below reported 1065 for an
-    // empty page, marking every blank cover oversized.
-    return (typeof PDF_LAYOUT !== 'undefined' && PDF_LAYOUT.padTop) || 58;
+    return padTop;
   } catch (_) { /* fall through */ }
   const z2 = parseFloat(page.style && page.style.zoom) || 1;
   return Math.max(0, (page.scrollHeight || 0) / z2 - ((typeof PDF_LAYOUT !== 'undefined' && PDF_LAYOUT.padBottom) || 58));
@@ -458,53 +506,97 @@ function _exitPagination() {
 }
 
 // ---- Incremental "does it fit" measurer ----
+// Heights are cached: the page bottom is measured once per page state
+// (child count + last child), and a candidate block is measured ALONE in
+// the off-screen measure page (same width/padding/format classes), so a
+// fit check lays out one block instead of re-laying-out the whole page.
+// Floats / text nodes / absolutely-positioned candidates fall back to
+// appending a clone to the real page, where their true effect is visible.
+const _pageBottomCache = new WeakMap();
+function _cachedPageBottom(page) {
+  const last = page.lastElementChild;
+  const e = _pageBottomCache.get(page);
+  if (e && e.count === page.childNodes.length && e.last === last && e.cls === page.className) {
+    return e.bottom;
+  }
+  const bottom = _pageContentBottom(page);
+  _pageBottomCache.set(page, { count: page.childNodes.length, last, cls: page.className, bottom });
+  return bottom;
+}
+function _candidateNeedsRealPage(page, node) {
+  if (!node || node.nodeType !== Node.ELEMENT_NODE) return true;
+  const st = node.getAttribute('style') || '';
+  if (/float\s*:\s*(left|right)|position\s*:\s*(absolute|fixed)/i.test(st)) return true;
+  if (node.classList && (node.classList.contains('figure-pro') ||
+      node.classList.contains('figure-frame') || node.classList.contains('fc-wrapper'))) return true;
+  // A floated figure already on the page narrows following text.
+  const last = page.lastElementChild;
+  if (last && last.classList && (last.classList.contains('figure-pro') ||
+      last.classList.contains('figure-frame'))) return true;
+  return false;
+}
+function _measureCandidate(page, node) {
+  // -> { fits, height } height = block height incl. its bottom margin
+  const limit = (typeof PAGE_FIT_SPEC !== 'undefined' && PAGE_FIT_SPEC.contentBottomLimit) || 1053;
+  if (_candidateNeedsRealPage(page, node)) {
+    const clone = node.cloneNode(true);
+    const footer = page.querySelector(':scope > .page-footer-number');
+    page.insertBefore(clone, footer || null);
+    const fits = _pageFitsContent(page);
+    const height = clone.offsetHeight || 0;
+    clone.remove();
+    return { fits, height };
+  }
+  // Clearly-too-big splittable block: skip the whole-block layout. A
+  // conservative "doesn't fit" is safe here — the split path fills the
+  // current page first and only breaks where it must.
+  {
+    const free = limit - _cachedPageBottom(page);
+    const textLen = (node.textContent || '').length;
+    if (free < 900 && textLen > 300) {
+      const blocks = node.querySelectorAll ? node.querySelectorAll('p,li,tr,h1,h2,h3,h4,div').length : 0;
+      const estH = (textLen / 92 + blocks) * 23;
+      const splittable = /^(TABLE|UL|OL|DIV|SECTION|ARTICLE|BLOCKQUOTE)$/.test(node.tagName) || blocks > 0;
+      if (splittable && estH > free + 170) return { fits: false, height: estH, lh: 23 };
+    }
+  }
+  const snap = pageSnapshot;
+  _mirrorPageFormatClasses(snap, page);
+  snap.innerHTML = '';
+  const clone = node.cloneNode(true);
+  snap.appendChild(clone);
+  const cs = getComputedStyle(clone);
+  const height = clone.offsetHeight || 0;
+  const mt = parseFloat(cs.marginTop) || 0;
+  const mb = parseFloat(cs.marginBottom) || 0;
+  const display = cs.display, position = cs.position;
+  let lh = parseFloat(cs.lineHeight);
+  if (!(lh > 0)) lh = (parseFloat(cs.fontSize) || 16) * 1.4;
+  clone.remove();
+  if (display === 'none' || position === 'absolute' || position === 'fixed') {
+    return { fits: true, height: 0 };
+  }
+  const bottom = _cachedPageBottom(page);
+  // Margin collapsing: candidate top margin collapses with the previous
+  // block's bottom margin (already counted in `bottom`).
+  let prevMb = 0;
+  const prev = page.lastElementChild;
+  if (prev && !(prev.classList && prev.classList.contains('page-footer-number'))) {
+    prevMb = Math.max(0, parseFloat(getComputedStyle(prev).marginBottom) || 0);
+  }
+  const add = Math.max(0, mt - prevMb) + height + Math.max(0, mb);
+  return { fits: bottom + add <= limit + 1, height: height + Math.max(0, mb), lh };
+}
 function _makeContentFits(snapEl, syncFn) {
-  let snapPage = null;
-  let snapCount = 0;
-  let pending = null;
-  let pendingBase = -1;
-  let sinceSync = 0;
-
-  const fullSync = (page) => {
-    syncFn(page);
-    snapPage = page;
-    snapCount = page.childNodes.length;
-    pending = null;
-    sinceSync = 0;
-  };
-
+  let memo = null;
   return function contentFits(pageElement, extraNode) {
-    if (!PERF.INCREMENTAL_MEASURE) {
-      syncFn(pageElement);
-      if (extraNode) snapEl.appendChild(extraNode.cloneNode(true));
-      void snapEl.offsetHeight;
-      const ok = _pageFitsContent(snapEl);
-      if (extraNode && snapEl.lastChild) snapEl.removeChild(snapEl.lastChild);
-      return ok;
+    if (!extraNode) return _pageFitsContent(pageElement);
+    const count = pageElement.childNodes.length;
+    if (memo && memo.page === pageElement && memo.node === extraNode && memo.count === count) {
+      return memo.ok; // _processPaginationNode asks twice in a row
     }
-    if (!extraNode) {
-      syncFn(pageElement);
-      snapPage = null; pending = null;
-      void snapEl.offsetHeight;
-      return _pageFitsContent(snapEl);
-    }
-    const n = pageElement.childNodes.length;
-    if (snapPage === pageElement && pending && n === pendingBase + 1 && sinceSync < PERF.RESYNC_EVERY) {
-      pending = null; snapCount = n; sinceSync++;
-    } else if (snapPage === pageElement && pending && n === pendingBase) {
-      try { snapEl.removeChild(pending); } catch (_) { fullSync(pageElement); }
-      pending = null; snapCount = n;
-    } else if (snapPage === pageElement && !pending && n === snapCount && sinceSync < PERF.RESYNC_EVERY) {
-      /* mirror is still exact */
-    } else {
-      fullSync(pageElement);
-    }
-    const clone = extraNode.cloneNode(true);
-    snapEl.appendChild(clone);
-    void snapEl.offsetHeight;
-    const ok = _pageFitsContent(snapEl);
-    if (ok) { pending = clone; pendingBase = n; }
-    else { snapEl.removeChild(clone); }
+    const ok = _measureCandidate(pageElement, extraNode).fits;
+    memo = { page: pageElement, node: extraNode, count, ok };
     return ok;
   };
 }
@@ -804,6 +896,9 @@ let _suppressFontSettleUntil = 0;
 
 async function _warmFonts(tempSource) {
   if (!document.fonts || !document.fonts.ready) return;
+  // Fonts already in: the probe clone + layout is pure overhead on every
+  // re-pagination (only the first load needs warming).
+  if (document.fonts.status === 'loaded') return;
   const probe = document.createElement('div');
   probe.className = 'doc-page-canvas pdf-export-measure-page';
   probe.style.cssText = measurePage.style.cssText;
@@ -1106,7 +1201,7 @@ window.FIG_LAYOUT_CONFIG = FIG;
 
 function _pageSnapshotHTML(page) {
   const clone = page.cloneNode(true);
-  clone.querySelectorAll('.page-footer-number').forEach(f => f.remove());
+  clone.querySelectorAll('.page-footer-number, [id^="caret-marker-"]').forEach(f => f.remove());
   return clone.innerHTML;
 }
 function _svgFontPx(el) {
@@ -1293,8 +1388,11 @@ function _hasBackgroundContent(root) {
 }
 function _stripIds(root, includeSelf) {
   if (!root || root.nodeType !== 1) return root;
-  if (includeSelf && root.removeAttribute) root.removeAttribute('id');
-  if (root.querySelectorAll) root.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+  const isMarker = (el) => typeof el.id === 'string' && el.id.indexOf('caret-marker-') === 0;
+  if (includeSelf && root.removeAttribute && !isMarker(root)) root.removeAttribute('id');
+  if (root.querySelectorAll) {
+    root.querySelectorAll('[id]').forEach(el => { if (!isMarker(el)) el.removeAttribute('id'); });
+  }
   return root;
 }
 const _EXAM_SEL = '.quiz-container,.cq-container,.block-exam-page,.exam-header-block,.omr-sheet-page';
@@ -1681,7 +1779,7 @@ function getAllCanvasHTML() {
     let entry = _pageHtmlCache.get(page);
     if (!entry) {
       const clone = page.cloneNode(true);
-      clone.querySelectorAll('.page-footer-number').forEach(f => f.remove());
+      clone.querySelectorAll('.page-footer-number, [id^="caret-marker-"]').forEach(f => f.remove());
       if (typeof stripEmojiFromNode === 'function') stripEmojiFromNode(clone);
       entry = { html: clone.innerHTML };
       _pageHtmlCache.set(page, entry);
@@ -1858,6 +1956,7 @@ async function _paginateFinishLayout(runId, scrollLock, markerId, keepScroll, re
   if (runId !== _paginateRunId) return false;
   _syncExamDocumentClass(docContainer);
   _flowUntilStable(6);
+  _removeHeaderOnlySplitTables();
   _removeEmptyEditorPages();
   _removeTrailingEmptyPages();
   _fillBlankSolePageWithCoverPlaceholder();
@@ -2062,7 +2161,10 @@ function saveCaretPosition() {
   const info = {
     id: 'caret-marker-' + Date.now() + '-' + (++_caretMarkerSeq),
     rect, wasVisible,
-    focusInEditor: !!(ae && docContainer.contains(ae))
+    focusInEditor: !!(ae && docContainer.contains(ae)),
+    // Fallback if the marker node itself is destroyed by a split/clone:
+    // restore by document text offset instead of losing the caret.
+    offsetInfo: (() => { try { return _saveCaretOffset(); } catch (_) { return null; } })()
   };
   const markerId = info.id;
   // Non-collapsed selection: drop the END marker first so the start offsets stay valid.
@@ -2094,8 +2196,17 @@ function restoreCaretPosition(info) {
   const marker = document.getElementById(markerId);
   const endMarker = document.getElementById(markerId + '-end');
   try {
-    if (!marker) return;
     const focusInEditor = typeof info === 'string' ? true : info.focusInEditor;
+    if (!marker) {
+      // Marker destroyed (block cloned/split under it): offset fallback.
+      const ae0 = document.activeElement;
+      const focusStill0 = !!(ae0 && docContainer && docContainer.contains(ae0));
+      if (info && info.offsetInfo && focusStill0 && !_imeComposing) {
+        _restoreCaretOffset(info.offsetInfo);
+        if (info.wasVisible) ensureCaretVisible();
+      }
+      return;
+    }
     const ae = document.activeElement;
     const focusStillEditor = !!(ae && docContainer && docContainer.contains(ae));
     // Focus left the editor (or IME is composing): clean markers, touch
@@ -2637,6 +2748,10 @@ function _fitSplit(page, container, node, hasOther) {
   if (_isTextSplittableBlock(node)) {
     node.remove();
     const probe = (head) => {
+      if (container === page) {
+        const m = _measureCandidate(page, head);
+        return { fits: m.fits, h: m.height, lh: m.lh || 0 };
+      }
       _flowPlace(page, container, head);
       const fits = _wfFits(page);
       let h = 0, lh = 0;
@@ -2667,6 +2782,19 @@ function _fitSplit(page, container, node, hasOther) {
     const kids = _flowKids(node, info);
     const popped = [];
     let i = kids.length - 1;
+    // Pop by estimated excess first (child heights are already laid out),
+    // then verify once — instead of a full layout check per popped child.
+    {
+      const limit = (typeof PAGE_FIT_SPEC !== 'undefined' && PAGE_FIT_SPEC.contentBottomLimit) || 1053;
+      let excess = _pageContentBottom(page) - limit;
+      while (i >= 1 && excess > 0) {
+        const k = kids[i];
+        excess -= (k.offsetHeight || 24) + 4;
+        k.parentNode.removeChild(k);
+        popped.unshift(k);
+        i--;
+      }
+    }
     while (i >= 1 && !_wfFits(page)) {
       const k = kids[i];
       k.parentNode.removeChild(k);
@@ -2735,6 +2863,16 @@ function _flowFixOverflow(page) {
   if (!kids.length) return 0;
   const popped = [];
   let i = kids.length - 1;
+  {
+    const limit = (typeof PAGE_FIT_SPEC !== 'undefined' && PAGE_FIT_SPEC.contentBottomLimit) || 1053;
+    let excess = _pageContentBottom(page) - limit;
+    while (i >= 0 && excess > 0) {
+      excess -= (kids[i].offsetHeight || 24) + 4;
+      page.removeChild(kids[i]);
+      popped.unshift(kids[i]);
+      i--;
+    }
+  }
   while (i >= 0 && !_wfFits(page)) {
     page.removeChild(kids[i]);
     popped.unshift(kids[i]);
@@ -2762,16 +2900,8 @@ function _flowFixOverflow(page) {
 function _flowFreeSpace(page) {
   try {
     if ((parseFloat(page.style.zoom) || 1) !== 1 || page.dataset.oversized === 'true') return Infinity;
-    const probe = document.createElement('div');
-    probe.style.cssText = 'height:0;margin:0;padding:0;border:0;overflow:hidden;';
-    page.insertBefore(probe, _wfFooter(page) || null);
-    const pr = page.getBoundingClientRect();
-    const br = probe.getBoundingClientRect();
-    probe.remove();
-    const s = page.offsetHeight ? (pr.height / page.offsetHeight) : 1;
-    if (!s || !isFinite(s)) return Infinity;
     const limit = (typeof PAGE_FIT_SPEC !== 'undefined' && PAGE_FIT_SPEC.contentBottomLimit) || 1053;
-    return limit - ((br.top - pr.top) / s);
+    return limit - _pageContentBottom(page);
   } catch (_) { return Infinity; }
 }
 
@@ -2825,6 +2955,36 @@ function _flowFillContinuation(page, last, first, next) {
   return (any || partial) ? 'partial' : 'blocked';
 }
 
+function _tryImageFillFit(page, block) {
+  try {
+    if (!block || block.nodeType !== 1 || block.hasAttribute('data-fill-fit')) return false;
+    const img = block.tagName === 'IMG' ? block
+      : (block.querySelectorAll('img').length === 1 ? block.querySelector('img') : null);
+    if (!img) return false;
+    if ((block.textContent || '').replace(/[\s ]+/g, '').length > 80) return false; // caption-ish only
+    const free = _flowFreeSpace(page);
+    if (!isFinite(free) || free < 160) return false;
+    // Measure the block on its current page, then place + shrink on `page`.
+    const blockH = block.offsetHeight || 0;
+    const imgW = img.offsetWidth || 0;
+    if (!(blockH > free && imgW > 0)) return false;
+    const scale = (free - 6) / blockH;
+    if (scale < 0.8) return false;
+    const footer = _wfFooter(page);
+    page.insertBefore(block, footer || null);
+    const target = block.classList && (block.classList.contains('figure-pro') || block.classList.contains('figure-frame'))
+      ? block : img;
+    const curW = target.offsetWidth || imgW;
+    target.style.setProperty('width', Math.max(80, Math.floor(curW * scale)) + 'px', 'important');
+    if (target === img) img.style.setProperty('height', 'auto', 'important');
+    block.setAttribute('data-fill-fit', '1');
+    if (_wfFits(page)) return true;
+    // Did not fit after all: caller puts it back; keep the shrink (it only
+    // ever helps the next attempt) but do not shrink again.
+    return false;
+  } catch (_) { return false; }
+}
+
 function _flowPullFirst(page, next, nc) {
   const first = nc[0];
   const cur = _wfContent(page);
@@ -2833,6 +2993,10 @@ function _flowPullFirst(page, next, nc) {
 
   // (a) continuation of a split paragraph → re-join and re-cut at the new best point
   if (sameTag && first.classList.contains('split-tail') && last.classList.contains('split-head')) {
+    // Less than a line free: the re-cut cannot move anything, but it costs a
+    // binary search of layout probes. This was the typing hot spot — every
+    // chunk re-cut the same full page, blew the budget and resumed forever.
+    if (_flowFreeSpace(page) < 20) return 'blocked';
     const prevHeadLen = (last.textContent || '').length;
     while (first.firstChild) last.appendChild(first.firstChild);
     first.remove();
@@ -2874,17 +3038,28 @@ function _flowPullFirst(page, next, nc) {
 
   // (d) ordinary block
   const r = _fitSplit(page, page, first, cur.length > 0);
-  if (!r.placed) { next.insertBefore(first, next.firstChild); return 'blocked'; }
+  if (!r.placed) {
+    // Fill-back: a lone image/figure that misses the gap by a little is
+    // scaled down once (<=20%) to sit in it instead of leaving a near-full
+    // image-height blank at the page foot. Aspect is preserved (width set,
+    // height auto); bigger misses keep the honest Word-like gap.
+    if (_tryImageFillFit(page, first) && _wfFits(page)) return 'moved';
+    next.insertBefore(first, next.firstChild); return 'blocked';
+  }
   if (r.tail) { next.insertBefore(r.tail, next.firstChild); return 'partial'; }
   return 'moved';
 }
 
-function _flowFillPage(page) {
+function _flowFillPage(page, ctx) {
   let moves = 0, guard = 0;
   while (guard++ < 600) {
     const next = _nextEditorPage(page);
     if (!next || next.dataset.hardBreak) break;
-    if (_flowFreeSpace(page) < 10) break;
+    if (_flowFreeSpace(page) < 16) break;
+    if (ctx && ctx.deadline && moves > 0 && performance.now() > ctx.deadline) {
+      ctx.resumePage = page; // continue filling THIS page next chunk
+      break;
+    }
     const nc = _wfContent(next);
     if (!nc.length) {
       if (!_pageIsActive(next)) { next.remove(); moves++; continue; }
@@ -2920,7 +3095,7 @@ function _flowKeepHeadings(page, moved) {
 
 function _flowProcessPage(page, ctx) {
   let n = _flowFixOverflow(page);
-  n += _flowFillPage(page);
+  n += _flowFillPage(page, ctx);
   if (_flowKeepHeadings(page, ctx.moved)) n++;
   return n;
 }
@@ -2948,6 +3123,7 @@ function _flowAll() {
 // leave the resume page in _flowResumePage; the caller re-queues it on the
 // fast lane, so a long ripple never blocks a frame for its whole length.
 let _flowResumePage = null;
+let _flowResumeStart = null; // page a budget-resume must start AT (not before)
 function _flowRange(dirty, budgetMs) {
   _flowTouched.clear();
   _flowResumePage = null;
@@ -2956,14 +3132,22 @@ function _flowRange(dirty, budgetMs) {
   const idxs = all.map((pg, i) => set.has(pg) ? i : -1).filter(i => i >= 0);
   if (!idxs.length) return 0;
   const lastDirty = all[idxs[idxs.length - 1]];
-  const ctx = { moved: new WeakSet() };
   const deadline = budgetMs ? performance.now() + budgetMs : 0;
-  let page = all[Math.max(0, idxs[0] - 1)], total = 0, passed = false, guard = 0;
+  const ctx = { moved: new WeakSet(), deadline, resumePage: null };
+  // Normal typing starts one page before the edit (its gap may fill). A
+  // budget resume starts AT the resume page: restarting one page earlier
+  // re-ran that page's expensive split re-cut, blew the budget again and
+  // resumed the same page forever — gaps downstream never filled.
+  const resumeAt = _flowResumeStart && set.has(_flowResumeStart) ? _flowResumeStart : null;
+  _flowResumeStart = null;
+  let page = resumeAt || all[Math.max(0, idxs[0] - 1)];
+  let total = 0, passed = false, guard = 0;
   while (page && guard++ < 40000) {
     const n = _flowProcessPage(page, ctx);
     total += n;
-    if (page === lastDirty) passed = true;
+    if (page === lastDirty || (resumeAt && all.indexOf(page) >= idxs[idxs.length - 1])) passed = true;
     const next = _nextEditorPage(page);
+    if (ctx.resumePage) { _flowResumePage = ctx.resumePage; break; }
     if (passed && n === 0) break;
     if (deadline && next && performance.now() > deadline) {
       _flowResumePage = next;
@@ -2972,6 +3156,42 @@ function _flowRange(dirty, budgetMs) {
     page = next;
   }
   return total;
+}
+
+// A split fragment must never be just a repeated header: if one slips
+// through (tfoot-only tail, fill pulling the last row out, coalesce
+// leftovers), fold its extras into the next table or drop the duplicate
+// header. Authored header-only tables (no split markers) are left alone.
+function _removeHeaderOnlySplitTables() {
+  if (!docContainer) return 0;
+  let removed = 0;
+  docContainer.querySelectorAll('table[data-split-cont], table').forEach(t => {
+    const isSplit = t.hasAttribute('data-split-cont') ||
+      !!t.querySelector(':scope > thead[data-split-repeat]');
+    if (!isSplit) return;
+    const bodyRows = t.querySelectorAll(':scope > tbody > tr, :scope > tr');
+    const realRows = Array.from(bodyRows).filter(r =>
+      !(r.parentElement && r.parentElement.tagName === 'THEAD'));
+    if (realRows.length) return;
+    const tfoot = t.querySelector(':scope > tfoot');
+    const caption = t.querySelector(':scope > caption');
+    if (tfoot || caption) {
+      // Keep footer/caption with the nearest other table fragment.
+      const page = t.closest('.doc-page-canvas');
+      const nextPage = page && _nextEditorPage(page);
+      const host = (nextPage && nextPage.querySelector('table')) ||
+        (page && Array.from(page.querySelectorAll('table')).find(x => x !== t));
+      if (host) {
+        if (caption && !host.querySelector(':scope > caption')) host.insertBefore(caption, host.firstChild);
+        if (tfoot) host.appendChild(tfoot);
+      } else if (tfoot && (tfoot.textContent || '').trim()) {
+        return; // nowhere to fold it: keep rather than lose content
+      }
+    }
+    t.remove();
+    removed++;
+  });
+  return removed;
 }
 
 function _flowUntilStable(max) {
@@ -3075,7 +3295,7 @@ function _appendPossiblyOversizedNode(node, currentPageElement, createdPages, co
   const counterSpec = _counterSpecFor(node);
   let placedItems = 0;
   let placedCounterItems = 0;
-  function startWrapperOnCurrentPage() {
+  function startWrapperOnCurrentPage(skipHeader) {
     const isFirst = firstWrapper;
     firstWrapper = false;
     const w = node.cloneNode(false);
@@ -3098,7 +3318,7 @@ function _appendPossiblyOversizedNode(node, currentPageElement, createdPages, co
           w.appendChild(_stripIds(ch.cloneNode(true), true)); // caption carried to each fragment
         }
       });
-      if (headerRows.length) {
+      if (headerRows.length && !skipHeader) {
         const thead = document.createElement('thead');
         if (!isFirst) thead.setAttribute('data-split-repeat', '1');
         w.appendChild(thead);
@@ -3111,17 +3331,21 @@ function _appendPossiblyOversizedNode(node, currentPageElement, createdPages, co
       host = document.createElement('tbody');
       w.appendChild(host);
     }
-    return { w, host, isFirst };
+    return { w, host, isFirst, skipHeader: !!skipHeader };
   }
 
   let cur = startWrapperOnCurrentPage();
   let wrapperHasChild = false;
 
-  bodyRows.forEach(child => {
+  const commitChild = (child) => {
+    wrapperHasChild = true;
+    if (isOl && child.nodeType === 1 && child.tagName === 'LI' && !child.classList.contains('split-tail')) placedItems++;
+    if (counterSpec && child.nodeType === 1 && child.classList && child.classList.contains(counterSpec.item)) placedCounterItems++;
+  };
+  const placeOne = (child) => {
     const childClone = child.cloneNode(true);
     cur.host.appendChild(childClone);
     if (childClone.nodeType === 1) renderMath(childClone);
-
     if (!contentFits(currentPageElement)) {
       const otherContent = Array.from(currentPageElement.childNodes).some(n => n !== cur.w &&
         (n.nodeType === 1 ? !(n.classList && n.classList.contains('page-footer-number')) : n.textContent.trim().length > 0));
@@ -3138,11 +3362,32 @@ function _appendPossiblyOversizedNode(node, currentPageElement, createdPages, co
         cur.host.appendChild(childClone);
       }
     }
-    wrapperHasChild = true;
-    if (isOl && child.nodeType === 1 && child.tagName === 'LI' && !child.classList.contains('split-tail')) placedItems++;
-    if (counterSpec && child.nodeType === 1 && child.classList && child.classList.contains(counterSpec.item)) placedCounterItems++;
-  });
-
+    commitChild(child);
+  };
+  // Append in chunks and check fit once per chunk: checking after every
+  // table row / list item re-lays-out the whole table each time (O(n^2)).
+  // A chunk that overflows is taken back and placed one by one.
+  let chunkFailPage = null;
+  for (let ci = 0; ci < bodyRows.length;) {
+    const chunk = bodyRows.slice(ci, ci + 6);
+    if (chunk.length > 1 && chunkFailPage !== currentPageElement) {
+      const clones = chunk.map(child => {
+        const c = child.cloneNode(true);
+        cur.host.appendChild(c);
+        if (c.nodeType === 1) renderMath(c);
+        return c;
+      });
+      if (contentFits(currentPageElement)) {
+        chunk.forEach(commitChild);
+        ci += chunk.length;
+        continue;
+      }
+      clones.forEach(c => c.remove());
+      chunkFailPage = currentPageElement; // one-by-one until the page turns
+    }
+    placeOne(bodyRows[ci]);
+    ci++;
+  }
   if (tfoot) {
     // tfoot stays with the final fragment only.
     const tfClone = tfoot.cloneNode(true);
@@ -3152,7 +3397,7 @@ function _appendPossiblyOversizedNode(node, currentPageElement, createdPages, co
       cur.w.removeChild(tfClone);
       currentPageElement = createNewPageElement();
       createdPages.push(currentPageElement);
-      cur = startWrapperOnCurrentPage();
+      cur = startWrapperOnCurrentPage(true); // tfoot alone: no header repeat
       cur.w.appendChild(tfClone);
     }
   }
@@ -3321,17 +3566,8 @@ function _splitTextBlockAcrossPages(node, page, createdPages, contentFits, creat
   let guard = 0;
   while (rest && guard++ < 500) {
     const probe = (head) => {
-      page.appendChild(head);
-      const fits = contentFits(page);
-      let h = 0, lh = 0;
-      if (fits) {
-        h = head.offsetHeight;
-        const cs = getComputedStyle(head);
-        lh = parseFloat(cs.lineHeight);
-        if (!(lh > 0)) lh = (parseFloat(cs.fontSize) || 16) * 1.4;
-      }
-      page.removeChild(head);
-      return { fits, h, lh };
+      const m = _measureCandidate(page, head);
+      return { fits: m.fits, h: m.height, lh: m.lh || 0 };
     };
     if (probe(rest.cloneNode(true)).fits) {
       const c = rest.cloneNode(true);
@@ -3363,17 +3599,8 @@ function _splitFirstOverflowParagraph(page, overflow) {
   const hasOther = Array.from(page.childNodes).some(n => n !== footer &&
     (n.nodeType === 1 || n.textContent.trim().length > 0));
   const probe = (head) => {
-    page.insertBefore(head, footer || null);
-    const fits = _pageFitsContent(page);
-    let h = 0, lh = 0;
-    if (fits) {
-      h = head.offsetHeight;
-      const cs = getComputedStyle(head);
-      lh = parseFloat(cs.lineHeight);
-      if (!(lh > 0)) lh = (parseFloat(cs.fontSize) || 16) * 1.4;
-    }
-    page.removeChild(head);
-    return { fits, h, lh };
+    const m = _measureCandidate(page, head);
+    return { fits: m.fits, h: m.height, lh: m.lh || 0 };
   };
   const split = _chooseParagraphSplit(first, probe, hasOther);
   if (!split) return;
@@ -4279,8 +4506,8 @@ function reflowDocument(dirtyList) {
   const touchedAll = new Set(dirty);
   let resume = null;
   try {
-    for (let i = 0; i < 4; i++) {
-      const moves = _flowRange(typingPath ? dirty : pagesBefore, typingPath ? 8 : 0);
+    for (let i = 0; i < 2; i++) {
+      const moves = _flowRange(typingPath ? dirty : pagesBefore, typingPath ? 20 : 0);
       _flowTouched.forEach(pg => touchedAll.add(pg));
       resume = _flowResumePage;
       if (resume || !moves) break;
@@ -4306,6 +4533,7 @@ function reflowDocument(dirtyList) {
   }
   if (resume && resume.isConnected) {
     _dirtyPages.add(resume);
+    _flowResumeStart = resume;
     scheduleReflow({ fast: true });
     return;   // snapshot/math once the ripple has fully landed
   }
