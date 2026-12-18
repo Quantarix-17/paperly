@@ -366,7 +366,10 @@ window.getTextFigurePolicy = function () {
       '.studio-setting-label{font-weight:600;font-size:14px;line-height:1.3;}',
       '.studio-setting-row.is-disabled .studio-setting-label{opacity:.55;}',
       /* ---- "See details" toggle: neutral gray (was green) ---- */
-      '.studio-details-toggle{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:0;border:none;background:none;font:inherit;font-size:12px;color:var(--text-secondary);cursor:pointer;transition:color .15s;}',
+      '.studio-setting-oneline{font-size:12.5px;opacity:.75;line-height:1.45;margin-top:2px;}',
+      '.studio-setting-group{font-size:12px;font-weight:800;letter-spacing:.02em;opacity:.65;margin:16px 8px 2px;text-transform:none;}',
+      '.studio-setting-group:first-child{margin-top:4px;}',
+      '.studio-details-toggle{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:10px 12px 10px 0;min-height:44px;box-sizing:border-box;border:none;background:none;font:inherit;font-size:12px;color:var(--text-secondary);cursor:pointer;transition:color .15s;}',
       '.studio-details-toggle:hover{text-decoration:underline;color:var(--primary-color);}',
       '.studio-details-toggle::after{content:"";width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-1px);transition:transform .2s;}',
       '.studio-details-toggle[aria-expanded="true"]::after{transform:rotate(225deg);}',
@@ -443,7 +446,11 @@ function _studioBuildRowShell(idBase, labelText, descText) {
     details.hidden = !open;
   });
 
+  const oneline = document.createElement('div');
+  oneline.className = 'studio-setting-oneline';
+  oneline.textContent = descText;
   text.appendChild(label);
+  text.appendChild(oneline);
   text.appendChild(toggle);
   text.appendChild(details);
   row.appendChild(text);
@@ -473,7 +480,15 @@ window.renderStudioSwitches = function (containerEl, options) {
   containerEl.appendChild(list);
   const rows = [];
 
+  let _lastGroup = '';
   function buildSwitch(cfg) {
+    if (cfg.group && cfg.group !== _lastGroup) {
+      _lastGroup = cfg.group;
+      const h = document.createElement('div');
+      h.className = 'studio-setting-group';
+      h.textContent = cfg.group;
+      list.appendChild(h);
+    }
     const key = cfg.key;
     const shell = _studioBuildRowShell(idPrefix + '-' + key, cfg.label, cfg.desc);
     const row = shell.row;
@@ -535,6 +550,7 @@ window.renderStudioSwitches = function (containerEl, options) {
 
   rows.push(buildSwitch({
     key: 'useAIVision',
+    group: 'ছবি ও scan পড়া',
     label: 'AI দিয়ে ছবি পড়ো',
     desc: 'স্ক্যান করা পেজ আর ছবি, যেগুলো ফোনের OCR পড়তে পারে না, সেগুলো AI দিয়ে পড়া হবে।',
     onStatus: 'আগে ফোনের OCR চেষ্টা করবে; পড়তে না পারলেই AI আসবে।',
@@ -542,6 +558,7 @@ window.renderStudioSwitches = function (containerEl, options) {
   }));
   rows.push(buildSwitch({
     key: 'keepFiguresAsImage',
+    group: 'ছবি ও scan পড়া',
     label: 'ছবি/চিত্র ছবি হিসেবেই রাখো',
     desc: 'লেখার পেজে থাকা ডায়াগ্রাম আর চিত্র কীভাবে রাখা হবে।',
     requires: 'useAIVision',
@@ -552,6 +569,7 @@ window.renderStudioSwitches = function (containerEl, options) {
   }));
   rows.push(buildSwitch({
     key: 'showQuotes',
+    group: 'চ্যাট ও বার্তা',
     label: 'উক্তি দেখাও',
     desc: 'তোমার ফাইল তৈরি হওয়ার সময় ছোট্ট একটা উক্তি দেখানো হবে।',
     onStatus: 'কাজ চলার সময় AI-এর লেখা নতুন একটা উক্তি দেখাবে।',
@@ -559,6 +577,7 @@ window.renderStudioSwitches = function (containerEl, options) {
   }));
   rows.push(buildSwitch({
     key: 'showToasts',
+    group: 'চ্যাট ও বার্তা',
     label: 'ছোট বার্তা দেখাও',
     desc: 'স্ক্রিনের ধারে কিছুক্ষণের জন্য ভেসে ওঠা ছোট বার্তা (যেমন নোট তৈরি হলে)।',
     onStatus: 'ছোট বার্তাগুলো দেখানো হবে।',
@@ -566,6 +585,7 @@ window.renderStudioSwitches = function (containerEl, options) {
   }));
   rows.push(buildSwitch({
     key: 'pdfOutlineReview',
+    group: 'PDF তৈরি',
     label: 'PDF বানানোর আগে রূপরেখা দেখাও',
     desc: 'PDF লেখার আগে চ্যাটে ছোট্ট রূপরেখা দেখাবে, তুমি দেখে নিতে পারবে।',
     onStatus: 'আগে রূপরেখা দেখে তুমি ঠিক বললে, তারপর সেই অনুযায়ী PDF লেখা হবে।',
@@ -573,6 +593,7 @@ window.renderStudioSwitches = function (containerEl, options) {
   }));
   rows.push(buildSwitch({
     key: 'showPdfSummary',
+    group: 'PDF তৈরি',
     label: 'PDF তৈরির পর সারসংক্ষেপ',
     desc: 'PDF তৈরি হলে চ্যাটে সারসংক্ষেপের কার্ড দেখাবে (কয় পেজ, কয় শব্দ, পড়তে কতক্ষণ, কোন কোন অংশ)।',
     onStatus: 'PDF তৈরি হলে চ্যাটে সারসংক্ষেপের কার্ড আসবে।',
@@ -580,6 +601,7 @@ window.renderStudioSwitches = function (containerEl, options) {
   }));
   rows.push(buildSwitch({
     key: 'aiSuggestions',
+    group: 'AI ও চ্যাট',
     label: 'AI-এর পরামর্শ',
     desc: 'AI চাপ দিয়ে বেছে নেওয়ার মতো পরামর্শ দিতে পারবে: PDF, প্রশ্নপত্র বা স্লাইড বানানোর আগে অপশনসহ প্রশ্ন, আর চ্যাটে ৩–৫টা ধারণা।',
     onStatus: 'AI আগে অপশনসহ প্রশ্ন করতে পারে, আর চাপ দেওয়ার মতো পরামর্শের বাটন দেখাবে।',
@@ -587,6 +609,7 @@ window.renderStudioSwitches = function (containerEl, options) {
   }));
   rows.push(buildSwitch({
     key: 'darkEditorPage',
+    group: 'দেখতে কেমন',
     label: 'ডার্ক মোডে লেখার পেজ কালো রাখো',
     desc: 'অ্যাপ ডার্ক মোডে থাকলে লেখার পেজটা কালো হবে কিনা বেছে নাও।',
     onStatus: 'ডার্ক মোডে লেখার পেজ কালোই থাকবে।',
@@ -1879,7 +1902,7 @@ window.saveProjectFile = function() {
   link.click();
   URL.revokeObjectURL(link.href);
   if (typeof displayToastNotification === 'function') {
-    displayToastNotification(`প্রজেক্ট সেভ হলো (ট্যাব: ${projectData.tabName})`);
+    displayToastNotification(`কাজটা সেভ হলো — পরে আবার খুলতে পারবে (${projectData.tabName})`);
   }
 };
 
@@ -1907,11 +1930,11 @@ window.loadProjectFromFile = function(fileList) {
       );
       TAB_MANAGER.switchTo(tab.id);
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification(`প্রজেক্ট লোড হলো: "${tab.name}"`);
+        displayToastNotification(`সেভ করা কাজটা খুললো: "${tab.name}"`);
       }
     } catch (e) {
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification('⚠️ প্রজেক্টের ফরম্যাট ঠিক নেই।');
+        displayToastNotification('⚠️ এই ফাইলটা Paperly-র সেভ করা কাজ নয়।');
       }
     }
   };
@@ -1992,6 +2015,10 @@ try {
       '  #ai-models-modal .ai-models-modal-card .studio-switch,#ai-models-modal .ai-models-modal-card .studio-setting-row{backdrop-filter:none !important;-webkit-backdrop-filter:none !important;}',
       '  #ai-models-modal .studio-setting-row,#ai-models-modal .studio-switch,#ai-models-modal .studio-switch-knob{transition:none !important;}',
       '  body.settings-sheet-dragging #ai-models-modal .ai-models-modal-card{will-change:transform;}',
+      /* taller sheet + sticky header/tab bar while scrolling */
+      '  #ai-models-modal .ai-models-modal-card{height:min(92dvh,92vh) !important;max-height:min(92dvh,92vh) !important;overflow-y:auto !important;}',
+      '  #ai-models-modal .ai-models-modal-header{position:sticky !important;top:0;z-index:5;background:var(--surface-color,var(--bg-color,#fff));}',
+      '  #ai-models-modal .settings-tab-bar{position:sticky !important;top:var(--paperly-settings-header-h,64px);z-index:5;background:var(--surface-color,var(--bg-color,#fff));}',
       '}',
       /* ---------- desktop: centred dialog ---------- */
       '@media (min-width:769px){',
@@ -2035,6 +2062,27 @@ window.initSettingsSheet = function () {
     card.insertBefore(handle, card.firstChild);
   }
   const header = card.querySelector('.ai-models-modal-header');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-label', 'সেটিংস');
+  if (!modal.dataset.focusTrapBound) {
+    modal.dataset.focusTrapBound = '1';
+    modal.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab' || modal.style.display === 'none') return;
+      const f = Array.from(card.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])'))
+        .filter(el => !el.disabled && el.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    // keep sticky tab bar below the real header height
+    const syncHeaderH = () => {
+      if (header) card.style.setProperty('--paperly-settings-header-h', header.offsetHeight + 'px');
+    };
+    syncHeaderH();
+    window.addEventListener('resize', syncHeaderH);
+  }
 
   // ---- slide-up on open ------------------------------------------------
   const isShown = function () {

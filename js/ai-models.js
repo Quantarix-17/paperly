@@ -671,6 +671,27 @@ function _createAIDialog(innerHTML, onClose) {
       `max-height:90vh;overflow:auto;box-sizing:border-box;` +
     `">${innerHTML}</div>`;
 
+  const card = overlay.firstElementChild;
+  if (card) { card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); }
+  // Snapshot field values so outside-click / Escape can warn about unsaved edits.
+  const _snapshot = () => Array.from(overlay.querySelectorAll('input,textarea,select'))
+    .map(el => (el.type === 'checkbox' || el.type === 'radio') ? String(el.checked) : el.value).join('\u0001');
+  setTimeout(() => { overlay._initialSnapshot = _snapshot(); }, 0);
+  overlay._isDirty = () => overlay._initialSnapshot !== undefined && _snapshot() !== overlay._initialSnapshot;
+  overlay._confirmDiscard = () => !overlay._isDirty() ||
+    confirm('Save না করা বদল আছে। বন্ধ করলে সেগুলো হারিয়ে যাবে — তবুও বন্ধ করবে?');
+  overlay.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); if (overlay._confirmDiscard()) overlay._closeFn(); }
+    if (e.key === 'Tab') {   // basic focus trap
+      const f = Array.from(overlay.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])'))
+        .filter(el => !el.disabled && el.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+
   let closing = false;
   overlay._closeFn = function () {
     if (closing) return;
@@ -682,7 +703,7 @@ function _createAIDialog(innerHTML, onClose) {
   // Outside-click auto-close: only when the click lands on the backdrop,
   // never when it lands inside the card.
   overlay.addEventListener('click', function (e) {
-    if (e.target === overlay) overlay._closeFn();
+    if (e.target === overlay && overlay._confirmDiscard()) overlay._closeFn();
   });
 
   document.body.appendChild(overlay);
@@ -735,7 +756,7 @@ function openAIModelEditDialog(id) {
   const auth = m.authType || 'auto';
   const overlay = _createAIDialog(`
     <h3 style="margin:0 0 2px;font-size:1.05rem;">Model বদলাও</h3>
-    <div style="font-size:.8rem;color:var(--text-secondary);">API URL আর API key এখান থেকে বদলানো যাবে না।</div>
+    <div style="font-size:.8rem;color:var(--text-secondary);">API key এখান থেকে বদলাতে পারো। API URL বদলাতে হলে নতুন model যোগ করো।</div>
 
     <label style="${_AI_DLG_LABEL}">নাম (না দিলেও চলবে)</label>
     <input type="text" id="edit-ai-name" value="${escapeHTML(m.name)}" style="${_AI_DLG_INPUT}">
@@ -745,8 +766,13 @@ function openAIModelEditDialog(id) {
 
     <label style="${_AI_DLG_LABEL}">API URL (বদলানো যাবে না)</label>
     <div style="${_AI_DLG_INPUT}opacity:.65;word-break:break-all;">${escapeHTML(m.apiUrl)}</div>
-    <label style="${_AI_DLG_LABEL}">API key (বদলানো যাবে না)</label>
-    <div style="${_AI_DLG_INPUT}opacity:.65;">••••••••••••</div>
+    <label style="${_AI_DLG_LABEL}">API key (বদলাতে পারো)</label>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <input type="password" id="edit-ai-key" value="${escapeHTML(m.apiKey || '')}" autocomplete="off" style="${_AI_DLG_INPUT}flex:1;min-width:180px;">
+      <button type="button" class="topbar-btn" data-act="key-show" style="min-height:44px;">দেখাও</button>
+      <button type="button" class="topbar-btn" data-act="key-paste" style="min-height:44px;">Paste করো</button>
+    </div>
+    <div id="edit-ai-key-preview" style="font-size:.78rem;color:var(--text-secondary);margin-top:4px;"></div>
 
     <details id="edit-ai-more" style="margin-top:16px;border-top:1px solid var(--border-color);padding-top:10px;">
       <summary style="cursor:pointer;font-size:.88rem;font-weight:600;color:var(--text-secondary);padding:4px 0;">আরো option</summary>
@@ -785,6 +811,23 @@ function openAIModelEditDialog(id) {
     </div>`);
 
   const $ = sel => overlay.querySelector(sel);
+  const _keyPreview = () => {
+    const v = $('#edit-ai-key').value.trim();
+    $('#edit-ai-key-preview').textContent = v
+      ? 'এখনকার key: ' + v.slice(0, 4) + '••••••' + (v.length > 8 ? v.slice(-4) : '') + ' (' + v.length + ' অক্ষর)'
+      : 'কোনো key বসানো নেই।';
+  };
+  _keyPreview();
+  $('#edit-ai-key').addEventListener('input', _keyPreview);
+  $('[data-act="key-show"]').onclick = (e) => {
+    const inp = $('#edit-ai-key');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+    e.currentTarget.textContent = inp.type === 'password' ? 'দেখাও' : 'লুকাও';
+  };
+  $('[data-act="key-paste"]').onclick = async () => {
+    try { const t = await navigator.clipboard.readText(); if (t) { $('#edit-ai-key').value = t.trim(); _keyPreview(); } }
+    catch (_) { $('#edit-ai-key').focus(); $('#edit-ai-error').textContent = 'Paste করা গেল না — ঘরে চাপ দিয়ে নিজে paste করো।'; }
+  };
   $('#edit-ai-type').onchange = () => { $('#edit-ai-search-row').style.display = $('#edit-ai-type').value === 'gemini' ? 'flex' : 'none'; };
   $('[data-act="cancel"]').onclick = () => overlay._closeFn();
   $('[data-act="save"]').onclick = () => {
@@ -795,7 +838,9 @@ function openAIModelEditDialog(id) {
     const newType = AI_API_TYPES.includes($('#edit-ai-type').value) ? $('#edit-ai-type').value : 'auto';
     const newAuth = $('#edit-ai-auth').value || 'auto';
     const newJson = $('#edit-ai-json').checked;
-    const coreChanged = modelId !== m.modelId || newType !== type || newJson !== (m.supportsJson !== false) || newAuth !== auth || hdrs !== (m.extraHeaders || '') || bdy !== (m.extraBody || '');
+    const newKey = $('#edit-ai-key').value.trim();
+    const coreChanged = modelId !== m.modelId || newType !== type || newJson !== (m.supportsJson !== false) || newAuth !== auth || hdrs !== (m.extraHeaders || '') || bdy !== (m.extraBody || '') || newKey !== (m.apiKey || '');
+    m.apiKey = newKey;
     m.name = name;
     m.modelId = modelId;
     m.apiType = newType;
@@ -1195,34 +1240,62 @@ function exportAIModels() {
     if (typeof displayToastNotification === 'function') displayToastNotification("ফাইলে রাখার মতো কোনো model নেই।");
     return;
   }
-  const data = {
-    version: AI_MODELS_STATE.version || 1,
-    models: AI_MODELS_STATE.models.map(m => ({
-      id: m.id,
-      name: m.name,
-      apiUrl: m.apiUrl,
-      apiKey: m.apiKey,
-      modelId: m.modelId,
-      supportsJson: m.supportsJson !== false,
-      supportsVision: m.supportsVision !== false,
-      enableGoogleSearch: m.enableGoogleSearch !== false,
-      apiType: m.apiType || 'auto',
-      authType: m.authType || 'auto',
-      extraHeaders: m.extraHeaders || '',
-      extraBody: m.extraBody || '',
-      status: m.status || 'idle',
-      statusMessage: m.statusMessage || '',
-      lastTestedAt: m.lastTestedAt || Date.now()
-    })),
-    activeModelId: AI_MODELS_STATE.activeModelId
+  const hasKeys = AI_MODELS_STATE.models.some(m => (m.apiKey || '').trim());
+  const overlay = _createAIDialog(`
+    <h3 style="margin:0 0 6px;font-size:1.05rem;">Model ফাইলে রাখো</h3>
+    <div style="font-size:.88rem;line-height:1.6;color:var(--text-secondary);">
+      ${hasKeys ? '⚠️ <b>সতর্কতা:</b> key-সহ export করলে ফাইলের ভেতরে তোমার API key থাকবে। ফাইলটা অন্য কাউকে পাঠালে সে তোমার key ব্যবহার করতে পারবে।' : 'তোমার model-গুলোতে কোনো API key নেই।'}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;">
+      <button type="button" class="topbar-btn btn-primary" data-act="nokey" style="min-height:44px;">key ছাড়া export করো (নিরাপদ)</button>
+      ${hasKeys ? '<button type="button" class="topbar-btn" data-act="withkey" style="min-height:44px;">key-সহ export করো</button>' : ''}
+      <button type="button" class="topbar-btn" data-act="cancel" style="min-height:44px;">বাদ দাও</button>
+    </div>`);
+  const doExport = (stripKeys) => {
+    const stripHeaders = (h) => {
+      if (!stripKeys || !h) return h || '';
+      try {
+        const o = JSON.parse(h);
+        Object.keys(o).forEach(k => { if (/authorization|api[-_]?key|token|secret/i.test(k)) delete o[k]; });
+        return Object.keys(o).length ? JSON.stringify(o) : '';
+      } catch (_) { return ''; }
+    };
+    const data = {
+      version: AI_MODELS_STATE.version || 1,
+      models: AI_MODELS_STATE.models.map(m => ({
+        id: m.id, name: m.name, apiUrl: m.apiUrl,
+        apiKey: stripKeys ? '' : (m.apiKey || ''),
+        modelId: m.modelId,
+        supportsJson: m.supportsJson !== false,
+        supportsVision: m.supportsVision !== false,
+        enableGoogleSearch: m.enableGoogleSearch !== false,
+        apiType: m.apiType || 'auto', authType: m.authType || 'auto',
+        extraHeaders: stripHeaders(m.extraHeaders), extraBody: m.extraBody || '',
+        status: m.status || 'idle', statusMessage: m.statusMessage || '',
+        lastTestedAt: m.lastTestedAt || Date.now()
+      })),
+      activeModelId: AI_MODELS_STATE.activeModelId
+    };
+    if (typeof window.getStudioSettingsBackup === 'function') {
+      try { data.studioSettings = window.getStudioSettingsBackup().studioSettings; } catch (_) {}
+    }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = stripKeys ? 'ai_models_backup_no_keys.json' : 'ai_models_backup.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    if (typeof displayToastNotification === 'function') {
+      displayToastNotification(stripKeys
+        ? `${data.models.length}টা model key ছাড়া ফাইলে রাখা হয়েছে।`
+        : `${data.models.length}টা model key-সহ ফাইলে রাখা হয়েছে — ফাইলটা সাবধানে রাখো।`);
+    }
+    overlay._closeFn();
   };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = 'ai_models_backup.json';
-  link.click();
-  URL.revokeObjectURL(link.href);
-  if (typeof displayToastNotification === 'function') displayToastNotification(`${data.models.length}টা model ফাইলে রাখা হয়েছে।`);
+  overlay.querySelector('[data-act="nokey"]').onclick = () => doExport(true);
+  const wk = overlay.querySelector('[data-act="withkey"]');
+  if (wk) wk.onclick = () => doExport(false);
+  overlay.querySelector('[data-act="cancel"]').onclick = () => overlay._closeFn();
 }
 
 function importAIModels(fileList) {
@@ -1364,6 +1437,24 @@ function handleModelDragOver(evt) {
   try { evt.dataTransfer.dropEffect = 'move'; } catch (e) {}
 }
 
+function moveAIModel(id, dir) {
+  const models = AI_MODELS_STATE.models;
+  const i = models.findIndex(m => m.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= models.length) return;
+  const [moved] = models.splice(i, 1);
+  models.splice(j, 0, moved);
+  saveAIModelsState();
+  renderAIModelsListInModal();
+  if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
+  // Keep keyboard focus on the moved card's reorder button.
+  setTimeout(() => {
+    const b = document.querySelector(`.ai-model-card[data-model-id="${id}"] [data-move="${dir}"]`);
+    if (b) b.focus();
+  }, 0);
+}
+window.moveAIModel = moveAIModel;
+
 function handleModelDrop(evt, targetId) {
   evt.preventDefault();
   const draggedId = _draggedModelId || (evt.dataTransfer && evt.dataTransfer.getData('text/plain'));
@@ -1395,6 +1486,13 @@ function aiModelStatusBadgeHTML(m) {
 
 // ===== RENDER MODELS LIST IN MODAL =====
 function renderAIModelsListInModal() {
+  if (!document.getElementById('paperly-model-card-44')) {
+    const st = document.createElement('style');
+    st.id = 'paperly-model-card-44';
+    st.textContent = '.ai-model-card-actions .topbar-btn,.ai-model-drag-handle,.ai-model-info-btn{min-height:44px;min-width:44px;}' +
+      '.ai-models-toolbar .topbar-btn{min-height:44px;}';
+    document.head.appendChild(st);
+  }
   const listEl = document.getElementById('ai-models-list');
   if (!listEl) return;
   if (AI_MODELS_STATE.models.length === 0) { _removeMode.active = false; _removeMode.selected.clear(); }
@@ -1468,6 +1566,9 @@ function renderAIModelsListInModal() {
         </div>
       </div>
       <div class="ai-model-card-actions">
+        <button type="button" class="topbar-btn" data-move="-1" style="min-width:44px;min-height:44px;" ${idx === 0 ? 'disabled' : ''} onclick="moveAIModel('${m.id}',-1)" title="আগে নাও (আগে চেষ্টা হবে)" aria-label="আগে নাও">↑</button>
+        <button type="button" class="topbar-btn" data-move="1" style="min-width:44px;min-height:44px;" ${idx === AI_MODELS_STATE.models.length - 1 ? 'disabled' : ''} onclick="moveAIModel('${m.id}',1)" title="পরে নাও" aria-label="পরে নাও">↓</button>
+        <button type="button" class="topbar-btn" style="min-height:44px;" onclick="openAIModelEditDialog('${m.id}')" title="API key বদলাও"><span class="label-desktop">key বদলাও</span></button>
         ${m.id !== AI_MODELS_STATE.activeModelId ?
           `<button type="button" class="topbar-btn" onclick="setActiveAIModel('${m.id}')">${checkIcon}<span class="label-desktop">ব্যবহার করো</span></button>` :
           `<span class="topbar-btn" style="opacity:.65;cursor:default;">${checkIcon}<span class="label-desktop">চলছে</span></span>`}
@@ -1641,6 +1742,7 @@ function openAIModelsModal() {
 
   _removeMode.active = false; _removeMode.selected.clear();
   renderAIModelsListInModal();
+  setTimeout(_paperlyArrangeApiKeyTab, 60);
 }
 
 function closeAIModelsModal() {
@@ -1733,6 +1835,165 @@ function classifyAIError(err) {
 // ============================================================
 // WINDOW EXPOSURE – AI Models
 // ============================================================
+
+// ===== API key tab layout: simple key card first, advanced collapsed =====
+// The simple key card + picture guide live in remote-model-control.js; this
+// only rearranges/enhances what is already in the DOM (no key logic here).
+let _paperlyArranging = false;
+function _paperlyHasAnyKey() {
+  return (AI_MODELS_STATE.models || []).some(m => (m.apiKey || '').trim());
+}
+function _paperlyArrangeApiKeyTab() {
+  if (_paperlyArranging) return;
+  const panel = document.querySelector('.settings-tab-panel[data-panel="ai-models"]');
+  if (!panel) return;
+  _paperlyArranging = true;
+  try {
+    const card = document.getElementById('paperly-simple-key-card');
+    const hasKey = _paperlyHasAnyKey();
+    let details = document.getElementById('paperly-advanced-options');
+    if (!hasKey) {
+      if (card && panel.firstElementChild !== card) panel.insertBefore(card, panel.firstChild);
+      if (!details) {
+        details = document.createElement('details');
+        details.id = 'paperly-advanced-options';
+        details.style.cssText = 'margin-top:6px;border-top:1px solid var(--border-color,rgba(0,0,0,.12));padding-top:10px;';
+        const sum = document.createElement('summary');
+        sum.textContent = 'আরো option';
+        sum.style.cssText = 'cursor:pointer;font-weight:700;font-size:.92rem;padding:10px 2px;min-height:44px;box-sizing:border-box;';
+        details.appendChild(sum);
+        // Everything except the simple key card is advanced: info, add-model
+        // form/toolbar, model list toolbar.
+        Array.from(panel.children).forEach(ch => { if (ch !== card) details.appendChild(ch); });
+        panel.appendChild(details);
+      }
+    } else if (details) {
+      // Key আছে: advanced খুলে স্বাভাবিক অবস্থায় ফেরত নাও।
+      Array.from(details.children).forEach(ch => { if (ch.tagName !== 'SUMMARY') panel.insertBefore(ch, details); });
+      details.remove();
+    }
+    _paperlyEnhanceSimpleKeyCard(card, hasKey);
+    _paperlyEnhanceKeyGuide();
+  } catch (e) { console.warn('[Paperly] api-key tab arrange failed', e); }
+  finally { _paperlyArranging = false; }
+}
+
+function _paperlyEnhanceSimpleKeyCard(card, hasKey) {
+  if (!card) return;
+  const input = card.querySelector('#paperly-simple-key-input');
+  if (input && !card.querySelector('[data-paperly-key-tools]')) {
+    const tools = document.createElement('span');
+    tools.setAttribute('data-paperly-key-tools', '1');
+    tools.style.cssText = 'display:inline-flex;gap:6px;flex-wrap:wrap;';
+    const mk = (label, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'topbar-btn'; b.textContent = label;
+      b.style.minHeight = '44px'; b.onclick = fn; tools.appendChild(b); return b;
+    };
+    mk('দেখাও', (e) => {
+      input.type = input.type === 'password' ? 'text' : 'password';
+      e.currentTarget.textContent = input.type === 'password' ? 'দেখাও' : 'লুকাও';
+    });
+    mk('Paste করো', async () => {
+      try { const t = await navigator.clipboard.readText(); if (t) { input.value = t.trim(); input.focus(); } }
+      catch (_) { input.focus(); }
+    });
+    if (hasKey) mk('key বদলাও', () => { input.focus(); input.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+    input.parentElement.appendChild(tools);
+    const preview = document.createElement('div');
+    preview.setAttribute('data-paperly-key-preview', '1');
+    preview.style.cssText = 'font-size:.8rem;opacity:.75;margin-top:6px;';
+    card.appendChild(preview);
+  }
+  const preview = card.querySelector('[data-paperly-key-preview]');
+  if (preview) {
+    const m = (AI_MODELS_STATE.models || []).find(x => (x.apiKey || '').trim());
+    const v = m ? m.apiKey.trim() : '';
+    const txt = v
+      ? 'এখনকার key: ' + v.slice(0, 4) + '••••••' + (v.length > 8 ? v.slice(-4) : '') + ' — বদলাতে নতুন key বসিয়ে Save করো।'
+      : '';
+    if (preview.textContent !== txt) preview.textContent = txt;
+  }
+  // Error state gets a retry hint (Save button itself retries).
+  const status = card.querySelector('#paperly-simple-key-status');
+  if (status && /কাজ করলো না|আগে key/.test(status.textContent) && !status.querySelector('[data-paperly-key-retry]')) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'topbar-btn'; b.textContent = 'আবার চেষ্টা করো';
+    b.setAttribute('data-paperly-key-retry', '1');
+    b.style.cssText = 'margin-top:8px;min-height:44px;';
+    b.onclick = () => { if (input) input.focus(); };
+    status.appendChild(document.createElement('br')); status.appendChild(b);
+  }
+}
+
+const _PAPERLY_GUIDE_CAPTIONS = [
+  'ধাপ ১: AI Studio খুলে Google account দিয়ে লগইন করো।',
+  'ধাপ ২: “Create API key” বাটনে চাপ দাও।',
+  'ধাপ ৩: তৈরি key-টা copy করো — পুরোটা copy হয়েছে কিনা দেখো।',
+  'ধাপ ৪: Paperly-তে ফিরে key বসানোর ঘরে paste করে Save করো।'
+];
+function _paperlyEnhanceKeyGuide() {
+  const guide = document.getElementById('paperly-key-guide');
+  if (!guide) return;
+  const img = guide.querySelector('img');
+  const stepMatch = /ধাপ\s*(\d+)/.exec(guide.textContent || '');
+  const step = stepMatch ? parseInt(stepMatch[1], 10) : 1;
+  let cap = guide.querySelector('[data-paperly-guide-caption]');
+  if (!cap) {
+    cap = document.createElement('div');
+    cap.setAttribute('data-paperly-guide-caption', '1');
+    cap.style.cssText = 'font-size:.9rem;line-height:1.55;margin-top:6px;opacity:.85;';
+    const anchor = img && img.parentElement;
+    if (anchor) anchor.appendChild(cap);
+  }
+  const _capTxt = _PAPERLY_GUIDE_CAPTIONS[step - 1] || '';
+  if (cap.textContent !== _capTxt) cap.textContent = _capTxt;
+  if (img && !img.dataset.paperlyGuideBound) {
+    img.dataset.paperlyGuideBound = '1';
+    img.addEventListener('error', () => {
+      cap.textContent = 'ছবিটা লোড হয়নি। internet দেখে আবার চেষ্টা করো।';
+      if (!guide.querySelector('[data-paperly-guide-retry]')) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'topbar-btn'; b.textContent = 'আবার চেষ্টা করো';
+        b.setAttribute('data-paperly-guide-retry', '1');
+        b.style.cssText = 'margin-top:8px;min-height:44px;';
+        b.onclick = () => { const src = img.src; img.src = ''; img.src = src; };
+        cap.parentElement.appendChild(b);
+      }
+    });
+  }
+  if (!guide.querySelector('[data-paperly-guide-goto]')) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'topbar-btn btn-primary';
+    b.textContent = 'key বসানোর ঘরে যাও';
+    b.setAttribute('data-paperly-guide-goto', '1');
+    b.style.cssText = 'margin-top:10px;min-height:44px;';
+    b.onclick = () => {
+      guide.remove();
+      if (typeof openAIModelsModal === 'function') openAIModelsModal();
+      if (typeof window.showSettingsTab === 'function') window.showSettingsTab('ai-models');
+      setTimeout(() => {
+        _paperlyArrangeApiKeyTab();
+        const input = document.getElementById('paperly-simple-key-input');
+        if (input) { input.scrollIntoView({ block: 'center' }); input.focus(); }
+      }, 120);
+    };
+    const host = (img && img.parentElement) || guide;
+    host.appendChild(b);
+  }
+}
+window.paperlyArrangeApiKeyTab = _paperlyArrangeApiKeyTab;
+(function _watchApiKeyTab() {
+  let timer = null;
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(_paperlyArrangeApiKeyTab, 250); };
+  const start = () => {
+    try { new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true }); } catch (_) {}
+    schedule();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+
 window.openAIModelsModal = openAIModelsModal;
 window.closeAIModelsModal = closeAIModelsModal;
 window.toggleAIModelsInfo = toggleAIModelsInfo;

@@ -2754,7 +2754,7 @@
   }
 
   function toast(msg) { if (typeof displayToastNotification === 'function') displayToastNotification(msg); }
-  function busy(btn, on) { if (typeof _setExportButtonBusy === 'function') _setExportButtonBusy(btn, on, 'Word'); }
+  function busy(btn, on) { if (typeof _setExportButtonBusy === 'function') _setExportButtonBusy(btn, on, 'Word তৈরি হচ্ছে…'); }
 
   // ---- theme (design format) detection ---------------------------------
   // The selected theme is a class `pdf-format-<name>` on the page canvas. Reading it

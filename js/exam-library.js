@@ -80,7 +80,9 @@
       maxOmrBubbles: 600,       // শুধু OMR শিট — যত চাইবে তত দেবে (এই সীমা পর্যন্ত)
       batchSize: 20,
       shuffleOptions: true,
-      includeAnswerKey: false,
+      includeAnswerKey: false,   // শুধু উত্তর চাইলে default ON (parseExamAnswers); 'উত্তরমালা আলাদা পেজে' option
+      minFontPt: 9,              // এর নিচে shrink নয় — বরং আরো পেজ (paginate)
+      minBubblePx: 9,            // OMR বাবল এর নিচে গেলে সতর্কবার্তা + পেজ ভাগ
       questionsPerPageEstimate: { first: 20, other: 26 },
       countOptionFractions: [0.5, 0.75, 1, 1.25],
       defaultCount: 25,          // এক রাউন্ড clarify-এর পরও সংখ্যা অজানা থাকলে (BD MCQ স্ট্যান্ডার্ড)
@@ -201,6 +203,14 @@
       count: {
         bn: 'মোট কতটি প্রশ্ন তৈরি করব?',
         en: 'মোট কতটি প্রশ্ন তৈরি করব?'
+      },
+      answerKey: {
+        bn: 'উত্তরমালা আলাদা পেজে দেব?',
+        en: 'উত্তরমালা আলাদা পেজে দেব?',
+        options: [
+          { value: true,  bn: 'উত্তরমালা আলাদা পেজে', en: 'উত্তরমালা আলাদা পেজে' },
+          { value: false, bn: 'উত্তরমালা লাগবে না',    en: 'উত্তরমালা লাগবে না' }
+        ]
       },
       countOmrOnly: {
         bn: 'OMR-এ কতটি প্রশ্নের ঘর থাকবে?',
@@ -477,7 +487,7 @@
   function clarifyKeyOfQuestion(q) {
     const C = EXAM_LIBRARY.clarify;
     const nq = norm(q);
-    const keys = ['createWhat', 'topic', 'pages', 'pagesOmrOnly', 'omr', 'difficulty', 'count', 'countOmrOnly'];
+    const keys = ['createWhat', 'topic', 'pages', 'pagesOmrOnly', 'omr', 'difficulty', 'count', 'countOmrOnly', 'answerKey'];
     for (const key of keys) {
       const def = C[key];
       if (!def) continue;
@@ -600,6 +610,15 @@
     const omr = parseOmrChoice(t, !!o.strictOmr); if (omr !== undefined) out.omr = omr;
     const pages = parsePagesFromText(t); if (pages) out.pages = pages;
     const cw = parseCreateWhat(t); if (cw) out.createWhat = cw;
+    // উত্তরমালা: উত্তর চাইলে default ON (আলাদা পেজে); স্পষ্ট না বললে OFF।
+    if (/উত্তরমালা\s*(?:লাগবে\s*না|দিও\s*না|ছাড়া|না\b)|উত্তর\s*ছাড়া|without\s+(?:the\s+)?answers?|no\s+answer\s*key/i.test(t)) out.includeAnswerKey = false;
+    else if (/উত্তরমালা|উত্তরসহ|উত্তর\s*(?:সহ|দাও|দিও|চাই)|answer\s*key|with\s+(?:the\s+)?answers?|answers?\s*(?:সহ|included)/i.test(t)) out.includeAnswerKey = true;
+    const inst = t.match(/(?:প্রতিষ্ঠান|institution|school|college|স্কুল|কলেজ)\s*[:：]\s*([^\n,;]+)/i);
+    if (inst) out.institution = inst[1].trim();
+    const dt = t.match(/(?:তারিখ|date)\s*[:：]\s*([^\n,;]+)/i);
+    if (dt) out.examDate = dt[1].trim();
+    const st = t.match(/(?:সেট|set)\s*[:：\-]?\s*([কখগঘA-Da-d0-9০-৯]{1,3})/i);
+    if (st) out.examSet = st[1].trim();
     return out;
   }
 
@@ -607,7 +626,7 @@
     const out = {};
     for (const part of arguments) {
       if (!part || typeof part !== 'object') continue;
-      for (const k of ['classLevel', 'count', 'difficulty', 'omr', 'pages', 'createWhat']) {
+      for (const k of ['classLevel', 'count', 'difficulty', 'omr', 'pages', 'createWhat', 'includeAnswerKey', 'institution', 'examDate', 'examSet']) {
         if (part[k] !== undefined && part[k] !== null && part[k] !== '') out[k] = part[k];
       }
     }
@@ -719,6 +738,10 @@
     spec.pages = answers.pages;
     spec.difficulty = answers.difficulty;
     spec.omr = answers.omr;
+    spec.includeAnswerKey = answers.includeAnswerKey;
+    spec.institution = answers.institution || '';
+    spec.examDate = answers.examDate || '';
+    spec.examSet = answers.examSet || '';
     if (answers.createWhat) spec.createWhat = answers.createWhat;
 
     const hours = orig.match(/(\d+(?:\.\d+)?)\s*(?:ঘণ্টা|ঘন্টা|hours?|hrs?)/i);
@@ -729,7 +752,7 @@
     if (fm) spec.fullMarks = parseInt(fm[1], 10);
 
     if (spec.createWhat === 'omrOnly') { spec.omrOnly = true; if (!spec.omr) spec.omr = 'auto'; }
-    else if (spec.createWhat === 'questionsOnly') { spec.omrOnly = false; spec.omr = 'none'; }
+    else if (spec.createWhat === 'questionsOnly') { spec.omrOnly = false; if (!answers.omr || answers.omr === 'none') spec.omr = 'none'; }  // explicit OMR chip জেতে
     else if (spec.createWhat === 'questionsPlusOmr') { spec.omrOnly = false; if (!spec.omr) spec.omr = 'auto'; }
     if (spec.omrOnly && !spec.omr) spec.omr = 'auto';
 
@@ -746,7 +769,9 @@
     }
     spec.answers = mergeExamAnswers(answers, {
       classLevel: spec.classLevel, count: spec.count, difficulty: spec.difficulty,
-      omr: spec.omr, pages: spec.pages, createWhat: spec.createWhat
+      omr: spec.omr, pages: spec.pages, createWhat: spec.createWhat,
+      includeAnswerKey: spec.includeAnswerKey, institution: spec.institution,
+      examDate: spec.examDate, examSet: spec.examSet
     });
     return spec;
   }
@@ -754,6 +779,15 @@
   // এক রাউন্ড clarify হয়ে গেলে / outline অনুমোদিত হলে বাকি অজানা জিনিসের
   // sensible default — আর প্রশ্ন করা হয় না। pages অজানা থাকলে undefined-ই
   // থাকে (লেআউট যত পেজ লাগে তত নেয়), জোর করে পেজসংখ্যা বসানো হয় না।
+  // Default-গুলো এক লাইনে — clarify-তে দেখানো হয়, যাতে তুমি চাইলে বদলাতে পারো।
+  function examDefaultsSummary(spec) {
+    const omrTxt = (!spec.omr || spec.omr === 'none') ? 'OMR ছাড়া'
+      : spec.omr === 'auto' ? 'OMR (auto)' : spec.omr === 'grid' ? 'OMR গ্রিড'
+      : spec.omr === 'compact' ? 'OMR কমপ্যাক্ট' : 'OMR ক্লাসিক';
+    const diffTxt = { easy: 'সহজ', medium: 'মাঝারি', hard: 'কঠিন', mixed: 'মিশ্র' }[spec.difficulty || 'mixed'] || 'মিশ্র';
+    const keyTxt = spec.includeAnswerKey ? 'উত্তরমালা আলাদা পেজে' : 'উত্তরমালা ছাড়া';
+    return `${spec.count ? fmtNum(spec.count, 'bn') + 'টি প্রশ্ন, ' : ''}${omrTxt}, ${diffTxt} কাঠিন্য, ${keyTxt}`;
+  }
   function applyExamDefaults(spec) {
     const D = EXAM_LIBRARY.defaults;
     if (spec.count === undefined || spec.count === null) {
@@ -763,7 +797,12 @@
     if (!spec.difficulty) spec.difficulty = D.defaultDifficulty;
     if (spec.omr === undefined || spec.omr === null) {
       spec.omr = (spec.createWhat === 'questionsOnly') ? 'none' : 'auto';
+      spec.omrDefaulted = true;
     }
+    if (spec.includeAnswerKey === undefined || spec.includeAnswerKey === null) {
+      spec.includeAnswerKey = !!D.includeAnswerKey;
+    }
+    spec.defaultsSummary = examDefaultsSummary(spec);
     return spec;
   }
 
@@ -796,7 +835,21 @@
     }
     if (!spec.hasTopic) return { question: C.topic[L] || C.topic.en, options: [] };
     if (spec.count === undefined) {
-      return { question: C.count[L] || C.count.en, options: countOptions(spec.pages || 1, L) };
+      // একই clarify-তে optional chip: OMR style / কাঠিন্য / উত্তরমালা।
+      // না বদলালে default চলবে — সেটা প্রশ্নেই লেখা থাকে (summary confirmation)।
+      const preview = Object.assign({}, spec, { count: EXAM_LIBRARY.defaults.defaultCount });
+      if (!preview.difficulty) preview.difficulty = EXAM_LIBRARY.defaults.defaultDifficulty;
+      if (preview.omr === undefined || preview.omr === null) preview.omr = 'auto';
+      if (preview.includeAnswerKey === undefined || preview.includeAnswerKey === null) preview.includeAnswerKey = !!EXAM_LIBRARY.defaults.includeAnswerKey;
+      const optional = [];
+      if (spec.omr === undefined || spec.omr === null || spec.omr === 'none') optional.push('OMR: গ্রিড', 'OMR: কমপ্যাক্ট');
+      else optional.push('OMR ছাড়া');
+      if (!spec.difficulty) optional.push('কাঠিন্য: মিশ্র', 'কাঠিন্য: কঠিন');
+      if (spec.includeAnswerKey === undefined || spec.includeAnswerKey === null) optional.push('উত্তরমালা আলাদা পেজে');
+      return {
+        question: (C.count[L] || C.count.en) + ` না বদলালে এভাবেই হবে: ${examDefaultsSummary(preview)}। চাইলে নিচের optional chip দিয়ে বদলাও।`,
+        options: countOptions(spec.pages || 1, L).concat(optional)
+      };
     }
     applyExamDefaults(spec);
     return null;
@@ -956,7 +1009,11 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
   function headerHtml(hd, ctx) {
     const LY = EXAM_LIBRARY.layout, L = ctx.labels;
     const mid = EXAM_LIBRARY.defaults.showPerQuestionMark ? `<span>${esc(L.perQuestion)} ${fmtNum(hd.marksPerQuestion, ctx.lang)}</span>` : '<span></span>';
+    const editable = (field, value, placeholder) =>
+      `<span data-exam-field="${field}" contenteditable="true" spellcheck="false" title="চাপ দিয়ে বদলাও" style="border-bottom:1px dotted #888;padding:0 4px;min-width:40px;display:inline-block;">${esc(value || placeholder)}</span>`;
     return `<div class="exam-header" style="box-sizing:border-box;padding-bottom:6px;">` +
+      `<div style="text-align:center;font-weight:700;font-size:${LY.subtitlePt}pt;">${editable('institution', hd.institution, 'প্রতিষ্ঠানের নাম')}</div>` +
+      `<div style="display:flex;justify-content:space-between;font-size:${LY.subtitlePt}pt;margin-top:1px;"><span>${esc(L.date)}: ${editable('date', hd.examDate, '')}</span><span>সেট: ${editable('set', hd.examSet, 'ক')}</span></div>` +
       `<div style="text-align:center;font-weight:800;font-size:${LY.titlePt}pt;line-height:1.25;">${fmtText(hd.title)}</div>` +
       (hd.subtitle ? `<div style="text-align:center;font-size:${LY.subtitlePt}pt;margin-top:1px;">${fmtText(hd.subtitle)}</div>` : '') +
       `<div style="display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:${LY.metaPt}pt;margin-top:5px;padding:3px 0;border-top:1px solid #111;border-bottom:1.5px solid #111;">` +
@@ -1251,7 +1308,12 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
         }
         if (found && (!best || found > best.fit.bubblePx)) best = { fit: at(found), order };
       });
-      if (best) return { html: build(best.fit), fit: best.fit, scaled: 1 };
+      if (best) {
+        const minB = EXAM_LIBRARY.defaults.minBubblePx || 9;
+        const warn = best.fit.bubblePx < minB
+          ? `OMR বাবল ছোট (${fmtNum(best.fit.bubblePx, 'bn')}px) — ভরাট করতে কষ্ট হতে পারে। কম ঘর বা বেশি পেজ নিলে বাবল বড় হবে।` : '';
+        return { html: build(best.fit), fit: best.fit, scaled: 1, warning: warn };
+      }
 
       // ---- শেষ উপায়: সবচেয়ে ছোট মাপেও ধরে না (অস্বাভাবিক বেশি ঘর) → সমানুপাতে ছোট করে ধরানো ----
       let tight = null;
@@ -1264,7 +1326,7 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
       const s = Math.max(0.35, Math.min(1, (availH - 2) / Math.max(1, tight.h)));
       const inner = build(tight.fit);
       const html = `<div style="height:${Math.floor(availH)}px;overflow:hidden;"><div style="width:${(100 / s).toFixed(3)}%;transform:scale(${s.toFixed(4)});transform-origin:0 0;">${inner}</div></div>`;
-      return { html, fit: tight.fit, scaled: s };
+      return { html, fit: tight.fit, scaled: s, warning: 'OMR ঘর অনেক বেশি বলে বাবল খুব ছোট হয়ে গেছে — বেশি পেজে ভাগ করলে বাবল বড় ও সহজ হবে।' };
     } finally { if (host.parentNode) host.parentNode.removeChild(host); }
   }
 
@@ -1285,7 +1347,8 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
     return `<div class="exam-omr" style="box-sizing:border-box;border:1.2px solid #111;padding:4px 6px 5px;font-size:8pt;line-height:1.2;">` +
       `<div style="display:flex;align-items:baseline;gap:8px;">` +
       `<b style="font-size:10pt;white-space:nowrap;">${esc(L.omrTitle)}</b>` +
-      field(L.name, 3) + field(L.roll, 1.2) + field(L.cls, 1.2) + field(L.date, 1.4) +
+      field(L.name, 3) + field(L.roll, 1.2) + field(L.cls, 1.2) +
+      `<span style="display:flex;align-items:baseline;flex:1.4;min-width:0;"><span>${esc(L.date)}:</span><span data-exam-field="date" contenteditable="true" spellcheck="false" title="চাপ দিয়ে বদলাও" style="flex:1;border-bottom:1px solid #111;margin:0 6px 0 3px;">${esc((ctx && ctx.examDate) || '')}&nbsp;</span></span>` +
       `</div>` +
       `<div style="font-size:7pt;margin-top:2px;">${esc(L.omrNote)}</div>` +
       `<div style="margin-top:3px;">${body}</div>` +
@@ -1312,13 +1375,23 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
 
     const out = [];
     let startNum = 1;
+    const warnings = [];
     for (let p = 0; p < totalPages; p++) {
-      const take = Math.min(perPage, count - startNum + 1);
+      let take = Math.min(perPage, count - startNum + 1);
       if (take <= 0) break;
-      const fitted = fitOmrBlock(startNum, take, ctx, resolved, availH);   // মেপে ফিট — সবগুলো ঘর এই পেজেই
+      let fitted = fitOmrBlock(startNum, take, ctx, resolved, availH);
+      // বাবল min-এর নিচে গেলে shrink না করে এই পেজে কম ঘর নিয়ে পরের পেজে যাও।
+      const minB = EXAM_LIBRARY.defaults.minBubblePx || 9;
+      while (take > 10 && fitted.fit && fitted.fit.bubblePx < minB) {
+        take = Math.max(10, Math.floor(take * 0.75));
+        fitted = fitOmrBlock(startNum, take, ctx, resolved, availH);
+      }
+      if (fitted.warning) warnings.push(fitted.warning);
       out.push(pageHtml({ pt: LY.fontSizesPt[0], omr: fitted.html }));
       startNum += take;
+      if (startNum <= count && p === totalPages - 1) totalPages++;   // paginate, shrink নয়
     }
+    out.warnings = warnings;
     return out;
   }
 
@@ -1424,7 +1497,9 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
         } else {
           omrOwnPage = true;
           // নিজের পেজে: সবগুলো ঘর যেন অবশ্যই ধরে — মেপে ফিট (বাবল/কলাম অ্যাডজাস্ট)
-          omr = fitOmrBlock(1, questions.length, ctx, omrStyle, H - LY.omr.gapBelowQuestionsPx - 4).html;
+          const _fittedOmr = fitOmrBlock(1, questions.length, ctx, omrStyle, H - LY.omr.gapBelowQuestionsPx - 4);
+          omr = _fittedOmr.html;
+          if (_fittedOmr.warning) (spec._warnings = spec._warnings || []).push(_fittedOmr.warning);
         }
       }
 
@@ -1440,18 +1515,25 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
         });
       });
       if (omrOwnPage) out.push(pageHtml({ pt, omr }));
-      if (EXAM_LIBRARY.defaults.includeAnswerKey) out.push(pageHtml({ pt, extra: answerKeyHtml(questions, ctx) }));
-      return { pagesHtml: out, questionPages: pages.length, fontPt: pt };
+      if (spec.includeAnswerKey) out.push(pageHtml({ pt, extra: answerKeyHtml(questions, ctx) }));
+      return { pagesHtml: out, questionPages: pages.length, fontPt: pt, answerKey: !!spec.includeAnswerKey, warnings: (spec._warnings || []).slice() };
     } finally { if (host.parentNode) host.parentNode.removeChild(host); }
   }
 
   async function buildExamPages(questions, spec, hd, ctx) {
     try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, sleep(1500)]); } catch (_) {}
-    const sizes = EXAM_LIBRARY.layout.fontSizesPt;
+    const minPt = EXAM_LIBRARY.defaults.minFontPt || 9;
+    const sizes = EXAM_LIBRARY.layout.fontSizesPt.filter(pt => pt >= minPt);
     let result = null;
     for (const pt of sizes) {
       result = layoutAtSize(questions, spec, hd, ctx, pt);
       if (!spec.pages || result.questionPages <= spec.pages) break;
+    }
+    // min font-এর নিচে shrink নয়: দরকার হলে বেশি পেজ, আর সেটা জানিয়ে দেওয়া হয়।
+    if (result && spec.pages && result.questionPages > spec.pages) {
+      (spec._warnings = spec._warnings || []).push(
+        `লেখা পড়ার মতো রাখতে font ${fmtNum(minPt, 'bn')}pt-এর নিচে ছোট করা হয়নি — তাই ${fmtNum(spec.pages, 'bn')} পেজের বদলে ${fmtNum(result.questionPages, 'bn')} পেজ হয়েছে।`);
+      result.warnings = spec._warnings.slice();
     }
     return result;
   }
@@ -1481,7 +1563,7 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
     const D = EXAM_LIBRARY.defaults;
     const target = spec.count;
     const labels = EXAM_LIBRARY.labels[spec.lang] || EXAM_LIBRARY.labels.en;
-    const ctx = { lang: spec.lang, labels };
+    const ctx = { lang: spec.lang, labels, examDate: spec.examDate || '' };
 
     try {
       if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
@@ -1517,16 +1599,27 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
       }
       if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('পেজ সাজানো হচ্ছে…', 88, 96);
       const count = all.length;
+      // সময়/মান hardcoded নয়: প্রশ্নসংখ্যা + কাঠিন্য থেকে derive; তুমি দিলে সেটাই।
+      const minsPerQ = { easy: 0.8, medium: 1, hard: 1.5, mixed: 1.2 }[spec.difficulty] || D.minutesPerQuestion;
+      const derivedMinutes = Math.max(5, Math.ceil((count * minsPerQ) / 5) * 5);
+      const marksPerQuestion = spec.fullMarks && count ? Math.round((spec.fullMarks / count) * 100) / 100 : D.marksPerQuestion;
       const hd = {
         title: title || (spec.lang === 'bn' ? 'মডেল টেস্ট' : 'Model Test'),
         subtitle,
-        minutes: spec.minutes || Math.max(1, Math.round(count * D.minutesPerQuestion)),
-        fullMarks: spec.fullMarks || Math.round(count * D.marksPerQuestion),
-        marksPerQuestion: D.marksPerQuestion
+        institution: spec.institution || '',
+        examDate: spec.examDate || new Date().toLocaleDateString(spec.lang === 'bn' ? 'bn-BD' : 'en-GB'),
+        examSet: spec.examSet || 'ক',
+        minutes: spec.minutes || derivedMinutes,
+        fullMarks: spec.fullMarks || Math.round(count * marksPerQuestion),
+        marksPerQuestion
       };
       const built = await buildExamPages(all, spec, hd, ctx);
       const examHtml = built.pagesHtml.join('<div class="manual-page-break"></div>');
       const existing = (!spec.isEmptyCanvas && !spec.isReplace && typeof getAllCanvasHTML === 'function') ? getAllCanvasHTML() : '';
+      const appendedToExisting = !!(existing && existing.replace(/<[^>]*>/g, '').trim() && !/Start typing here|এখানে লেখা শুরু করো/.test(existing));
+      if (appendedToExisting && typeof displayToastNotification === 'function') {
+        displayToastNotification('⚠️ এখনকার ডকুমেন্টের শেষে প্রশ্নপত্র যোগ হচ্ছে — আগের লেখা মুছবে না।');
+      }
       const finalHtml = existing ? `${existing}<div class="manual-page-break"></div>${examHtml}` : examHtml;
       if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
       if (typeof setDocumentHTMLAndPaginate === 'function') await setDocumentHTMLAndPaginate(finalHtml, false);
@@ -1539,7 +1632,10 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
         ok: true, questionCount: count, requestedCount: target,
         questionPages: built.questionPages, requestedPages: spec.pages || null,
         fontPt: built.fontPt, omr: resolvedOmr,
-        minutes: hd.minutes, fullMarks: hd.fullMarks, lang: spec.lang
+        minutes: hd.minutes, fullMarks: hd.fullMarks, lang: spec.lang,
+        difficulty: spec.difficulty, includeAnswerKey: !!spec.includeAnswerKey,
+        defaultsSummary: spec.defaultsSummary || examDefaultsSummary(spec),
+        appendedToExisting, warnings: built.warnings || []
       };
     } catch (e) {
       console.error('[Exam Library] generation failed:', e);
@@ -1551,7 +1647,7 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
   async function generateOmrOnlyPaper(spec, options) {
     await ensureOmrFont();   // Nazrul OMR must be ready before the bubbles are written
     const labels = EXAM_LIBRARY.labels[spec.lang] || EXAM_LIBRARY.labels.en;
-    const ctx = { lang: spec.lang, labels };
+    const ctx = { lang: spec.lang, labels, examDate: spec.examDate || '' };
     const count = spec.count;
     const style = spec.omr || 'auto';
     const resolved = resolveOmrStyle(style, count);
@@ -1564,6 +1660,10 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
       const pages = renderOmrOnlyPages(count, ctx, style, requestedPages);
       const omrHtmlJoined = pages.join('<div class="manual-page-break"></div>');
       const existing = (!spec.isEmptyCanvas && !spec.isReplace && typeof getAllCanvasHTML === 'function') ? getAllCanvasHTML() : '';
+      const appendedToExisting = !!(existing && existing.replace(/<[^>]*>/g, '').trim() && !/Start typing here|এখানে লেখা শুরু করো/.test(existing));
+      if (appendedToExisting && typeof displayToastNotification === 'function') {
+        displayToastNotification('⚠️ এখনকার ডকুমেন্টের শেষে OMR যোগ হচ্ছে — আগের লেখা মুছবে না।');
+      }
       const finalHtml = existing ? `${existing}<div class="manual-page-break"></div>${omrHtmlJoined}` : omrHtmlJoined;
       if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
       if (typeof setDocumentHTMLAndPaginate === 'function') await setDocumentHTMLAndPaginate(finalHtml, false);
@@ -1571,7 +1671,7 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
         if (ProgressUI.finish) ProgressUI.finish();
         setTimeout(() => { if (ProgressUI.hide) ProgressUI.hide(); }, 400);
       }
-      return { ok: true, omrOnly: true, omr: resolved, questionCount: 0, bubbleCount: count, questionPages: pages.length, requestedPages, lang: spec.lang };
+      return { ok: true, omrOnly: true, omr: resolved, questionCount: 0, bubbleCount: count, questionPages: pages.length, requestedPages, lang: spec.lang, appendedToExisting, warnings: pages.warnings || [], defaultsSummary: spec.defaultsSummary || examDefaultsSummary(spec) };
     } catch (e) {
       console.error('[Exam Library] OMR-only failed:', e);
       if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
@@ -1583,12 +1683,19 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
     if (!r || !r.ok) return '';
     const styleName = (s) => s === 'grid' ? 'গ্রিড' : (s === 'compact' ? 'কমপ্যাক্ট' : 'ক্লাসিক');
     if (r.omrOnly) {
-      return `✅ OMR উত্তরপত্র তৈরি হয়েছে — ${fmtNum(r.bubbleCount, 'bn')}টি ঘর, ${styleName(r.omr)} স্টাইল, ${fmtNum(r.questionPages, 'bn')} পেজ।`;
+      let t = `✅ OMR উত্তরপত্র তৈরি হয়েছে — ${fmtNum(r.bubbleCount, 'bn')}টি ঘর, ${styleName(r.omr)} স্টাইল, ${fmtNum(r.questionPages, 'bn')} পেজ।`;
+      if (r.appendedToExisting) t += ' আগের ডকুমেন্টের শেষে যোগ হয়েছে।';
+      (r.warnings || []).forEach(w => { t += ' ⚠️ ' + w; });
+      return t;
     }
     const omrBn = r.omr ? `, ${styleName(r.omr)} OMR সহ` : '';
     let s = `✅ পরীক্ষার প্রশ্নপত্র তৈরি হয়েছে — ${fmtNum(r.questionCount, 'bn')}টি প্রশ্ন, সময় ${fmtNum(r.minutes, 'bn')} মিনিট, পূর্ণমান ${fmtNum(r.fullMarks, 'bn')}${omrBn}।`;
     if (r.questionCount < r.requestedCount) s += ` (চাওয়া ${fmtNum(r.requestedCount, 'bn')}টি; পাওয়া ${fmtNum(r.questionCount, 'bn')}টি।)`;
     if (r.requestedPages && r.questionPages > r.requestedPages) s += ` প্রশ্নসংখ্যা অনুযায়ী ${fmtNum(r.questionPages, 'bn')} পেজ লেগেছে।`;
+    if (r.includeAnswerKey) s += ' উত্তরমালা আলাদা পেজে দেওয়া হয়েছে।';
+    if (r.defaultsSummary) s += ` (${r.defaultsSummary})`;
+    if (r.appendedToExisting) s += ' আগের ডকুমেন্টের শেষে যোগ হয়েছে।';
+    (r.warnings || []).forEach(w => { s += ' ⚠️ ' + w; });
     return s;
   }
 
@@ -1617,6 +1724,6 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
     isOmrOnlyRequest, countOmrOptions, renderOmrOnlyPages, generateOmrOnlyPaper,
     isGenericExamCreate, parseCreateWhat, computeOmrFit, fitOmrBlock, omrBubbleHtml, ensureOmrFont, omrFontLoaded,
     parseClassLevel, parseCountFromText, parseExamAnswers, mergeExamAnswers, sanitizeExamClarify,
-    applyExamDefaults, stripSystemBlocks, approvedOutlineText
+    applyExamDefaults, stripSystemBlocks, approvedOutlineText, examDefaultsSummary, answerKeyHtml
   };
 })();

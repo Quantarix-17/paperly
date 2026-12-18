@@ -540,7 +540,81 @@
     'বাড়তি header / body ঠিক JSON object হতে হবে, যেমন {"key": "value"}।':
       'Extra headers / body must be a valid JSON object, e.g. {"key": "value"}.',
     'বাড়তি header / বাড়তি body ঠিক JSON object হতে হবে, যেমন {"key": "value"}।':
-      'Extra headers / extra body must be a valid JSON object, e.g. {"key": "value"}.'
+      'Extra headers / extra body must be a valid JSON object, e.g. {"key": "value"}.',
+    // simple API key card + picture guide (remote-model-control / ai-models)
+    'শুরু করতে শুধু API key বসাও': 'Just add your API key to start',
+    'Gemini API key': 'Gemini API key',
+    'Key বদলাতে চাইলে নতুন key বসিয়ে Save করো।': 'To change the key, paste a new one and Save.',
+    'key বদলাও': 'Change key', 'আরো option': 'More options',
+    'এখানে চাপ দাও': 'Tap here',
+    'Google account দিয়ে লগইন করো': 'sign in with your Google account',
+    'বাটনে চাপ দাও → key-টা copy করো': 'button → copy the key',
+    'এই page-এ ফিরে এসে নিচে paste করে': 'Come back to this page, paste it below and tap',
+    'চাপ দাও': 'Tap',
+    'একবারই করতে হবে। key শুধু তোমার ফোনেই থাকবে।': 'Only needed once. The key stays on your phone only.',
+    'তোমার Gemini API key': 'Your Gemini API key',
+    'Save করো': 'Save', 'ছবি দেখে শেখো': 'Learn with pictures',
+    'আগে key-টা বসাও।': 'Paste the key first.',
+    'যাচাই করছি…': 'Checking…',
+    'Key-টা কাজ করলো না। ঠিকমতো copy হয়েছে কিনা দেখো।': 'That key did not work. Check that you copied it fully.',
+    'হয়ে গেছে! এখন নোট/স্লাইড বানাতে পারো।': 'Done! Now you can make notes and slides.',
+    'দেখাও': 'Show', 'লুকাও': 'Hide', 'Paste করো': 'Paste',
+    'এখনকার key:': 'Current key:',
+    'বদলাতে নতুন key বসিয়ে Save করো।': 'Paste a new key and Save to change it.',
+    'আবার চেষ্টা করো': 'Try again',
+    'key বসানোর ঘরে যাও': 'Go to the key box',
+    'ধাপ ১: AI Studio খুলে Google account দিয়ে লগইন করো।': 'Step 1: Open AI Studio and sign in with your Google account.',
+    'ধাপ ২: “Create API key” বাটনে চাপ দাও।': 'Step 2: Tap the “Create API key” button.',
+    'ধাপ ৩: তৈরি key-টা copy করো — পুরোটা copy হয়েছে কিনা দেখো।': 'Step 3: Copy the new key — make sure you copied all of it.',
+    'ধাপ ৪: Paperly-তে ফিরে key বসানোর ঘরে paste করে Save করো।': 'Step 4: Back in Paperly, paste it in the key box and Save.',
+    'ছবিটা লোড হয়নি। internet দেখে আবার চেষ্টা করো।': 'The picture did not load. Check your internet and try again.',
+    'আগের': 'Back', 'পরের ধাপ →': 'Next step →', 'বুঝেছি': 'Got it',
+    'API key ধাপ': 'API key step',
+    // model edit / export / reorder
+    'Model বদলাও': 'Edit model',
+    'API key এখান থেকে বদলাতে পারো। API URL বদলাতে হলে নতুন model যোগ করো।':
+      'You can change the API key here. To change the API URL, add a new model.',
+    'API key (বদলাতে পারো)': 'API key (you can change it)',
+    'কোনো key বসানো নেই।': 'No key saved.',
+    'Paste করা গেল না — ঘরে চাপ দিয়ে নিজে paste করো।': 'Paste failed — tap the box and paste it yourself.',
+    'Save না করা বদল আছে। বন্ধ করলে সেগুলো হারিয়ে যাবে — তবুও বন্ধ করবে?':
+      'You have unsaved changes. Closing will lose them — close anyway?',
+    'Model ফাইলে রাখো': 'Export models to a file',
+    'সতর্কতা:': 'Warning:',
+    'key-সহ export করলে ফাইলের ভেতরে তোমার API key থাকবে। ফাইলটা অন্য কাউকে পাঠালে সে তোমার key ব্যবহার করতে পারবে।':
+      'Exporting with keys puts your API key inside the file. Anyone you send it to could use your key.',
+    'তোমার model-গুলোতে কোনো API key নেই।': 'Your models have no API key.',
+    'key ছাড়া export করো (নিরাপদ)': 'Export without keys (safe)',
+    'key-সহ export করো': 'Export with keys',
+    'আগে নাও (আগে চেষ্টা হবে)': 'Move up (tried first)', 'আগে নাও': 'Move up',
+    'পরে নাও': 'Move down', 'API key বদলাও': 'Change API key',
+    // settings groups
+    'ছবি ও scan পড়া': 'Reading images & scans', 'চ্যাট ও বার্তা': 'Chat & messages',
+    'PDF তৈরি': 'Making PDFs', 'AI ও চ্যাট': 'AI & chat', 'দেখতে কেমন': 'Appearance',
+    // side panel / drawer
+    'অতিথি মোড — offline, শুধু এই device-এ থাকে; ব্যাকআপ আর ইতিহাস নেই।':
+      'Guest mode — offline, stays on this device only; no backup or history.',
+    'ব্যাকআপ আর ইতিহাস পেতে যেকোনো সময় Google দিয়ে লগইন করো — তোমার API key আর এখনকার কাজ তোমার সাথেই যাবে।':
+      'Sign in with Google any time for backup and history — your API key and current work come with you.',
+    'খুলছি…': 'Opening…', 'খোঁজা মুছে ফেলো': 'Clear search',
+    'এখনকার কাজটা এখনো ব্যাকআপ হয়নি। পুরোনো সেশন খুললে এখনকার কাজটা হারিয়ে যেতে পারে — তবুও খুলবে?':
+      'Your current work is not backed up yet. Opening an old session could lose it — open anyway?',
+    // export menu explanations
+    'কাজটা সেভ করো (পরে আবার খুলতে)': 'Save your work (reopen it later)',
+    'এখনকার কাজটা ফাইলে সেভ করো, পরে Paperly-তে আবার খুলতে পারবে':
+      'Save your current work to a file so you can reopen it in Paperly later',
+    'দ্রুত, কিন্তু browser-এর print জানালা আসবে — সেখানে “Save as PDF” বেছে নাও।':
+      'Fast, but the browser print window opens — choose “Save as PDF” there.',
+    'এক চাপেই PDF নেমে যাবে, print জানালা আসবে না। একটু সময় লাগতে পারে।':
+      'One tap downloads the PDF, no print window. May take a little while.',
+    'শেয়ারের জন্য PDF তৈরি হচ্ছে…': 'Making the PDF to share…',
+    'ফাইল download হলো — এখন Messenger/WhatsApp-এ পাঠাও।':
+      'File downloaded — now send it on Messenger/WhatsApp.',
+    'শেয়ার করা গেল না — Download করে পাঠাও।': 'Sharing failed — download it and send it.',
+    'PowerPoint তৈরি হচ্ছে…': 'Making PowerPoint…',
+    'Word তৈরি হচ্ছে…': 'Making Word file…',
+    'উত্তরমালা আলাদা পেজে': 'Answer key on a separate page'
+
   };
 
   // Dynamic patterns (numbers etc.) applied after exact/substring passes.
@@ -597,7 +671,7 @@
     '#global-progress-overlay', '#toast-notification', '#export-menu-panel',
     '#page-range-modal', '#edit-page-modal', '#ai-models-modal',
     '#paperly-gate', '#paperly-drawer', '#paperly-tour', '#paperly-pdf-setup', '#paperly-theme-picker',
-    '#paperly-plus-menu', '#paperly-toolbar-more', '#paperly-modal',
+    '#paperly-plus-menu', '#paperly-toolbar-more', '#paperly-modal', '#paperly-key-guide',
     '#paperly-instruction', '#skill-modal', '.ai-models-dialog-overlay',
     '#paste-chip-modal', '#progress-activity', '.pa-wrap'
   ].join(',');
