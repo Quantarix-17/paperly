@@ -1495,6 +1495,7 @@ function paperlyStarter(kind) {
     }
   } catch (_) {}
   if (t.mode && typeof setCreationMode === 'function') { try { setCreationMode(t.mode); } catch (_) {} }
+  try { if (window.APP_STATE) APP_STATE._starterKind = kind; } catch (_) {}
   var row2 = document.getElementById('starter-exam-types');
   if (row2) row2.hidden = true;
   var chip2 = document.getElementById('starter-exam-chip');

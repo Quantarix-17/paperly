@@ -6196,13 +6196,14 @@ async function sendChatPromptToAI() {
         pendingOutline: APP_STATE.pendingPDFOutline ? 'create_pdf'
           : APP_STATE.pendingExamOutline ? 'exam'
           : (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ? 'create_slides' : null,
-        manualChip: _manualIntentChips.map(c => c.id).join(', ') || null,
+        manualChip: [_manualIntentChips.map(c => c.id).join(', '), APP_STATE._starterKind ? 'starter:' + APP_STATE._starterKind : ''].filter(Boolean).join(', ') || null,
         hasMarkdown: _mdEntries.length > 0,
         hasDocument: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'pdf'),
         hasDeck: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'slides')
       });
     }
     APP_STATE._lastDecision = _decision;
+    APP_STATE._starterKind = null;
 
     // Markdown conversion is a decision outcome, not a keyword match.
     if (_decision.intent === 'convert_markdown' && typeof paperlyMarkdownToDocument === 'function') {
