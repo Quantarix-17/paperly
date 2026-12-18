@@ -2402,7 +2402,9 @@ const _TOPICLESS_FILLER_WORDS = new Set([
   // Bangla command / filler words
   'তৈরি','তৈরী','বানাও','বানান','বানিয়ে','বানানো','করো','কর','করে','দাও','দিন','দে','লেখ','লিখ','লিখো','লিখে',
   'একটা','একটি','একটু','পিডিএফ','ডকুমেন্ট','ডক','নোট','নোটস','রিপোর্ট','স্লাইড','স্লাইডস','প্রেজেন্টেশন',
-  'আমাকে','আমার','জন্য','নিয়ে','সম্পর্কে','প্লিজ','এখন','নতুন','প্লিজ'
+  'আমাকে','আমার','জন্য','নিয়ে','সম্পর্কে','প্লিজ','এখন','নতুন','প্লিজ',
+  // particles / politeness / auxiliaries — never a topic on their own
+  'তো','না','কি','কী','হুম','আচ্ছা','ঠিক','আছে','হবে','হয়','যাবে','পারো','পারবে','পারবেন','চাই','লাগবে','দরকার','একটু','শুধু','শুধুমাত্র','কেবল','ধন্যবাদ','ভাই','আপু','স্যার','হ্যালো','হাই','ওকে','জি','হ্যাঁ','প্রশ্নপত্র','পরীক্ষা','পরীক্ষার','প্রশ্ন','exam','question','questions','paper','just','only','kindly','thanks','thank','hello','hi','ok','okay','hmm','accha','thik','ache','hobe','chai','lagbe','shudhu','ekto','ektu','parbe','paro','tahole','tahle','ar','r','ebong','o','theke','diye','kore','holo','hoyeche'
 ]);
 function isTopiclessCreationRequest(rawText) {
   const text = (rawText || '').toString().toLowerCase();
@@ -5208,8 +5210,26 @@ function _rePinIntentCommandForClarify(intentId) {
 // "write my own" just focuses the input so the user can type freely (their
 // typed answer still continues the SAME creation request, per the
 // APP_STATE.pendingClarify plumbing in sendChatPromptToAI()).
+const _PENDING_CLARIFY_TTL_MS = 30 * 60 * 1000;
+function _clearPendingClarify() {
+  APP_STATE.pendingClarify = null;
+  try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
+}
+window._clearPendingClarify = _clearPendingClarify;
+// A stored clarify may only hijack the next message if it is fresh, from
+// this same tab/session, and well-formed. Anything else (old stored state
+// with no timestamp, expired, another tab/new project) is discarded.
+function _validatePendingClarify(pc) {
+  if (!pc || typeof pc !== 'object' || !pc.intent || !pc.originalPrompt) return null;
+  if (!pc.createdAt || (Date.now() - pc.createdAt) > _PENDING_CLARIFY_TTL_MS) return null;
+  const activeTabId = (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER) ? TAB_MANAGER.activeId : null;
+  if (pc.tabId && activeTabId && pc.tabId !== activeTabId) return null;
+  if (!Array.isArray(pc.qaHistory)) pc.qaHistory = [];
+  return pc;
+}
+window._validatePendingClarify = _validatePendingClarify;
 function _setPendingClarifyState(intentId, originalPrompt, question, language = null, extra = null) {
-  const existing = APP_STATE.pendingClarify;
+  const existing = _validatePendingClarify(APP_STATE.pendingClarify);
   const qaHistory = (extra && Array.isArray(extra.qaHistory)) ? extra.qaHistory
     : (existing && existing.intent === intentId) ? existing.qaHistory : [];
   const resolvedLanguage = language ||
@@ -5229,7 +5249,10 @@ function _setPendingClarifyState(intentId, originalPrompt, question, language = 
     // উত্তরটা outline-এ না ফিরে সরাসরি generation-এ যায়।
     examAnswers: (extra && extra.examAnswers)
       || ((existing && existing.intent === intentId) ? existing.examAnswers : null) || null,
-    examResume: (extra && extra.examResume) || null
+    examResume: (extra && extra.examResume) || null,
+    createdAt: Date.now(),
+    tabId: (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER) ? TAB_MANAGER.activeId : null,
+    sessionId: APP_STATE.activeSessionId
   };
   try { localStorage.setItem('paperly_pending_clarify', JSON.stringify(APP_STATE.pendingClarify)); } catch (_) {}
 }
@@ -5388,15 +5411,24 @@ window._isChatInputLockedForOptions = _isChatInputLockedForOptions;
 
 // Option পাঠানোর পর আগের draft box-এ ফিরিয়ে দাও (box খালি থাকলেই)।
 function _restoreClarifyDraft(draft) {
-  APP_STATE._clarifySavedDraft = '';
-  if (!draft) return;
-  setTimeout(() => {
+  if (!draft) { APP_STATE._clarifySavedDraft = ''; return; }
+  let tries = 0;
+  const attempt = () => {
     const ta = document.getElementById('chat-input-textarea');
-    if (ta && !ta.value && !ta.readOnly) {
-      ta.value = draft;
-      if (typeof autoResizeTextarea === 'function') autoResizeTextarea(ta);
+    if (!ta) return;
+    if (ta.readOnly || APP_STATE.clarifyInputLock) {
+      // A new clarify locked the box first: hand the draft back to the
+      // lock's saved-draft slot so unlock restores it instead of losing it.
+      if (!APP_STATE._clarifySavedDraft) APP_STATE._clarifySavedDraft = draft;
+      if (++tries < 20) setTimeout(attempt, 700);
+      return;
     }
-  }, 700);
+    APP_STATE._clarifySavedDraft = '';
+    if (!ta.value) ta.value = draft;
+    else if (ta.value !== draft && !ta.value.includes(draft)) ta.value = ta.value.replace(/\s+$/, '') + '\n' + draft;
+    if (typeof autoResizeTextarea === 'function') autoResizeTextarea(ta);
+  };
+  setTimeout(attempt, 700);
 }
 
 // Option-এ চাপ = আগে বেছে দেখাও, তারপর confirm-এ পাঠাও। ভুল চাপে 'বদলাও'।
@@ -5438,8 +5470,7 @@ function _clarifyCancelButton(wrap) {
   btn.className = 'clarify-option-btn clarify-option-cancel';
   btn.textContent = 'বাদ দাও';
   btn.addEventListener('click', () => {
-    APP_STATE.pendingClarify = null;
-    try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
+    _clearPendingClarify();
     APP_STATE.selectedCommands = (APP_STATE.selectedCommands || [])
       .filter(c => !['create_pdf', 'create_slides', 'exam'].includes(c.id));
     if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
@@ -5476,7 +5507,7 @@ function _getCreationConversationLanguage(intentPayload, fallbackText = '') {
 
 window._getCreationConversationLanguage = _getCreationConversationLanguage;
 
-function appendClarifyMessageToUI(question, options) {
+function appendClarifyMessageToUI(question, options, meta) {
   const questionHtml = `<div class="clarify-question">${_clarifyEscapeHtml(question)}</div>`;
   const msgDiv = typeof appendChatMessageToUI === 'function' ? appendChatMessageToUI('ai', questionHtml) : null;
   if (!msgDiv || !msgDiv.appendChild) return msgDiv;
@@ -5484,33 +5515,91 @@ function appendClarifyMessageToUI(question, options) {
   const wrap = document.createElement('div');
   wrap.className = 'clarify-options';
 
-  const lockOthers = (clickedBtn) => {
+  const sendAnswer = (answer, clickedBtn) => {
     wrap.querySelectorAll('.clarify-option-btn').forEach(b => {
       b.disabled = true;
       if (b !== clickedBtn) b.classList.add('clarify-option-disabled');
     });
-    clickedBtn.classList.add('clarify-option-selected');
+    if (clickedBtn) { clickedBtn.classList.add('clarify-option-selected'); clickedBtn.setAttribute('aria-pressed', 'true'); }
+    const savedDraft = APP_STATE._clarifySavedDraft || '';
+    _unlockChatInput();
+    const inputField = document.getElementById('chat-input-textarea');
+    if (inputField) inputField.value = answer;
+    if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
+    if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
+    _restoreClarifyDraft(savedDraft);
   };
 
-  (Array.isArray(options) ? options : []).forEach(optText => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'clarify-option-btn';
-    btn.textContent = optText;
-    btn.addEventListener('click', () => {
-      _clarifyConfirmSend(wrap, btn, optText, () => {
-        lockOthers(btn);
-        const savedDraft = APP_STATE._clarifySavedDraft || '';
-        _unlockChatInput();
-        const inputField = document.getElementById('chat-input-textarea');
-        if (inputField) inputField.value = optText;
-        if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
-        if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
-        _restoreClarifyDraft(savedDraft);
+  const groups = meta && Array.isArray(meta.groups) ? meta.groups.filter(g => g && Array.isArray(g.options) && g.options.length) : null;
+  if (groups && groups.length) {
+    // Multi-part clarify (exam): class/count are single-select groups,
+    // optional chips (OMR style / difficulty / answer key) toggle freely.
+    // Nothing is sent until the confirm button, so count + optional
+    // choices travel together in ONE answer.
+    const selected = groups.map(g => new Set(g.preselect ? [g.preselect] : []));
+    const confirmBtn = document.createElement('button');
+    confirmBtn.type = 'button';
+    confirmBtn.className = 'clarify-option-btn clarify-confirm-yes';
+    confirmBtn.textContent = 'এগুলো দিয়ে এগোও';
+    const syncConfirm = () => {
+      const ready = groups.every((g, gi) => !g.required || selected[gi].size > 0);
+      confirmBtn.disabled = !ready;
+      confirmBtn.setAttribute('aria-disabled', ready ? 'false' : 'true');
+    };
+    groups.forEach((g, gi) => {
+      if (g.label) {
+        const lab = document.createElement('div');
+        lab.className = 'clarify-group-label';
+        lab.textContent = g.label;
+        lab.style.cssText = 'width:100%;font-size:.82rem;font-weight:700;opacity:.75;margin-top:6px';
+        wrap.appendChild(lab);
+      }
+      g.options.forEach(optText => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'clarify-option-btn';
+        btn.textContent = optText;
+        btn.setAttribute('aria-pressed', selected[gi].has(optText) ? 'true' : 'false');
+        if (selected[gi].has(optText)) btn.classList.add('clarify-option-selected');
+        btn.addEventListener('click', () => {
+          if (g.multi) {
+            if (selected[gi].has(optText)) selected[gi].delete(optText); else selected[gi].add(optText);
+          } else {
+            selected[gi].clear(); selected[gi].add(optText);
+            wrap.querySelectorAll(`[data-clarify-group="${gi}"]`).forEach(b => {
+              b.classList.remove('clarify-option-selected'); b.setAttribute('aria-pressed', 'false');
+            });
+          }
+          const on = selected[gi].has(optText);
+          btn.classList.toggle('clarify-option-selected', on);
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          syncConfirm();
+        });
+        btn.dataset.clarifyGroup = String(gi);
+        wrap.appendChild(btn);
       });
     });
-    wrap.appendChild(btn);
-  });
+    confirmBtn.addEventListener('click', () => {
+      const answer = groups.flatMap((g, gi) => g.options.filter(o => selected[gi].has(o))).join(', ');
+      if (answer) sendAnswer(answer, confirmBtn);
+    });
+    wrap.appendChild(confirmBtn);
+    syncConfirm();
+  } else {
+    (Array.isArray(options) ? options : []).forEach(optText => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'clarify-option-btn';
+      btn.textContent = optText;
+      btn.setAttribute('aria-pressed', 'false');
+      btn.addEventListener('click', () => {
+        wrap.querySelectorAll('.clarify-option-btn').forEach(b => b.setAttribute('aria-pressed', 'false'));
+        btn.setAttribute('aria-pressed', 'true');
+        _clarifyConfirmSend(wrap, btn, optText, () => sendAnswer(optText, btn));
+      });
+      wrap.appendChild(btn);
+    });
+  }
 
   const customBtn = document.createElement('button');
   customBtn.type = 'button';
@@ -6116,6 +6205,8 @@ async function sendChatPromptToAI() {
     // Pending clarify continuation: the follow-up IS the topic/answer for
     // the original creation request — never re-route it as fresh chat.
     if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
+    APP_STATE.pendingClarify = _validatePendingClarify(APP_STATE.pendingClarify);
+    if (!APP_STATE.pendingClarify) { try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {} }
     const _pendingIntent = APP_STATE.pendingClarify && APP_STATE.pendingClarify.intent;
     // A manually picked @ intent chip (e.g. @স্লাইড তৈরি করো, @Chat, the
     // slide-pencil edit chip) is the user's explicit choice for THIS send:
@@ -6145,7 +6236,7 @@ async function sendChatPromptToAI() {
       if (_autoIntent) {
         if (_autoIntent === 'create_slides' && typeof setCreationMode === 'function') setCreationMode('slides');
         if ((_autoIntent === 'create_pdf' || _autoIntent === 'exam') && typeof setCreationMode === 'function') setCreationMode('pdf');
-        const _cmdId = _autoIntent === 'chat' ? 'chat' : _autoIntent === 'edit' ? 'edit' : 'create_pdf';
+        const _cmdId = ['chat','edit','add'].includes(_autoIntent) ? _autoIntent : 'create_pdf';
         if (typeof attemptAddAtCommand === 'function') {
           attemptAddAtCommand({ id: _cmdId, category: 'intent', label: _cmdId, icon: _cmdId });
           (APP_STATE.selectedCommands || []).forEach(c => { if (c.category === 'intent') c.autoRouted = true; });
@@ -6264,7 +6355,7 @@ async function sendChatPromptToAI() {
       const historyText = pc.qaHistory.map(qa => `Q: ${qa.q}\nA: ${qa.a}`).join('\n');
       promptText = `${pc.originalPrompt}\n\n[Clarification already given — use this to resolve the request now; only ask another clarifying question if it is STILL genuinely ambiguous after this]\n${historyText}`;
     } else {
-      APP_STATE.pendingClarify = null;
+      _clearPendingClarify();
     }
     const _clarifyOriginalPromptForThisTurn = (APP_STATE.pendingClarify && APP_STATE.pendingClarify.originalPrompt) || _clarifyRawAnswer;
     if (APP_STATE.pendingPDFOutline && intentPayload && intentPayload.intent !== 'create_pdf' && intentPayload.intent !== 'chat') {
@@ -6480,7 +6571,7 @@ async function sendChatPromptToAI() {
           intentPayload.conversationLanguage = _pdfPending.language || _getCreationConversationLanguage(intentPayload, approvedPrompt);
           intentPayload._clarificationAlreadyAnswered = true;
           APP_STATE.pendingPDFOutline = null;
-          APP_STATE.pendingClarify = null;
+          _clearPendingClarify();
           promptText = approvedPrompt;
           console.info('[PDF Outline] approved — writing PDF from outline with', approved.sections.length, 'sections');
           // fall through to the PDF writers below
@@ -6498,9 +6589,9 @@ async function sendChatPromptToAI() {
               outlineResult.clarify.question, lang);
             _rePinIntentCommandForClarify('create_pdf');
             if (loadingElement && loadingElement.isConnected) loadingElement.remove();
-            appendClarifyMessageToUI(outlineResult.clarify.question, outlineResult.clarify.options);
+            appendClarifyMessageToUI(outlineResult.clarify.question, outlineResult.clarify.options, outlineResult.clarify);
           } else if (outlineResult && outlineResult.outline) {
-            APP_STATE.pendingClarify = null;
+            _clearPendingClarify();
             APP_STATE.pendingPDFOutline = {
               originalPrompt: (_pdfPending && _pdfPending.originalPrompt) || _clarifyOriginalPromptForThisTurn,
               resolvedPrompt: outlineResult.resolvedPrompt || (_pdfPending && _pdfPending.resolvedPrompt) || promptText,
@@ -6906,11 +6997,11 @@ async function sendChatPromptToAI() {
           // Clear clarify state so the user's next message is handled as
           // outline feedback, and keep the @Create Slides chip pinned so it
           // routes back into generateSlideDeckDirectMode().
-          APP_STATE.pendingClarify = null;
+          _clearPendingClarify();
           _rePinIntentCommandForClarify('create_slides');
           appendSlideOutlineToUI(slideResult);
         } else if (slideResult && slideResult.ok) {
-          APP_STATE.pendingClarify = null;
+          _clearPendingClarify();
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `Slide deck তৈরি হয়েছে (${slideResult.deck.slides.length}টি Slide)। Slide view-এর Download বোতামগুলো দিয়ে PowerPoint বা PDF হিসেবে export করো।`);
           // A slide deck is slide-shaped content, not an A4 document — show
           // it in the dedicated Slides view (16:9 pages) immediately rather
@@ -7055,6 +7146,20 @@ async function sendChatPromptToAI() {
           _examAnswersFrom(intentPayload && intentPayload._clarificationAnswer, { bareTi: true })
         );
         try {
+          // Deterministic exam clarify (class + count + optional OMR/
+          // difficulty/answer-key chips) before any AI gate call: known
+          // answers are never re-asked, unknown class/count are asked
+          // ONCE together instead of being silently defaulted.
+          if (!isRevision && !intentPayload?._clarificationAlreadyAnswered && examScope !== 'omr' &&
+              typeof parseExamRequest === 'function' && typeof examNextClarification === 'function') {
+            const _spec0 = parseExamRequest(basePrompt, { examAnswers: knownExamAnswers, examScope });
+            if (_spec0.hasTopic && (!_spec0.classLevel || _spec0.count === undefined)) {
+              const _ask0 = examNextClarification(_spec0);
+              if (_ask0 && _ask0.groups) {
+                return { ok: false, clarify: _ask0, language: conversationLanguage, isBn, scope: examScope, examAnswers: knownExamAnswers };
+              }
+            }
+          }
           if (!isRevision && !intentPayload?._clarificationAlreadyAnswered) {
             const knownList = [
               knownExamAnswers.classLevel ? `class/level=${knownExamAnswers.classLevel}` : '',
@@ -7230,9 +7335,9 @@ async function sendChatPromptToAI() {
               }
             });
             _rePinIntentCommandForClarify('create_pdf');
-            appendClarifyMessageToUI(examResult.clarify.question, examResult.clarify.options);
+            appendClarifyMessageToUI(examResult.clarify.question, examResult.clarify.options, examResult.clarify);
           } else if (examResult && examResult.ok) {
-            APP_STATE.pendingClarify = null;
+            _clearPendingClarify();
             if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
             if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', typeof formatExamSummary === 'function' ? formatExamSummary(examResult) : examScopeTxt.summaryFallback);
             _updateLivePageNumberFromCurrentDocument();
@@ -7269,13 +7374,13 @@ async function sendChatPromptToAI() {
               examAnswers: _mergeExamAnswers(pendingExamOutline.examAnswers, revisionResult.examAnswers),
               approveNow: false
             };
-            APP_STATE.pendingClarify = null;
+            _clearPendingClarify();
             _rePinIntentCommandForClarify('create_pdf');
             appendExamOutlineToUI(revisionResult);
           } else if (revisionResult && revisionResult.clarify) {
             _setPendingClarifyState('create_pdf', pendingExamOutline.originalPrompt || pendingExamOutline.resolvedPrompt || promptText, revisionResult.clarify.question, pendingExamOutline.language);
             _rePinIntentCommandForClarify('create_pdf');
-            appendClarifyMessageToUI(revisionResult.clarify.question, revisionResult.clarify.options);
+            appendClarifyMessageToUI(revisionResult.clarify.question, revisionResult.clarify.options, revisionResult.clarify);
           } else if (revisionResult && !revisionResult.aborted) {
             const reason = revisionResult.message || 'পরীক্ষার outline-এ অজানা ত্রুটি।';
             if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `পরীক্ষার outline আপডেট ব্যর্থ হয়েছে: ${reason}`);
@@ -7302,9 +7407,9 @@ async function sendChatPromptToAI() {
             examAnswers: _mergeExamAnswers(_examAnswersFrom(_clarifyOriginalPromptForThisTurn), outlineResult.examAnswers, intentPayload.examAnswers)
           });
           _rePinIntentCommandForClarify('create_pdf');
-          appendClarifyMessageToUI(outlineResult.clarify.question, outlineResult.clarify.options);
+          appendClarifyMessageToUI(outlineResult.clarify.question, outlineResult.clarify.options, outlineResult.clarify);
         } else if (outlineResult && outlineResult.outline) {
-          APP_STATE.pendingClarify = null;
+          _clearPendingClarify();
           APP_STATE.pendingExamOutline = {
             originalPrompt: _clarifyOriginalPromptForThisTurn,
             resolvedPrompt: outlineResult.resolvedPrompt || promptText,
@@ -7404,7 +7509,7 @@ async function sendChatPromptToAI() {
           return;
         }
         if (directResult && directResult.ok && typeof getAllCanvasHTML==='function' && getAllCanvasHTML().replace(/<[^>]+>/g,'').trim().length>20 && !getAllCanvasHTML().includes('Start typing here')) {
-          APP_STATE.pendingClarify = null;
+          _clearPendingClarify();
           if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', 'PDF সফলভাবে তৈরি হয়েছে।');
           _updateLivePageNumberFromCurrentDocument();
@@ -7442,7 +7547,7 @@ async function sendChatPromptToAI() {
           return;
         }
         if (directSuccess === true && typeof getAllCanvasHTML==='function' && getAllCanvasHTML().replace(/<[^>]+>/g,'').trim().length>20 && !getAllCanvasHTML().includes('Start typing here')) {
-          APP_STATE.pendingClarify = null;
+          _clearPendingClarify();
           if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
           if (typeof displayToastNotification === 'function') displayToastNotification(`${intentPayload.length === 'long_pdf' ? (intentPayload.extraDetail ? 'অতিরিক্ত বিস্তারিত' : 'বড়') : 'ছোট'} PDF তৈরি হয়েছে।`);
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `${intentPayload.length === 'long_pdf' ? (intentPayload.extraDetail ? 'অতিরিক্ত বিস্তারিত' : 'বড়') : 'ছোট'} PDF সফলভাবে তৈরি হয়েছে।`);
@@ -7489,7 +7594,7 @@ async function sendChatPromptToAI() {
           if (success && typeof displayToastNotification === 'function') displayToastNotification("নোট তৈরি হয়েছে!");
           _updateLivePageNumberFromCurrentDocument();
           if (success) {
-            APP_STATE.pendingClarify = null;
+            _clearPendingClarify();
             try {
               const analytics = (_isPdfSummaryEnabled() && typeof computeDocumentAnalytics === 'function') ? await computeDocumentAnalytics(analyticsStart, modelsUsed) : null;
               if (analytics && typeof appendChatMessageToUI === 'function' && typeof formatAnalyticsChatMessage === 'function') {
@@ -7598,7 +7703,7 @@ async function sendChatPromptToAI() {
         inputField.focus();
         return;
       }
-      APP_STATE.pendingClarify = null;
+      _clearPendingClarify();
 
       if (intentPayload.intent === 'chat') {
         const chatMessage = parsedJson.message || parsedJson.chat_summary || result.content || 'কীভাবে সাহায্য করতে পারি?';

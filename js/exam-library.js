@@ -559,6 +559,23 @@
     if (m) { const n = parseInt(m[1], 10); if (n >= 1 && n <= 12) return `${fmtNum(n, 'bn')}ম শ্রেণি`; }
     m = t.match(/(ষষ্ঠ|সপ্তম|অষ্টম|নবম|দশম|একাদশ|দ্বাদশ)\s*শ্রেণি/);
     if (m) return `${m[1]} শ্রেণি`;
+    // Digit ranges from option labels: "৯-১০", "11-12"
+    m = ascii.match(/\b9\s*[-–—]\s*10\b/); if (m) return 'নবম-দশম (SSC)';
+    m = ascii.match(/\b11\s*[-–—]\s*12\b/); if (m) return 'একাদশ-দ্বাদশ (HSC)';
+    // "ক্লাস ৯" / "grade 9" / "class nine" / "ক্লাস নাইন"
+    m = ascii.match(/(?:ক্লাস|class|grade)\s*[-:]?\s*(\d{1,2})\b/i);
+    if (m) { const n = parseInt(m[1], 10); if (n >= 1 && n <= 12) return `${fmtNum(n, 'bn')}ম শ্রেণি`; }
+    const CLASS_WORDS = { 'one':1,'two':2,'three':3,'four':4,'five':5,'six':6,'seven':7,'eight':8,'nine':9,'ten':10,'eleven':11,'twelve':12,
+      'ওয়ান':1,'টু':2,'থ্রি':3,'ফোর':4,'ফাইভ':5,'সিক্স':6,'সেভেন':7,'এইট':8,'নাইন':9,'টেন':10,'ইলেভেন':11,'টুয়েলভ':12,
+      'এক':1,'দুই':2,'তিন':3,'চার':4,'পাঁচ':5 };
+    m = t.match(/(?:ক্লাস|class|grade)\s*[-:]?\s*(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|ওয়ান|টু|থ্রি|ফোর|ফাইভ|সিক্স|সেভেন|এইট|নাইন|টেন|ইলেভেন|টুয়েলভ|এক|দুই|তিন|চার|পাঁচ)(?![\u0980-\u09FFa-z])/i);
+    if (m && CLASS_WORDS[m[1].toLowerCase()]) return `${fmtNum(CLASS_WORDS[m[1].toLowerCase()], 'bn')}ম শ্রেণি`;
+    // Lower ordinals need শ্রেণি context ("প্রথম শ্রেণি", not "প্রথম অধ্যায়")
+    m = t.match(/(প্রথম|দ্বিতীয়|তৃতীয়|চতুর্থ|পঞ্চম)\s*শ্রেণি/);
+    if (m) return `${m[1]} শ্রেণি`;
+    // Bare ordinal number "৯ম" (not chapter/page)
+    m = ascii.match(/(\d{1,2})\s*(?:ম|র্থ|তম)(?!\s*(?:অধ্যায়|chapter|পেজ|পৃষ্ঠা))/);
+    if (m) { const n = parseInt(m[1], 10); if (n >= 1 && n <= 12) return `${fmtNum(n, 'bn')}ম শ্রেণি`; }
     // একক ক্রমবাচক শব্দ ("দশম") — শুধু অধ্যায়ের প্রসঙ্গ না থাকলে ক্লাস ধরা হয়
     // (option/উত্তরে "দশম" মানেই ক্লাস; "দশম অধ্যায়" মানে chapter)।
     if (!/অধ্যায়|chapter/i.test(t)) {
@@ -578,12 +595,15 @@
     const t = toAsciiDigits(String(text || ''));
     if (!t.trim()) return undefined;
     // নোট: বাংলা শব্দের পরে \b মেলে না (JS-এ বাংলা \w নয়) — তাই \b নয়
-    let m = t.match(/(\d+)\s*(?:টি|টা)?\s*(?:প্রশ্ন|এমসিকিউ|বহুনির্বাচনি|mcqs?|questions?)(?![a-z])/i)
-      || t.match(/(?:প্রশ্ন(?:\s*সংখ্যা)?|এমসিকিউ|mcqs?|questions?|মোট|total)\s*[:：\-=]?\s*(\d+)\s*(?:টি|টা)?/i);
+    // Typed counts: "৫টি সৃজনশীল প্রশ্ন", "সৃজনশীল ৫টি", "5 creative questions",
+    // "MCQ ২৫টি" — the type word may sit either side of the number.
+    let m = t.match(/(\d+)\s*(?:টি|টা)?\s*(?:সৃজনশীল|বহুনির্বাচনি|এমসিকিউ|mcqs?|creative|সংক্ষিপ্ত|short)?\s*(?:প্রশ্ন|questions?)(?![a-z])/i)
+      || t.match(/(?:সৃজনশীল|বহুনির্বাচনি|এমসিকিউ|mcqs?|creative|প্রশ্ন(?:\s*সংখ্যা)?|questions?|মোট|total)\s*[:：\-=]?\s*(\d+)\s*(?:টি|টা)?/i);
     if (!m && bareTi) m = t.match(/(\d+)\s*(?:টি|টা)(?!\s*(?:পেজ|পৃষ্ঠা|পাতা|অধ্যায়|বিষয়|সেকশন|অংশ|ঘণ্টা|মিনিট|মার্ক|নম্বর))/);
     if (m) { const n = parseInt(m[1], 10); if (n >= 1 && n <= 600) return n; }
     const words = Object.keys(BN_COUNT_WORDS).sort((a, b) => b.length - a.length).join('|');
-    m = t.match(new RegExp(`(${words})\\s*(?:টি|টা)?\\s*(?:প্রশ্ন|এমসিকিউ|mcqs?|questions?)`, 'i'));
+    m = t.match(new RegExp(`(${words})\\s*(?:টি|টা)?\\s*(?:সৃজনশীল|বহুনির্বাচনি|এমসিকিউ|mcqs?|creative)?\\s*(?:প্রশ্ন|questions?)`, 'i'))
+      || t.match(new RegExp(`(?:সৃজনশীল|creative)\\s*(${words})\\s*(?:টি|টা)?`, 'i'));
     if (!m && bareTi) m = t.match(new RegExp(`(${words})\\s*(?:টি|টা)(?!\\s*(?:পেজ|পৃষ্ঠা|অধ্যায়|বিষয়))`, 'i'));
     if (m) return BN_COUNT_WORDS[m[1]];
     return undefined;
@@ -606,6 +626,13 @@
     const out = {};
     const cls = parseClassLevel(t); if (cls) out.classLevel = cls;
     const count = parseCountFromText(t, { bareTi: !!o.bareTi }); if (count) out.count = count;
+    // "MCQ ২৫টি, সৃজনশীল ৫টি" = ৩০ total, with the split remembered.
+    const _typed = (re) => { const mm = toAsciiDigits(t).match(re); return mm ? parseInt(mm[1], 10) : null; };
+    const mcqN = _typed(/(\d+)\s*(?:টি|টা)?\s*(?:এমসিকিউ|বহুনির্বাচনি|mcqs?)(?![a-z])/i) || _typed(/(?:এমসিকিউ|বহুনির্বাচনি|mcqs?)\s*[:：\-=]?\s*(\d+)\s*(?:টি|টা)?/i);
+    const creN = _typed(/(\d+)\s*(?:টি|টা)?\s*(?:সৃজনশীল|creative)/i) || _typed(/(?:সৃজনশীল|creative)(?:\s*প্রশ্ন)?\s*[:：\-=]?\s*(\d+)\s*(?:টি|টা)?/i);
+    if (mcqN) out.mcqCount = mcqN;
+    if (creN) out.creativeCount = creN;
+    if (mcqN && creN) out.count = mcqN + creN;
     const diff = parseDifficulty(t); if (diff) out.difficulty = diff;
     const omr = parseOmrChoice(t, !!o.strictOmr); if (omr !== undefined) out.omr = omr;
     const pages = parsePagesFromText(t); if (pages) out.pages = pages;
@@ -626,7 +653,7 @@
     const out = {};
     for (const part of arguments) {
       if (!part || typeof part !== 'object') continue;
-      for (const k of ['classLevel', 'count', 'difficulty', 'omr', 'pages', 'createWhat', 'includeAnswerKey', 'institution', 'examDate', 'examSet']) {
+      for (const k of ['classLevel', 'count', 'mcqCount', 'creativeCount', 'difficulty', 'omr', 'pages', 'createWhat', 'includeAnswerKey', 'institution', 'examDate', 'examSet']) {
         if (part[k] !== undefined && part[k] !== null && part[k] !== '') out[k] = part[k];
       }
     }
@@ -834,10 +861,12 @@
       return null;
     }
     if (!spec.hasTopic) return { question: C.topic[L] || C.topic.en, options: [] };
-    if (spec.count === undefined) {
-      // একই clarify-তে optional chip: OMR style / কাঠিন্য / উত্তরমালা।
-      // না বদলালে default চলবে — সেটা প্রশ্নেই লেখা থাকে (summary confirmation)।
-      const preview = Object.assign({}, spec, { count: EXAM_LIBRARY.defaults.defaultCount });
+    if (!spec.classLevel || spec.count === undefined) {
+      // ONE multi-part clarify: class (single-select, only if unknown) +
+      // count (single-select, only if unknown) + optional toggles (OMR
+      // style / difficulty / answer key). Confirm sends them together;
+      // untouched optional chips keep the defaults named in the question.
+      const preview = Object.assign({}, spec, { count: spec.count || EXAM_LIBRARY.defaults.defaultCount });
       if (!preview.difficulty) preview.difficulty = EXAM_LIBRARY.defaults.defaultDifficulty;
       if (preview.omr === undefined || preview.omr === null) preview.omr = 'auto';
       if (preview.includeAnswerKey === undefined || preview.includeAnswerKey === null) preview.includeAnswerKey = !!EXAM_LIBRARY.defaults.includeAnswerKey;
@@ -846,9 +875,24 @@
       else optional.push('OMR ছাড়া');
       if (!spec.difficulty) optional.push('কাঠিন্য: মিশ্র', 'কাঠিন্য: কঠিন');
       if (spec.includeAnswerKey === undefined || spec.includeAnswerKey === null) optional.push('উত্তরমালা আলাদা পেজে');
+      const groups = [];
+      if (!spec.classLevel) groups.push({
+        key: 'classLevel', label: 'কোন ক্লাসের জন্য?', required: true,
+        options: ['নবম-দশম (SSC)', 'একাদশ-দ্বাদশ (HSC)', 'ভর্তি পরীক্ষা', 'বিশ্ববিদ্যালয়', 'ক্লাস নির্দিষ্ট নয়']
+      });
+      if (spec.count === undefined) groups.push({
+        key: 'count', label: 'মোট কতটি প্রশ্ন?', required: true,
+        options: countOptions(spec.pages || 1, L),
+        preselect: `${fmtNum(EXAM_LIBRARY.defaults.defaultCount, 'bn')}টি প্রশ্ন`
+      });
+      if (optional.length) groups.push({
+        key: 'optional', label: 'চাইলে বদলাও (না বদলালে default)', multi: true, options: optional
+      });
+      const flat = groups.flatMap(g => g.options);
       return {
-        question: (C.count[L] || C.count.en) + ` না বদলালে এভাবেই হবে: ${examDefaultsSummary(preview)}। চাইলে নিচের optional chip দিয়ে বদলাও।`,
-        options: countOptions(spec.pages || 1, L).concat(optional)
+        question: `পরীক্ষাটা ঠিকমতো বানাতে এগুলো বেছে নাও। না বদলালে এভাবেই হবে: ${examDefaultsSummary(preview)}।`,
+        options: flat,
+        groups
       };
     }
     applyExamDefaults(spec);
@@ -1717,6 +1761,7 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
   root.parseExamAnswers = parseExamAnswers;
   root.mergeExamAnswers = mergeExamAnswers;
   root.sanitizeExamClarify = sanitizeExamClarify;
+  root.examNextClarification = nextClarification;
   root.__examLibraryInternals = {
     nextClarification, splitClarification, normalizeQuestions, packColumns, balanceSplit,
     omrHtml, omrCompactHtml, omrClassicHtml, omrGridHtml, questionHtml, headerHtml, countOptions,

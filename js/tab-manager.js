@@ -70,6 +70,17 @@ function _resetTransientChatState() {
     const S = window.APP_STATE;
     if (S) {
       S.pendingClarify = null;
+      // Stored clarify belongs to its tab/session: a different tab (new
+      // project, session switch) or a stale/legacy entry must not hijack
+      // the next message. Same-tab reload within the TTL may restore it.
+      try {
+        const _pc = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null');
+        const _activeId = (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER) ? TAB_MANAGER.activeId : null;
+        if (!_pc || !_pc.createdAt || (Date.now() - _pc.createdAt) > 30 * 60 * 1000 ||
+            (_pc.tabId && _activeId && _pc.tabId !== _activeId)) {
+          localStorage.removeItem('paperly_pending_clarify');
+        }
+      } catch (_) { try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {} }
       S.pendingPDFOutline = null;
       S.pendingExamOutline = null;
       S.clarifyInputLock = null;
@@ -1945,6 +1956,9 @@ window.loadProjectFromFile = function(fileList) {
 
 // ===== START NEW PROJECT =====
 function startNewProject() {
+  // New project = new session: no pending clarify may carry over.
+  try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
+  if (window.APP_STATE) window.APP_STATE.pendingClarify = null;
   const mode = (window.APP_STATE && window.APP_STATE.creationMode === 'slides') ? 'slides' : 'pdf';
   if (mode === 'slides') {
     TAB_MANAGER.createBlankSlideTab();

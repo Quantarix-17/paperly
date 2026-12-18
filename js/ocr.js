@@ -2111,10 +2111,40 @@ function makeAttachedFileContent(file, extractedContent) {
   return { name: file.name, content, sent: false, sourceMode: 'ocr' };
 }
 
+const PAPERLY_UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
+const PAPERLY_UPLOAD_EXTS = ['pdf', 'txt', 'md', 'markdown', 'docx', 'png', 'jpg', 'jpeg', 'webp', 'bmp'];
+function paperlyUploadRejection(file) {
+  const ext = String(file && file.name || '').split('.').pop().toLowerCase();
+  if (!PAPERLY_UPLOAD_EXTS.includes(ext)) {
+    return `"${file.name}" এই ধরনের ফাইল চলবে না। PDF, ছবি (PNG/JPG/WebP/BMP), DOCX, TXT বা Markdown দাও।`;
+  }
+  if (file.size > PAPERLY_UPLOAD_MAX_BYTES) {
+    return `"${file.name}" অনেক বড় (${(file.size / 1048576).toFixed(1)} MB)। সর্বোচ্চ ২৫ MB পর্যন্ত ফাইল চলবে।`;
+  }
+  if (!file.size) return `"${file.name}" ফাঁকা ফাইল — এতে কিছু নেই।`;
+  return null;
+}
+window.paperlyUploadRejection = paperlyUploadRejection;
+
 async function handleFileUploads(fileList) {
   const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'bmp'];
-  const files = Array.from(fileList || []);
-  if (!files.length) return;
+  const allFiles = Array.from(fileList || []);
+  if (!allFiles.length) return;
+  // Allowlist + size cap apply to EVERY entry point (picker, drag-drop):
+  // the accept attribute alone does not stop dropped executables/archives
+  // being read as text, or a huge file exhausting phone memory.
+  const files = [];
+  for (const f of allFiles) {
+    const rejection = paperlyUploadRejection(f);
+    if (rejection) {
+      if (typeof displayToastNotification === 'function') displayToastNotification('⚠️ ' + rejection);
+    } else files.push(f);
+  }
+  if (!files.length) {
+    const input = document.getElementById('file-upload-input');
+    if (input) input.value = '';
+    return;
+  }
   _cancelScheduledHide();
 
   const imageJobs = [];
@@ -2279,9 +2309,16 @@ async function handleFileUploads(fileList) {
           figureTokens: job.ext === 'pdf' && Array.isArray(extractTextFromPDFWithOCRFallback.lastFigureTokens) ? extractTextFromPDFWithOCRFallback.lastFigureTokens : []
         };
         if (typeof displayToastNotification === 'function') {
-          displayToastNotification((typeof paperlyIsMarkdownFile === 'function' && paperlyIsMarkdownFile(file.name))
-            ? `✅ লোড হয়েছে: ${file.name}`
-            : `✅ লোড হয়েছে: ${file.name} — Studio OCR দিয়ে পড়া হয়ে গেছে`);
+          const _isMd = typeof paperlyIsMarkdownFile === 'function' && paperlyIsMarkdownFile(file.name);
+          if (!String(extractedContent || '').trim()) {
+            displayToastNotification(`⚠️ "${file.name}" থেকে কোনো লেখা পাওয়া যায়নি।`);
+          } else if (_isMd || job.ext === 'txt') {
+            displayToastNotification(`✅ লোড হয়েছে: ${file.name}`);
+          } else if (job.ext === 'docx') {
+            displayToastNotification(`✅ লোড হয়েছে: ${file.name} — ডকুমেন্টের লেখা বের করা হয়েছে`);
+          } else {
+            displayToastNotification(`✅ লোড হয়েছে: ${file.name} — Studio OCR দিয়ে পড়া হয়ে গেছে`);
+          }
         }
       } catch (error) {
         console.error(`Attachment read failed for ${file.name}:`, error);

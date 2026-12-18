@@ -23,6 +23,30 @@ function displayToastNotification(msg) {
   toastHideTimer = setTimeout(() => toast.classList.remove('show'), 3200);
 }
 
+// ===== Escape stack: ONE layer closes per Escape press =====
+// Overlays/menus push a close fn when they open and pop it when they
+// close; the topmost layer wins and the event never reaches lower
+// layers (drawer, menus, dialogs) underneath.
+(function () {
+  var stack = [];
+  window.paperlyPushEsc = function (fn) {
+    var entry = { fn: fn };
+    stack.push(entry);
+    return function pop() {
+      var i = stack.indexOf(entry);
+      if (i >= 0) stack.splice(i, 1);
+    };
+  };
+  window.paperlyEscDepth = function () { return stack.length; };
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !stack.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var top = stack[stack.length - 1];
+    try { top.fn(); } catch (_) {}
+  }, true);
+})();
+
 // ============================================================
 // QUOTES — এখন সব উক্তি ai-quotes.js (AIQuote) থেকে আসে।
 // প্রতিবার নতুন করে AI তৈরি করে; কিছুই সেভ/ক্যাশ হয় না।
@@ -1230,9 +1254,9 @@ function setMobileView(viewName) {
     main.classList.add('mobile-view-' + safeView);
     // Slides and the A4 editor share the "Editor" nav button.
     const navId = (safeView === 'slides') ? 'editor' : safeView;
-    document.querySelectorAll('.mobile-nav-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.mobile-nav-btn').forEach(btn => { btn.classList.remove('active'); btn.removeAttribute('aria-current'); });
     const activeBtn = document.getElementById('mob-btn-' + navId);
-    if (activeBtn) activeBtn.classList.add('active');
+    if (activeBtn) { activeBtn.classList.add('active'); activeBtn.setAttribute('aria-current', 'page'); }
     // Nav label mode অনুযায়ী: স্লাইড থাকলে/স্লাইড mode-এ 'স্লাইড', নইলে 'লেখা'।
     const editorBtn = document.getElementById('mob-btn-editor');
     if (editorBtn) {
@@ -1431,11 +1455,17 @@ function paperlyStarter(kind) {
     explain:        { mode: null,     text: 'সহজ বাংলায় বুঝিয়ে দাও: Bayes theorem কী?' }
   };
   var t = templates[kind] || templates.note;
+  // Clear any pinned intent chip (chat/copy/edit…) first: a starter tap
+  // is a fresh choice and must never be trapped by an old chip. Explain
+  // adds NO chip — local intent routing sends it to chat, and a pinned
+  // chat chip would trap every later creation request.
+  try {
+    if (window.APP_STATE && Array.isArray(APP_STATE.selectedCommands)) {
+      APP_STATE.selectedCommands = APP_STATE.selectedCommands.filter(function (c) { return c.category !== 'intent'; });
+      if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+    }
+  } catch (_) {}
   if (t.mode && typeof setCreationMode === 'function') { try { setCreationMode(t.mode); } catch (_) {} }
-  if (kind === 'explain' && typeof attemptAddAtCommand === 'function') {
-    // Chat হিসেবেই যাক, PDF বানানোর flow-তে নয়।
-    try { attemptAddAtCommand({ id: 'chat', category: 'intent', label: 'chat', icon: 'chat' }); } catch (_) {}
-  }
   var row2 = document.getElementById('starter-exam-types');
   if (row2) row2.hidden = true;
   var input = document.getElementById('chat-input-textarea');
@@ -1561,8 +1591,9 @@ window.paperlyUndoToast = function (msg, undoFn) {
       '<button type="button" class="topbar-btn btn-primary" id="paperly-tour-next">' +
       (i === steps.length - 1 ? 'শুরু করি' : 'পরের ধাপ →') + '</button></div></div>';
     document.body.appendChild(wrap);
-    wrap.querySelector('#paperly-tour-next').onclick = function () { show(i + 1); };
-    wrap.querySelector('#paperly-tour-skip').onclick = function () { show(steps.length); };
+    if (window.paperlyPushEsc) wrap._popEsc = window.paperlyPushEsc(function () { if (wrap._popEsc) wrap._popEsc(); show(steps.length); });
+    wrap.querySelector('#paperly-tour-next').onclick = function () { if (wrap._popEsc) wrap._popEsc(); show(i + 1); };
+    wrap.querySelector('#paperly-tour-skip').onclick = function () { if (wrap._popEsc) wrap._popEsc(); show(steps.length); };
     var act = wrap.querySelector('#paperly-tour-action');
     if (act) act.onclick = openKeyGuide;
   }
@@ -1614,7 +1645,8 @@ window.paperlyQuickCopy = function (id) {
 // শব্দ (সংক্ষেপে/বিস্তারিত/English/বাংলা) থেকে আগেই বেছে রাখে।
 // Option-এ চাপ দিলেই পরের ধাপে যায়; 'আগের পছন্দেই বানাও' এক চাপে শেষ।
 window.paperlyPdfSetup = function (promptText) {
-  return new Promise(function (resolve) {
+  if (window.__paperlyPdfSetupPromise) return window.__paperlyPdfSetupPromise;
+  var promise = new Promise(function (resolve) {
     var KEY = 'paperly_pdf_setup_v1';
     var saved = {};
     var hasSaved = false;
@@ -1627,11 +1659,14 @@ window.paperlyPdfSetup = function (promptText) {
     var prompt = String(promptText || '');
     var low = prompt.toLowerCase();
     // Prompt-এর নিজের শব্দই আগের পছন্দের চেয়ে বড়।
-    if (/সংক্ষেপে|ছোট করে|short|brief/.test(low)) choice.length = 'short_pdf';
-    else if (/বিস্তারিত|লম্বা|বড় করে|detailed|long|in detail/.test(low)) choice.length = 'long_pdf';
+    // Only explicit instruction phrasing preselects — a topic that merely
+    // mentions English/Bangla/long/short ("English literature",
+    // "বাংলা ব্যাকরণ", "long division", "short story") must not hijack.
+    if (/সংক্ষেপে|ছোট করে|short\s+(note|notes|version|summary)|briefly|in\s+short|keep\s+it\s+short/.test(low)) choice.length = 'short_pdf';
+    else if (/বিস্তারিতভাবে|বিস্তারিত\s*(নোট|করে|লেখো|বানাও)|লম্বা করে|বড় করে|detailed\s+(note|notes|version)|in\s+detail|long\s+(note|notes|version)/.test(low)) choice.length = 'long_pdf';
     if (/english\s*\+\s*বাংলা|ইংরেজি.*বাংলা ব্যাখ্যা|english.*bengali explain/.test(low)) choice.language = 'english_bengali_explain';
-    else if (/\benglish\b|ইংরেজিতে|ইংরেজি ভাষায়/.test(low)) choice.language = 'english';
-    else if (/বাংলায়|বাংলা ভাষায়|\bbengali\b|\bbangla\b/.test(low)) choice.language = 'bengali';
+    else if (/ইংরেজিতে|ইংরেজি ভাষায়|in\s+english|english\s+(language|medium|version)|write\s+in\s+english/.test(low)) choice.language = 'english';
+    else if (/বাংলায়\s*(লেখো|বানাও|দাও|হবে)|বাংলা ভাষায়|in\s+(bengali|bangla)|bengali\s+(language|medium|version)/.test(low)) choice.language = 'bengali';
     var topic = prompt.replace(/\s+/g, ' ').trim();
     if (topic.length > 64) topic = topic.slice(0, 63).trim() + '…';
     function approxPages() {
@@ -1651,16 +1686,27 @@ window.paperlyPdfSetup = function (promptText) {
         ['english_bengali_explain', 'English + বাংলা ব্যাখ্যা', 'কঠিন জায়গায় বাংলা বোঝানো'] ] }
     ];
     var i = 0;
+    var tapped = {};
     var wrap = document.createElement('div');
     wrap.id = 'paperly-pdf-setup';
     wrap.style.cssText = 'position:fixed;inset:0;z-index:200002;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box';
-    function finish() {
-      try { localStorage.setItem(KEY, JSON.stringify(choice)); } catch (e) {}
-      wrap.remove();
+    var popEsc = null;
+    function cleanup() { if (popEsc) { popEsc(); popEsc = null; } wrap.remove(); }
+    function finish(saveAll) {
+      // Persist ONLY what the user actually tapped (or explicitly chose
+      // via 'আগের পছন্দেই বানাও'); prompt-derived preselects and untouched
+      // defaults never become the saved preference.
+      try {
+        var toSave = Object.assign({}, saved);
+        if (saveAll) { toSave.length = choice.length; toSave.language = choice.language; }
+        else Object.keys(tapped).forEach(function (k) { toSave[k] = choice[k]; });
+        if (toSave.length || toSave.language) localStorage.setItem(KEY, JSON.stringify(toSave));
+      } catch (e) {}
+      cleanup();
       resolve(choice);
     }
     function cancel() {
-      wrap.remove();
+      cleanup();
       if (typeof displayToastNotification === 'function') displayToastNotification('বাতিল হলো — কিছু বানানো হয়নি');
       resolve('cancel');
     }
@@ -1688,15 +1734,17 @@ window.paperlyPdfSetup = function (promptText) {
         '<button type="button" class="topbar-btn btn-primary" id="pps-next">' +
         (i === steps.length - 1 ? 'শুরু করো' : 'পরের ধাপ →') + '</button></span></div></div>';
       wrap.querySelectorAll('[data-v]').forEach(function (b) {
+        b.setAttribute('aria-pressed', choice[st.key] === b.dataset.v ? 'true' : 'false');
         b.onclick = function () {
           choice[st.key] = b.dataset.v;
+          tapped[st.key] = true;
           // চাপ দিলেই এগিয়ে যাও — আলাদা করে 'পরের ধাপ' চাপতে হবে না।
           if (i === steps.length - 1) finish(); else { i++; render(); }
         };
       });
       var savedBtn = wrap.querySelector('#pps-saved');
-      if (savedBtn) savedBtn.onclick = finish;
-      wrap.querySelector('#pps-skip').onclick = function () { wrap.remove(); resolve(null); };
+      if (savedBtn) savedBtn.onclick = function () { finish(true); };
+      wrap.querySelector('#pps-skip').onclick = function () { cleanup(); resolve(null); };
       wrap.onclick = function (e) { if (e.target === wrap) cancel(); };
       var prev = wrap.querySelector('#pps-prev');
       if (prev) prev.onclick = function () { i--; render(); };
@@ -1705,8 +1753,12 @@ window.paperlyPdfSetup = function (promptText) {
       };
     }
     document.body.appendChild(wrap);
+    if (window.paperlyPushEsc) popEsc = window.paperlyPushEsc(cancel);
     render();
   });
+  window.__paperlyPdfSetupPromise = promise;
+  promise.then(function () { window.__paperlyPdfSetupPromise = null; });
+  return promise;
 };
 
 
@@ -1780,7 +1832,7 @@ window.paperlyPdfSetup = function (promptText) {
       '<span><b>Background (পেছনের রঙ)</b><div style="font-size:.82rem;opacity:.65">' +
       bgDesc(bgOn) + '</div></span></label>' +
       THEMES.map(function (t) {
-      return '<button type="button" data-theme="' + t[0] + '" style="display:flex;align-items:center;gap:10px;width:100%;' +
+      return '<button type="button" role="menuitemradio" aria-checked="' + (t[0] === cur ? 'true' : 'false') + '" data-theme="' + t[0] + '" style="display:flex;align-items:center;gap:10px;width:100%;' +
         'text-align:left;padding:9px 11px;border:0;border-radius:9px;background:' +
         (t[0] === cur ? 'rgba(29,78,216,.08)' : 'transparent') + ';color:inherit;cursor:pointer;font-weight:' +
         (t[0] === cur ? '700' : '500') + '">' +
@@ -1788,6 +1840,7 @@ window.paperlyPdfSetup = function (promptText) {
         t[1] + (t[0] === cur ? ' ✓' : '') + '</button>';
     }).join('');
     document.body.appendChild(box);
+    if (window.paperlyPushEsc) box._popEsc = window.paperlyPushEsc(function () { if (box._popEsc) box._popEsc(); box.remove(); });
     var bgToggle = box.querySelector('#paperly-bg-toggle');
     if (bgToggle) bgToggle.onchange = function () {
       window.paperlySetPageBackground(bgToggle.checked);
@@ -1836,6 +1889,8 @@ window.paperlyPlusMenu = function () {
   var r = btn ? btn.getBoundingClientRect() : { left: 12, top: 100 };
   var box = document.createElement('div');
   box.id = 'paperly-plus-menu';
+  box.setAttribute('role', 'menu');
+  box.setAttribute('aria-label', 'যোগ করো');
   box.style.cssText = 'position:fixed;z-index:100002;min-width:220px;padding:6px;' +
     'left:' + Math.max(8, r.left) + 'px;bottom:' + (window.innerHeight - r.top + 8) + 'px;' +
     'background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);' +
@@ -1847,11 +1902,12 @@ window.paperlyPlusMenu = function () {
     ['copy_refine', 'Copy & Refine', 'file বা লেখা সুন্দর করে']
   ];
   box.innerHTML = items.map(function (it) {
-    return '<button type="button" data-act="' + it[0] + '" style="display:block;width:100%;text-align:left;' +
+    return '<button type="button" role="menuitem" data-act="' + it[0] + '" style="display:block;width:100%;text-align:left;' +
       'padding:10px 12px;border:0;border-radius:9px;background:transparent;color:inherit;cursor:pointer">' +
       '<b>' + it[1] + '</b><div style="font-size:.82rem;opacity:.65">' + it[2] + '</div></button>';
   }).join('');
   document.body.appendChild(box);
+  if (window.paperlyPushEsc) box._popEsc = window.paperlyPushEsc(function () { if (box._popEsc) box._popEsc(); box.remove(); });
   box.querySelectorAll('[data-act]').forEach(function (b) {
     b.onclick = function () {
       var act = b.dataset.act;
@@ -1889,6 +1945,7 @@ window.paperlySyncModeToggle = function () {
     var on = b.dataset.mode === mode;
     b.style.background = on ? 'var(--brand,#1d4ed8)' : 'transparent';
     b.style.color = on ? '#fff' : 'inherit';
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
 };
 (function () {
@@ -1947,9 +2004,11 @@ window.paperlySyncModeToggle = function () {
   }
   function hasKey() {
     try {
-      if (typeof getActiveAIModel === 'function') {
-        var m = getActiveAIModel();
-        return !!(m && String(m.apiKey || '').trim());
+      if (typeof AI_MODELS_STATE !== 'undefined' && Array.isArray(AI_MODELS_STATE.models)) {
+        var active = typeof getActiveAIModel === 'function' ? getActiveAIModel() : null;
+        if (active && String(active.apiKey || '').trim()) return 'active';
+        if (AI_MODELS_STATE.models.some(function (m) { return m && String(m.apiKey || '').trim(); })) return 'other';
+        return false;
       }
     } catch (e) {}
     return null; // জানা নেই — মিথ্যা status দেখিও না
@@ -2000,10 +2059,15 @@ window.paperlySyncModeToggle = function () {
     // Avatar dot-এর মানে লেখায়: key আছে কিনা title/aria-তে।
     var av = document.getElementById('paperly-avatar-btn');
     if (av && key !== null) {
-      var keyText = key ? 'key ঠিক আছে' : 'key নেই — সেটিংসে key বসাও';
+      var keyText = key === 'active' ? 'key ঠিক আছে'
+        : key === 'other' ? 'অন্য model-এ key আছে, এখনকারটায় নেই'
+        : 'key নেই — সেটিংসে key বসাও';
+      av.dataset.keyStatus = key === 'active' ? 'ok' : key === 'other' ? 'other' : 'none';
       av.setAttribute('aria-label', 'অ্যাকাউন্ট ও আগের কাজ — ' + keyText);
-      if ((av.title || '').indexOf('key') === -1) av.title = (av.title || 'আগের কাজ ও অ্যাকাউন্ট') + ' · ' + keyText;
-      else av.title = av.title.replace(/key[^·]*/, keyText + ' ');
+      // Rebuild from the cloud-owned base title (email/guest) each sync so
+      // the key status is never lost or duplicated when that title changes.
+      var base = (av.title || 'আগের কাজ ও অ্যাকাউন্ট').split(' · key')[0].split(' · অন্য model')[0];
+      av.title = base + ' · ' + keyText;
     }
   }
   window.paperlySyncHeader = sync;
@@ -2142,10 +2206,13 @@ setTimeout(function () {
 
 // ===== Share file (Messenger/WhatsApp via Web Share API) =====
 window.paperlyShareFile = async function (btn) {
+  if (window.__paperlyShareInFlight) return;
+  window.__paperlyShareInFlight = true;
+  if (btn) btn.disabled = true;
   var toast = function (m) { if (typeof displayToastNotification === 'function') displayToastNotification(m); };
   try {
     toast('শেয়ারের জন্য PDF তৈরি হচ্ছে…');
-    var captured = await new Promise(function (resolve) {
+    var captured = await Promise.race([new Promise(function (resolve) {
       window.__paperlyShareCapture = resolve;
       var isSlides = window.APP_STATE && APP_STATE.creationMode === 'slides' &&
         APP_STATE.slideDeck && APP_STATE.slideDeck.slides && APP_STATE.slideDeck.slides.length;
@@ -2158,7 +2225,9 @@ window.paperlyShareFile = async function (btn) {
       }).catch(function () {
         if (window.__paperlyShareCapture) { window.__paperlyShareCapture = null; resolve(null); }
       });
-    });
+    }), new Promise(function (resolve) {
+      setTimeout(function () { window.__paperlyShareCapture = null; resolve(null); }, 180000);
+    })]);
     if (!captured || !captured.blob) { toast('শেয়ার করা গেল না, Download করে পাঠাও'); return; }
     var name = captured.filename || 'Paperly.pdf';
     var file = new File([captured.blob], name, { type: captured.blob.type || 'application/pdf' });
@@ -2179,6 +2248,9 @@ window.paperlyShareFile = async function (btn) {
   } catch (e) {
     if (e && e.name === 'AbortError') return;
     toast('শেয়ার করা গেল না, Download করে পাঠাও');
+  } finally {
+    window.__paperlyShareInFlight = false;
+    if (btn) btn.disabled = false;
   }
 };
 
@@ -2200,6 +2272,7 @@ window.paperlyShareFile = async function (btn) {
   var nextId = 1;
   var holdNextSend = false; // programmatic send (clarify option / retry): chip এই send-এ যাবে না, পরের manual send-এর জন্য থাকবে
   var STORE_KEY = 'paperly_paste_draft_v1';
+  var epoch = 0; // bumped on send/clear: stale undo toasts must not resurrect chips
 
   // Chip + draft একসাথে localStorage-এ থাকে, যাতে reload হলেও লেখা না হারায়।
   function persist() {
@@ -2319,10 +2392,13 @@ window.paperlyShareFile = async function (btn) {
         e.stopPropagation();
         var at = chips.findIndex(function (c) { return c.id === chip.id; });
         var removed = chip;
+        var atEpoch = epoch;
         removeChip(chip.id);
         if (typeof window.paperlyUndoToast === 'function') {
           window.paperlyUndoToast('পেস্ট করা লেখাটা সরানো হলো', function () {
-            chips.splice(Math.max(0, at), 0, removed);
+            if (atEpoch !== epoch) return; // sent/cleared meanwhile: no resurrect
+            if (chips.some(function (c) { return c.id === removed.id; })) return;
+            chips.splice(Math.max(0, Math.min(at, chips.length)), 0, removed);
             render();
           });
         } else toast('পেস্ট করা লেখাটা সরানো হলো');
@@ -2434,10 +2510,13 @@ window.paperlyShareFile = async function (btn) {
     deleteBtn.addEventListener('click', function () {
       var at = chips.findIndex(function (c) { return c.id === id; });
       var removed = findChip(id);
+      var atEpoch = epoch;
       removeChip(id);
       if (removed && typeof window.paperlyUndoToast === 'function') {
         window.paperlyUndoToast('পেস্ট করা লেখাটা সরানো হলো', function () {
-          chips.splice(Math.max(0, at), 0, removed);
+          if (atEpoch !== epoch) return;
+          if (chips.some(function (c) { return c.id === removed.id; })) return;
+          chips.splice(Math.max(0, Math.min(at, chips.length)), 0, removed);
           render();
         });
       } else toast('পেস্ট করা লেখাটা সরানো হলো');
@@ -2459,6 +2538,7 @@ window.paperlyShareFile = async function (btn) {
     overlay.addEventListener('mousedown', function (e) {
       if (e.target === overlay) done();
     });
+    if (window.paperlyPushEsc) overlay._popEsc = window.paperlyPushEsc(function () { done(); });
     overlay.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { e.preventDefault(); done(); }
       // Ctrl/Cmd+Enter = সেভ (chat-এর Enter=পাঠাও-এর সাথে গুলিয়ে যাবে না)
@@ -2469,6 +2549,7 @@ window.paperlyShareFile = async function (btn) {
   }
   function closeEditor() {
     var old = document.getElementById('paste-chip-modal');
+    if (old && old._popEsc) old._popEsc();
     if (old) old.remove();
     document.body.classList.remove('paste-chip-modal-open');
   }
@@ -2530,6 +2611,10 @@ window.paperlyShareFile = async function (btn) {
     var prev = lastValue;
     lastValue = value;
     persist();
+    // Programmatic draft sets (starter chip, clarify draft restore,
+    // retry) dispatch synthetic input events: that text is a draft the
+    // app placed, not a user paste — never collapse it into a chip.
+    if (e && e.isTrusted === false) return;
     if (!ta || ta.readOnly || ta.disabled || (e && e.isComposing)) return;
     if (e && e.inputType && e.inputType.indexOf('delete') === 0) return;
     if (value.length <= prev.length) return;
@@ -2599,6 +2684,7 @@ window.paperlyShareFile = async function (btn) {
     if (holdNextSend) { holdNextSend = false; render(); return null; }
     if (!chips.length) { persist(); return null; }
     var snapshot = chips.map(function (c) { return c.text; });
+    epoch++;
     chips = [];
     render();
     return snapshot;
@@ -2612,6 +2698,7 @@ window.paperlyShareFile = async function (btn) {
   };
   // নতুন chat / reset: সব chip মুছে ফেলো
   window.paperlyClearAllPasteChips = function () {
+    epoch++;
     chips = [];
     holdNextSend = false;
     closeEditor();

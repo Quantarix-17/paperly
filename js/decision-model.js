@@ -89,13 +89,32 @@
   };
 
   // Deterministic local routing; null = let Decision 2 decide.
+  // This is ALSO the non-Gemini fallback: clear creation / edit / add /
+  // negation / information requests must route correctly with no Gemini
+  // key at all, never silently fall into chat.
+  var _negation = /(বানিও\s*না|বানাতে\s*হবে\s*না|বানানোর\s*দরকার\s*নেই|তৈরি\s*করো\s*না|তৈরি\s*করতে\s*হবে\s*না|করো\s*না|লিখো\s*না|শুধু\s*(বোঝাও|বুঝিয়ে|বলো|জানাও)|just\s+(explain|tell)|only\s+(explain|tell)|don'?t\s+(make|create|generate|write)|do\s+not\s+(make|create|generate|write)|no\s+need\s+to\s+(make|create)|not\s+a\s+(pdf|slide|document|note))/;
+  var _explain = /(বুঝিয়ে\s*দাও|বোঝাও|ব্যাখ্যা\s*করো|explain|what\s+(is|are|does)|how\s+(does|do|is)|why\s+(is|does)|কীভাবে|কিভাবে|কেন\s|কাকে\s*বলে|মানে\s*কী|অর্থ\s*কী)/;
+  var _existingRef = /(পেজ|পৃষ্ঠা|page|স্লাইড|slide|ডকুমেন্ট|document|নোটটা|নোটে|এটা|এইটা|এই\s|আগেরটা|আগের\s|শেষের|শেষে|শুরুতে|existing|current|this\s+(page|slide|document|note))/;
+  var _addWords = /(যোগ\s*করো|যোগ\s*করে|জুড়ে\s*দাও|আরো\s*[^।]{0,30}(দাও|যোগ)|\badd\b|append|insert)/;
+  var _editVerb = /(edit|পরিবর্তন|বদলাও|বদলে\s*দাও|ঠিক\s*কর|সংশোধন|change|fix|ছোট\s*করো|বড়\s*করো|shorten|translate|অনুবাদ\s*করো|মুছে\s*দাও|remove|delete|সরিয়ে\s*দাও)/;
   window.paperlyLocalIntent = function (text) {
     var t = String(text || '').toLowerCase().trim();
     if (!t) return null;
     var slide = _slideNoun.test(t), verb = _createVerb.test(t);
+    // Negation wins over every creation noun: "স্লাইড বানিও না, শুধু বোঝাও"
+    // is a chat explanation, unless a "but make X instead" follows.
+    if (_negation.test(t) && !/(কিন্তু|বরং|but|instead)[^।]{0,40}(বানাও|বানিয়ে|তৈরি|make|create|generate)/.test(t)) return 'chat';
+    var examLike = /(mcq|question paper|প্রশ্নপত্র|পরীক্ষার প্রশ্ন|exam paper|prosno\w*\s*potro|proshno\w*\s*potro|porikkhar\s+prosno|\bomr\b|ওএমআর|ওমআর|সৃজনশীল\s*প্রশ্ন)/.test(t);
+    // Information questions stay chat even when they name a format/exam:
+    // "MCQ কী?", "স্লাইডে কি আছে?", "প্রশ্নপত্রে কয়টা প্রশ্ন থাকে?"
+    if ((_infoQuestion.test(t) || _explain.test(t) || /(?:^|\s)(কী|কি)\s*[?？]?\s*$/.test(t)) && !_strongCreate.test(t)) return 'chat';
+    if (/[?？]\s*$/.test(t) && _capability.test(t) && !verb) return 'chat';
+    // Add / edit of EXISTING content (before creation nouns, so
+    // "স্লাইডে আরো একটা পয়েন্ট যোগ করো" is add, not a new deck).
+    if (_addWords.test(t) && (_existingRef.test(t) || /(আরো|আরও|more|another|নতুন\s*(পেজ|সেকশন|অংশ))/.test(t))) return 'add';
+    if (_editVerb.test(t) && _existingRef.test(t) && !_strongCreate.test(t)) return 'edit';
     if (slide) {
-      if (_infoQuestion.test(t) && !_strongCreate.test(t)) return 'chat';
-      if (_editWords.test(t) && !_strongCreate.test(t)) return null; // edit existing deck: Decision 2 / edit flow
+      if (_editWords.test(t) && !_strongCreate.test(t)) return 'edit';
       if (verb) {
         // Capability question with no topic ("তুমি কি pptx বানাতে পারো?")
         // is a chat question; with a topic ("probability নিয়ে pptx বানাতে
@@ -113,13 +132,18 @@
       if (_infoQuestion.test(t) || /\?/.test(t)) return 'chat';
       return null;
     }
-    if (/(mcq|question paper|প্রশ্নপত্র|পরীক্ষার প্রশ্ন|exam paper|prosno\w*\s*potro|proshno\w*\s*potro|porikkhar\s+prosno|\bomr\b|ওএমআর|ওমআর)/.test(t) && !_infoQuestion.test(t)) return 'exam';
+    if (examLike && !_infoQuestion.test(t)) return 'exam';
     if (_pdfNoun.test(t) && verb && !_infoQuestion.test(t)) {
       if (_capability.test(t) && t.replace(_pdfNoun, ' ').replace(_createVerb, ' ').replace(_capability, ' ')
           .replace(/(তুমি|কি|কী|একটা|একটি|আমাকে|please|tumi|ki|ekta|amake|\?|।|\.|,|!)/g, ' ').trim().length < 3) return 'chat';
       return 'create_pdf';
     }
     if (/(একটা|একটি|ekta|ekti)\s*(pdf|পিডিএফ|নোট|note)/.test(t)) return 'create_pdf';
+    // Generic creation with a topic but no format noun ("Probability নিয়ে
+    // বানাও", "make something on photosynthesis"): create (the app maps
+    // this to the manual PDF/Slide toggle), never chat.
+    if (_strongCreate.test(t) && t.replace(_createVerb, ' ').replace(/[\s।.,!?]+/g, ' ').trim().length >= 3) return 'create_pdf';
+    if (_explain.test(t) || /[?？]\s*$/.test(t)) return 'chat';
     return null;
   };
 
@@ -136,7 +160,7 @@
           'create_pdf = make a note/document/PDF/Word file/assignment/lab report. ' +
           'create_slides = make slides/a presentation/a PowerPoint/PPTX/deck, in Bangla, English or Roman Bangla (e.g. "স্লাইড বানাও", "pptx তৈরি করো", "presentation baniye daw", "slide banaw", "probability নিয়ে pptx বানাতে পারবে?"). ' +
           'A creation request ending in "?" is still create_slides/create_pdf, never chat. ' +
-          'exam = question paper/MCQ/OMR. edit = change/fix/add to the existing document or deck. ' +
+          'exam = question paper/MCQ/OMR. edit = change/fix the existing document or deck. add = add/append new material to the existing document or deck. Negation (e.g. \"স্লাইড বানিও না, শুধু বোঝাও\", \"do not make a PDF, just explain\") is always chat. ' +
           'chat = a question ABOUT something (e.g. "স্লাইডে কি আছে?", "স্লাইড কাকে বলে?"), a capability question with no topic (e.g. "তুমি কি pptx বানাতে পারো?"), explanation, or conversation with nothing to make.' },
         { role: 'user', content: String(text).slice(0, 600) }
       ];
@@ -150,7 +174,7 @@
       var json = null;
       try { json = JSON.parse(String(result.content || '').replace(/```json|```/g, '').trim()); } catch (_) {}
       var intent = json && json.intent;
-      if(json&&typeof json.confidence==='number'&&json.confidence<0.45) return null; return ['create_pdf','create_slides','exam','edit','chat'].includes(intent)?intent:null;
+      if(json&&typeof json.confidence==='number'&&json.confidence<0.45) return null; return ['create_pdf','create_slides','exam','edit','add','chat'].includes(intent)?intent:null;
     } catch (e) {
       _failUntil=Date.now()+120000; console.warn('[Decision2] intent failed:', e && e.message);
       return null;

@@ -6314,7 +6314,14 @@ async function paperlySharePDFBlob(blob, filename) {
   return 'downloaded';
 }
 
+let _paperlyShareInFlight = false;
 async function paperlyShareFileDirect(btn) {
+  // Double-tap guard BEFORE any await: a second tap must not start a
+  // second export/share sheet while the first is still preparing.
+  if (_paperlyShareInFlight) return;
+  _paperlyShareInFlight = true;
+  if (btn) btn.disabled = true;
+  try {
   await _awaitPaginationIdleForExport();
   const toast = (m) => { if (typeof displayToastNotification === 'function') displayToastNotification(m); };
   _setExportButtonBusy(btn, true, 'শেয়ার');
@@ -6323,10 +6330,11 @@ async function paperlyShareFileDirect(btn) {
     const isSlides = typeof APP_STATE !== 'undefined' && APP_STATE.creationMode === 'slides' &&
       APP_STATE.slideDeck && APP_STATE.slideDeck.slides && APP_STATE.slideDeck.slides.length;
     let captured;
+    const _captureWork = (async () => {
     if (isSlides) {
-      captured = await _slideDeckToPDFBlob();          // direct blob, no print dialog
+      return await _slideDeckToPDFBlob();          // direct blob, no print dialog
     } else {
-      captured = await new Promise((resolve) => {
+      return await new Promise((resolve) => {
         window.__paperlyShareCapture = resolve;
         Promise.resolve(exportToHighQualityPDF(btn)).then(() => setTimeout(() => {
           if (window.__paperlyShareCapture) { window.__paperlyShareCapture = null; resolve(null); }
@@ -6335,6 +6343,12 @@ async function paperlyShareFileDirect(btn) {
         });
       });
     }
+    })();
+    // Generation timeout: a hung export must not leave Share dead forever.
+    // (No timeout on navigator.share itself — that is the user's sheet.)
+    captured = await Promise.race([_captureWork, new Promise((resolve) => {
+      setTimeout(() => { window.__paperlyShareCapture = null; resolve(null); }, 180000);
+    })]);
     if (!captured || !captured.blob) { toast('শেয়ার করা গেল না — Download করে পাঠাও।'); return; }
     await paperlySharePDFBlob(captured.blob, captured.filename);
   } catch (e) {
@@ -6343,6 +6357,12 @@ async function paperlyShareFileDirect(btn) {
     toast('শেয়ার করা গেল না — Download করে পাঠাও।');
   } finally {
     _setExportButtonBusy(btn, false);
+    _paperlyShareInFlight = false;
+    if (btn) btn.disabled = false;
+  }
+  } finally {
+    _paperlyShareInFlight = false;
+    if (btn) btn.disabled = false;
   }
 }
 window.paperlySharePDFBlob = paperlySharePDFBlob;
