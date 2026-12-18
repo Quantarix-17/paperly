@@ -6403,10 +6403,6 @@ html.dark .ai-model-card.active,
     flex-shrink: 0;
     box-sizing: border-box;
   }
-  .slide-present-canvas-wrap .slide-canvas-16x9 {
-    --sw: min(100cqw, calc(100cqh * 16 / 9), 1600px);
-    width: var(--sw);
-  }
   .slide-canvas-16x9 .slide-canvas-accent-bar {
     flex: 0 0 auto; width: 5cqw; height: 0.5cqw; min-height: 3px; margin-bottom: 0;
   }
@@ -6471,40 +6467,81 @@ html.dark .ai-model-card.active,
   display: none;
   position: fixed;
   inset: 0;
+  width: 100dvw;
+  height: 100dvh;
   z-index: 9999;
   background: #0d0d0d;
+  overflow: hidden;
 }
+/* Present mode renders the slide ONCE at a fixed 1280x720 design size and
+   scales that whole canvas with a transform to fit the viewport
+   (letterboxed, 16:9 always). This is the PowerPoint model: every inner
+   size — cqw title/bullets AND the em-based cards/stats/quote/table/etc,
+   whose em resolves against the canvas base font-size below — scales by
+   exactly the same factor on every device. The old layout sized the canvas
+   to the viewport but left em content at the inherited ~15px base, so on a
+   phone-portrait canvas (~360px wide) card/quote/stat text was ~3x too big
+   relative to the slide (huge, overlapping, clipped), while on a big
+   desktop it was relatively tiny next to the cqw title. JS
+   (_presentLayout in slide-studio.js) computes scale + letterbox offsets
+   and reserves gutters so the nav controls never cover slide content. */
 .slide-present-stage {
   position: relative;
   width: 100%;
   height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 48px;
-  container-type: size;
+  overflow: hidden;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
+  touch-action: pan-y;
 }
 .slide-present-canvas-wrap {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* Pointer-events is inherited, so this makes every descendant
-     (including the slide content) click-through to the stage below,
-     which is what turns "click anywhere on the slide" into prev/next
-     navigation instead of doing nothing. */
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* Click-through to the stage: "click anywhere" = prev/next navigation. */
   pointer-events: none;
 }
-.slide-present-canvas-wrap .slide-canvas-16x9 {
-  width: min(100cqw, calc(100cqh * 16 / 9), 1600px);
+.slide-present-scaler {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1280px;
+  height: 720px;
+  transform-origin: 0 0;
+  will-change: transform;
 }
-@supports not (width: 1cqw) {
-  .slide-present-canvas-wrap .slide-canvas-16x9 { width: min(100%, 1600px); }
+.slide-present-scaler .slide-canvas-16x9 {
+  --sw: 1280px;
+  --fit: 1;
+  width: 1280px;
+  height: 720px;
+  aspect-ratio: auto;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  container-type: inline-size;
+  /* Design base font: all em-based slide content resolves against this.
+     20px at 1280 wide keeps the proportions the layouts were tuned at
+     (~15px on a ~960px editor canvas); _fitPresentCanvas shrinks it
+     together with --fit when a slide's content is too tall. */
+  font-size: 20px;
+  padding: calc(var(--sw) * 0.045) calc(var(--sw) * 0.055);
+  gap: calc(var(--sw) * 0.014);
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
 }
+/* Nothing inside the design canvas may force it wider/taller: long words
+   wrap instead of overlapping the next card/column or clipping. */
+.slide-present-scaler .slide-canvas-16x9 > * { max-width: 100%; min-width: 0; }
+.slide-present-scaler .slide-canvas-16x9 :is(div, span, li, td, th, blockquote) {
+  overflow-wrap: anywhere;
+}
+.slide-present-scaler .ss-card,
+.slide-present-scaler .ss-stat,
+.slide-present-scaler .ss-profile { min-width: 0; min-height: 0; overflow: hidden; }
+.slide-present-scaler .slide-canvas-visual { min-height: 0; }
+.slide-present-scaler .slide-canvas-visual svg { max-width: 100%; max-height: 100%; }
 
 .slide-present-close,
 .slide-present-arrow {
@@ -6525,12 +6562,24 @@ html.dark .ai-model-card.active,
 .slide-present-arrow:disabled { opacity: 0.25; cursor: default; }
 .slide-present-arrow:disabled:hover { background: rgba(255,255,255,0.12); }
 
+/* Controls live in the letterbox gutters _presentLayout guarantees
+   (72px sides on wide screens; bottom gutter on narrow screens; reserved
+   top/bottom gutters as fallback), never on top of the slide. In compact
+   mode on wide screens the counter moves to the bottom-left corner
+   gutter so a height-limited slide can use the full viewport height. */
+@media (min-width: 760px) {
+  .slide-present-stage[data-present-mode="compact"] .slide-present-counter {
+    left: 8px;
+    transform: none;
+    padding: 4px 8px;
+  }
+}
 .slide-present-close {
-  top: 18px;
-  right: 18px;
-  width: 40px;
-  height: 40px;
-  font-size: 1.05rem;
+  top: 6px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  font-size: 1rem;
 }
 .slide-present-arrow {
   top: 50%;
@@ -6540,12 +6589,12 @@ html.dark .ai-model-card.active,
   font-size: 1.8rem;
   line-height: 1;
 }
-.slide-present-arrow-left { left: 18px; }
-.slide-present-arrow-right { right: 18px; }
+.slide-present-arrow-left { left: 10px; }
+.slide-present-arrow-right { right: 10px; }
 
 .slide-present-counter {
   position: absolute;
-  bottom: 18px;
+  bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 2;
@@ -6557,13 +6606,40 @@ html.dark .ai-model-card.active,
   border-radius: 999px;
   pointer-events: none;
 }
-
-@media (max-width: 760px) {
-  .slide-present-stage { padding: 16px; }
-  .slide-present-arrow { width: 42px; height: 42px; font-size: 1.5rem; }
-  .slide-present-arrow-left { left: 6px; }
-  .slide-present-arrow-right { right: 6px; }
-  .slide-present-close { width: 34px; height: 34px; top: 8px; right: 8px; }
+.slide-present-rotate-hint {
+  display: none;
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  color: rgba(255,255,255,0.55);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (orientation: portrait) {
+  .slide-present-rotate-hint { display: block; }
+}
+/* Narrow screens: no side gutter is reserved, so the arrows move into
+   the reserved bottom gutter instead of overlaying the slide edges. */
+@media (max-width: 759px) {
+  .slide-present-arrow {
+    top: auto;
+    bottom: 4px;
+    transform: none;
+    width: 40px;
+    height: 40px;
+    font-size: 1.5rem;
+  }
+  .slide-present-arrow-left { left: 10px; }
+  .slide-present-arrow-right { right: 10px; }
+  .slide-present-close { width: 34px; height: 34px; top: 5px; right: 8px; }
+  .slide-present-counter { bottom: 12px; }
+}
+@media (max-height: 499px) {
+  .slide-present-close { width: 32px; height: 32px; top: 4px; }
+  .slide-present-counter { bottom: 6px; padding: 2px 10px; }
 }
 
 /* Removed decorative blue accent bars (above content titles / under title-slide titles). */

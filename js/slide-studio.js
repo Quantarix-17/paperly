@@ -5761,7 +5761,15 @@ function _fitSlideCanvas(canvas) {
   canvas.style.setProperty('--fit', String(Math.floor(lo * 100) / 100));
 }
 function _fitAllSlideCanvases() {
-  document.querySelectorAll('.slide-canvas-16x9').forEach(_fitSlideCanvas);
+  document.querySelectorAll('.slide-canvas-16x9').forEach(canvas => {
+    // Present mode has its own fit (design-size canvas, base font + --fit
+    // shrunk together); the editor fit must not reset it.
+    if (canvas.closest && canvas.closest('#slide-present-overlay')) {
+      if (typeof _fitPresentCanvas === 'function') _fitPresentCanvas(canvas);
+      return;
+    }
+    _fitSlideCanvas(canvas);
+  });
 }
 let _slideFitRaf = 0;
 function _scheduleSlideFit() {
@@ -6495,11 +6503,127 @@ function viewSlideDeck() {
 
 // ========================================================================
 // FULLSCREEN PRESENTATION MODE
+// ------------------------------------------------------------------------
+// The slide is rendered once at a fixed 1280x720 design size (see the
+// present-mode CSS in styles.css) and the whole canvas is transform-scaled
+// to fit the viewport, letterboxed, 16:9 preserved. Every inner size —
+// cqw title/bullets and em-based cards/stats/quote/table/agenda/faq —
+// therefore scales by one identical factor on phone portrait, phone
+// landscape, tablet and desktop, exactly like PowerPoint. (Previously the
+// canvas was sized to the viewport while em content stayed at the inherited
+// ~15px base font, so present text was huge/overlapping/clipped whenever
+// the viewport-sized canvas was far from the ~960px editor width.)
 // ========================================================================
+const PRESENT_DESIGN_W = 1280;
+const PRESENT_DESIGN_H = 720;
+const PRESENT_DESIGN_FONT = 20; // canvas base font-size at design size (px)
 let _presentModeIndex = 0;
 let _presentWheelLocked = false;
 let _presentWheelAcc = 0;
 let _presentWheelLast = 0;
+let _presentWasFullscreen = false;
+let _presentTouchStart = null;
+let _presentSuppressClick = false;
+
+// Pure layout math (no DOM): fit the 1280x720 design canvas into a vw x vh
+// viewport, letterboxed, with the nav controls never covering the slide.
+// Two modes, both guaranteeing clear controls:
+//  - "compact": minimal reserves (72px sides on wide screens for the
+//    arrows, 8px top/bottom; on narrow screens arrows+counter live in a
+//    48px bottom gutter). The close button sits in the top-right corner,
+//    clear whenever the right or top letterbox gutter is wide enough, and
+//    the counter moves to the bottom-left corner on wide screens.
+//  - "reserved" (fallback, e.g. a narrow near-16:9 window where the close
+//    button would land on the slide): 48px top/bottom gutters reserved.
+// Returns the transform scale, letterbox offsets and the mode.
+function _presentLayout(vw, vh) {
+  vw = Math.max(0, Number(vw) || 0);
+  vh = Math.max(0, Number(vh) || 0);
+  const wide = vw >= 760;
+  const side = wide ? 72 : 12;
+  const fit = (topReserve, bottomReserve) => {
+    const availW = Math.max(0, vw - side * 2);
+    const availH = Math.max(0, vh - topReserve - bottomReserve);
+    const scale = Math.min(availW / PRESENT_DESIGN_W, availH / PRESENT_DESIGN_H);
+    const width = PRESENT_DESIGN_W * scale;
+    const height = PRESENT_DESIGN_H * scale;
+    return {
+      scale, width, height, side, availW, availH,
+      left: (vw - width) / 2,
+      top: topReserve + (availH - height) / 2
+    };
+  };
+  const compact = fit(8, wide ? 8 : 48);
+  const rightGutter = vw - (compact.left + compact.width);
+  // Wide: side reserve keeps arrows (62px) and close button (48px) clear,
+  // and the corner counter (72px) fits the left gutter or the bottom one.
+  // Narrow: bottom gutter keeps arrows/counter clear; only the close
+  // button needs a wide enough right or top gutter.
+  const compactOk = wide || rightGutter >= 48 || compact.top >= 42;
+  if (compactOk) return Object.assign(compact, { mode: 'compact', bar: wide ? 8 : 48 });
+  // 48px top clears the close button (6+36), 48px bottom clears the
+  // narrow-screen bottom arrows (40px at bottom:4) and the counter.
+  const bar = 48;
+  return Object.assign(fit(bar, bar), { mode: 'reserved', bar });
+}
+
+function _layoutPresentStage() {
+  const stage = document.getElementById('slide-present-stage');
+  const scaler = document.getElementById('slide-present-scaler');
+  if (!stage || !scaler) return;
+  const vv = window.visualViewport;
+  const vw = stage.clientWidth || (vv && vv.width) || window.innerWidth || 0;
+  const vh = stage.clientHeight || (vv && vv.height) || window.innerHeight || 0;
+  if (!vw || !vh) return;
+  const lay = _presentLayout(vw, vh);
+  scaler.style.left = lay.left + 'px';
+  scaler.style.top = lay.top + 'px';
+  scaler.style.transform = 'scale(' + lay.scale + ')';
+  scaler.dataset.presentScale = String(lay.scale);
+  stage.dataset.presentMode = lay.mode;
+}
+
+// Does this design-size canvas's content overflow it (or any inner
+// card/stat/faq/comparison box, whose overflow would otherwise paint over
+// its neighbours instead of growing the canvas's scrollHeight)?
+function _presentCanvasOverflows(canvas) {
+  if (canvas.scrollHeight > PRESENT_DESIGN_H + 1) return true;
+  if (canvas.scrollWidth > PRESENT_DESIGN_W + 1) return true;
+  const boxes = canvas.querySelectorAll('.ss-card, .ss-stat, .ss-profile, .ss-faq, .ss-comparison-side, .ss-agenda, .ss-table');
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    if (b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 2) return true;
+  }
+  return false;
+}
+
+// Shrink a too-full slide until it fits the 720px design height: --fit
+// scales the cqw title/bullets and the base font-size scales every
+// em-based block by the same factor, so proportions never distort.
+// Layout metrics are unscaled (transforms don't affect them), so this is
+// measured at design size regardless of the on-screen scale.
+function _fitPresentCanvas(canvas) {
+  if (!canvas) return;
+  const apply = f => {
+    canvas.style.setProperty('--fit', String(f));
+    canvas.style.fontSize = (PRESENT_DESIGN_FONT * f) + 'px';
+  };
+  apply(1);
+  if (!_presentCanvasOverflows(canvas)) return;
+  let lo = 0.3, hi = 1;
+  while (hi - lo > 0.02) {
+    const mid = (lo + hi) / 2;
+    apply(mid);
+    if (_presentCanvasOverflows(canvas)) hi = mid; else lo = mid;
+  }
+  apply(Math.max(0.3, Math.floor(lo * 100) / 100));
+}
+
+function _onPresentViewportChange() {
+  _layoutPresentStage();
+  // Re-fit after rotation/fullscreen settles (fonts/viewport chrome).
+  requestAnimationFrame(() => { _layoutPresentStage(); });
+}
 
 function openSlidePresentationMode() {
   const deck = APP_STATE.slideDeck;
@@ -6509,6 +6633,7 @@ function openSlidePresentationMode() {
     return;
   }
   _presentModeIndex = Number.isInteger(_slideDeckCurrentIndex) ? _slideDeckCurrentIndex : 0;
+  _presentWasFullscreen = false;
 
   let overlay = document.getElementById('slide-present-overlay');
   if (!overlay) {
@@ -6518,15 +6643,18 @@ function openSlidePresentationMode() {
   }
   overlay.innerHTML = `
     <div class="slide-present-stage" id="slide-present-stage">
+      <div class="slide-present-rotate-hint">ফোন ঘুরিয়ে নিলে Slide বড় দেখাবে</div>
       <button type="button" class="slide-present-close" id="slide-present-close" title="প্রেজেন্টেশন থেকে বের হও (Esc)" aria-label="প্রেজেন্টেশন থেকে বের হও">✕</button>
       <button type="button" class="slide-present-arrow slide-present-arrow-left" id="slide-present-arrow-prev" title="আগের Slide" aria-label="আগের Slide">‹</button>
-      <div class="slide-present-canvas-wrap" id="slide-present-canvas-wrap"></div>
+      <div class="slide-present-canvas-wrap" id="slide-present-canvas-wrap"><div class="slide-present-scaler" id="slide-present-scaler"></div></div>
       <button type="button" class="slide-present-arrow slide-present-arrow-right" id="slide-present-arrow-next" title="পরের Slide" aria-label="পরের Slide">›</button>
       <div class="slide-present-counter" id="slide-present-counter"></div>
     </div>`;
   overlay.style.display = 'flex';
 
   _renderPresentSlide();
+  _layoutPresentStage();
+  requestAnimationFrame(_layoutPresentStage);
 
   const closeBtn = document.getElementById('slide-present-close');
   const prevArrow = document.getElementById('slide-present-arrow-prev');
@@ -6538,12 +6666,18 @@ function openSlidePresentationMode() {
   if (stage) {
     stage.onclick = _onPresentStageClick;
     stage.addEventListener('wheel', _onPresentWheel, { passive: true });
+    stage.addEventListener('touchstart', _onPresentTouchStart, { passive: true });
+    stage.addEventListener('touchend', _onPresentTouchEnd, { passive: true });
   }
   document.addEventListener('keydown', _onPresentKeydown);
   document.addEventListener('fullscreenchange', _onPresentFullscreenChange);
+  window.addEventListener('resize', _onPresentViewportChange);
+  window.addEventListener('orientationchange', _onPresentViewportChange);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', _onPresentViewportChange);
 
   if (stage && stage.requestFullscreen) {
-    stage.requestFullscreen().catch(() => { /* denied/unsupported */ });
+    const req = stage.requestFullscreen();
+    if (req && req.then) req.then(_layoutPresentStage).catch(() => { /* denied/unsupported: overlay still presents */ });
   }
 }
 
@@ -6553,10 +6687,22 @@ function _renderPresentSlide() {
   if (_presentModeIndex < 0) _presentModeIndex = 0;
   if (_presentModeIndex >= deck.slides.length) _presentModeIndex = deck.slides.length - 1;
 
-  const wrap = document.getElementById('slide-present-canvas-wrap');
+  const scaler = document.getElementById('slide-present-scaler');
   if (typeof ensureSlideThemeAssets === 'function') ensureSlideThemeAssets(deck);
-  if (wrap) { wrap.innerHTML = _buildSlideCanvasHTML(deck.slides[_presentModeIndex], false); _renderMathInSlideElement(wrap); }
-  _scheduleSlideFit();
+  if (scaler) {
+    scaler.innerHTML = _buildSlideCanvasHTML(deck.slides[_presentModeIndex], false);
+    _renderMathInSlideElement(scaler);
+    _fitPresentCanvas(scaler.querySelector('.slide-canvas-16x9'));
+    // KaTeX/fonts can change heights after first paint: refit once settled.
+    requestAnimationFrame(() => _fitPresentCanvas(scaler.querySelector('.slide-canvas-16x9')));
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        const sc = document.getElementById('slide-present-scaler');
+        if (sc) _fitPresentCanvas(sc.querySelector('.slide-canvas-16x9'));
+      });
+    }
+  }
+  _layoutPresentStage();
 
   const counter = document.getElementById('slide-present-counter');
   if (counter) counter.textContent = `${_presentModeIndex + 1} / ${deck.slides.length}`;
@@ -6571,17 +6717,37 @@ function _renderPresentSlide() {
 function _presentNavigate(direction) {
   const deck = APP_STATE.slideDeck;
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) return;
-  _presentModeIndex += direction;
+  const next = _presentModeIndex + direction;
+  if (next < 0 || next >= deck.slides.length) return;
+  _presentModeIndex = next;
   _renderPresentSlide();
 }
 
 function _onPresentStageClick(e) {
+  if (_presentSuppressClick) { _presentSuppressClick = false; return; }
   if (e.target.closest('.slide-present-close') || e.target.closest('.slide-present-arrow')) return;
   const stage = document.getElementById('slide-present-stage');
   if (!stage) return;
   const rect = stage.getBoundingClientRect();
   const relX = e.clientX - rect.left;
   _presentNavigate(relX < rect.width / 2 ? -1 : 1);
+}
+
+function _onPresentTouchStart(e) {
+  const t = e.changedTouches && e.changedTouches[0];
+  _presentTouchStart = t ? { x: t.clientX, y: t.clientY } : null;
+}
+function _onPresentTouchEnd(e) {
+  const t = e.changedTouches && e.changedTouches[0];
+  if (!t || !_presentTouchStart) return;
+  const dx = t.clientX - _presentTouchStart.x;
+  const dy = t.clientY - _presentTouchStart.y;
+  _presentTouchStart = null;
+  if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    _presentSuppressClick = true;
+    setTimeout(() => { _presentSuppressClick = false; }, 350);
+    _presentNavigate(dx < 0 ? 1 : -1);
+  }
 }
 
 function _onPresentWheel(e) {
@@ -6607,18 +6773,32 @@ function _onPresentKeydown(e) {
 }
 
 function _onPresentFullscreenChange() {
-  if (!document.fullscreenElement) closeSlidePresentationMode();
+  if (document.fullscreenElement) {
+    _presentWasFullscreen = true;
+    _onPresentViewportChange();
+  } else if (_presentWasFullscreen) {
+    // User left fullscreen (Esc / system gesture): presentation is over.
+    // If fullscreen was denied at open, _presentWasFullscreen stays false
+    // and the overlay keeps presenting until closed explicitly.
+    _presentWasFullscreen = false;
+    closeSlidePresentationMode();
+  }
 }
 
 function closeSlidePresentationMode() {
   const overlay = document.getElementById('slide-present-overlay');
+  const wasOpen = !!(overlay && overlay.innerHTML);
   if (overlay) { overlay.style.display = 'none'; overlay.innerHTML = ''; }
   document.removeEventListener('keydown', _onPresentKeydown);
   document.removeEventListener('fullscreenchange', _onPresentFullscreenChange);
+  window.removeEventListener('resize', _onPresentViewportChange);
+  window.removeEventListener('orientationchange', _onPresentViewportChange);
+  if (window.visualViewport) window.visualViewport.removeEventListener('resize', _onPresentViewportChange);
+  _presentWasFullscreen = false;
   if (document.fullscreenElement) {
-    try { document.exitFullscreen(); } catch (_) { /* already exiting / unsupported */ }
+    try { const p = document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (_) { /* already exiting / unsupported */ }
   }
-  if (typeof renderSlideDeckPreview === 'function') renderSlideDeckPreview(APP_STATE.slideDeck);
+  if (wasOpen && typeof renderSlideDeckPreview === 'function') renderSlideDeckPreview(APP_STATE.slideDeck);
 }
 
 // ========================================================================
