@@ -2744,7 +2744,7 @@
   }
 
   // ---- download ---------------------------------------------------------
-  function downloadBlob(blob, filename) {
+  function downloadBlob(blob, filename) { filename=String(filename||'Paperly').replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i,'Paperly$2').replace(/[. ]+$/,'');
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = filename;

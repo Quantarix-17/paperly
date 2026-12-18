@@ -614,7 +614,7 @@ async function _printHTMLToPDFBlob(html) {
 }
 
 // Plain download link = browser's default download folder, no dialog.
-function _downloadBlobToDefaultFolder(blob, filename) {
+function _downloadBlobToDefaultFolder(blob, filename) { filename=String(filename||'Paperly').replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i,'Paperly$2').replace(/[. ]+$/,'');
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = filename; a.style.display = 'none';

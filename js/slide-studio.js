@@ -7383,7 +7383,7 @@ async function _pptxApplyMath(blob, maths, Z) {
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', compression: 'DEFLATE', compressionOptions: { level: 1 } });
 }
 
-function _pptxDownloadBlob(blob, filename) {
+function _pptxDownloadBlob(blob, filename) { filename=String(filename||'Paperly').replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i,'Paperly$2').replace(/[. ]+$/,'');
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = filename;

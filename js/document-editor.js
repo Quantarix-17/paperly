@@ -4278,7 +4278,7 @@ function getBeautifyMaxTokens() {
   return 64000;
 }
 
-function detectOutputLanguage(promptText) {
+function detectOutputLanguageEditor(promptText) {
   // Count only visible text: tag and attribute names are Latin letters and skew the result.
   const text = (promptText || '').toString()
     .replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, ' ')
@@ -4523,7 +4523,7 @@ async function beautifyDocument(options = {}) {
   let sourceForAI, outputLanguage, source, maxTokens;
   try {
     sourceForAI = typeof getCanvasContentWithLatexSource === 'function' ? getCanvasContentWithLatexSource() : currentFullHTML;
-    outputLanguage = detectOutputLanguage(sourceForAI || currentFullHTML);
+    outputLanguage = detectOutputLanguageEditor(sourceForAI || currentFullHTML);
     source = getBeautifySourceHTML() || sourceForAI || currentFullHTML;
     maxTokens = getBeautifyMaxTokens();
   } catch (prepErr) {

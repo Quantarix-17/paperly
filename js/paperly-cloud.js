@@ -34,7 +34,7 @@ const PREF_KEYS = ['aiPdfStudio.visualFormat', 'aiPdfStudio.textFormat', 'aiPdfS
   'paperly_studio_settings_v1',   // Settings panel switches: Use AI Vision, Keep figures as images, Show quotes (see tab-manager.js)
   'studio_theme'];
 const SYNC_KEYS = SECRET_KEYS.concat(PREF_KEYS);
-const WIPE_KEYS = SYNC_KEYS.concat(['aiDocTabs_v1', 'aiDocProState_v22', 'aiModelDailyResetDate_v1', 'studio_theme', 'paperly_sync_state', 'paperly_local_owner', 'paperly_keys_enc', 'paperly_keys_on', 'paperly_pin_fail']);
+const WIPE_KEYS = SYNC_KEYS.concat(['aiDocTabs_v1', 'aiDocProState_v22', 'aiModelDailyResetDate_v1', 'studio_theme', 'paperly_sync_state', 'paperly_local_owner', 'paperly_keys_enc', 'paperly_keys_on', 'paperly_pin_fail','paperly_skills_v1','paperly_instruction_v1','paperly_chat_history_v1','paperly_pdf_setup_v1']);
 // Every per-model setting is backed up EXCEPT live, per-device runtime values (status text, failure counters ...).
 // (Exclusion list instead of an allow-list, so any model setting / switch added in the future is backed up automatically.)
 const MODEL_RUNTIME_RE = /^(status|statusMessage|fail|failure|failures|consecutive|error|lastError|last|usage|used|today|test)/i;
