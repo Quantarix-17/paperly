@@ -193,10 +193,8 @@
       /* Blue scheme for the whole Skills feature. Light values on :root, dark values on .dark (html or body). */
       ':root{--sk-accent:#2563eb;--sk-accent-hover:#1d4ed8;--sk-on-accent:#ffffff;--sk-accent-soft:rgba(37,99,235,.10);--sk-accent-border:rgba(37,99,235,.55);--sk-text:#1e40af;--sk-glow:rgba(37,99,235,.22);}',
       '.dark{--sk-accent:#60a5fa;--sk-accent-hover:#93c5fd;--sk-on-accent:#0b1220;--sk-accent-soft:rgba(96,165,250,.16);--sk-accent-border:rgba(96,165,250,.6);--sk-text:#bfdbfe;--sk-glow:rgba(96,165,250,.28);}',
-      /* slash button + chips */
-      '#skill-slash-btn{font-weight:800;font-size:1.05rem;font-family:var(--font-display,inherit);}',
-      '#skill-slash-btn{color:var(--sk-accent);}#skill-slash-btn.has-skills{border-color:var(--sk-accent);background:var(--sk-accent-soft);}',
-      '@media (max-width:850px){#skill-slash-btn{display:none!important;}}',   /* desktop only; on mobile use the Skills card in the @ menu */
+      /* chips (slash icon removed — Skill lives in the + menu) */
+      '#skill-slash-btn{display:none!important;}',
       /* "Skills" card inside the @ menu (same look as Create / Copy / Copy & Refine) */
       '.at-intent-card.skill-card{position:relative;}',
       '#at-command-menu .at-intent-card.skill-card .at-intent-icon{color:var(--sk-accent)!important;}',
@@ -524,8 +522,6 @@
           '<button type="button" class="skill-chip-x" data-id="' + esc(s.id) + '" aria-label="স্কিল সরাও: ' + esc(s.name) + '" title="স্কিল সরাও">' + ICON.close.replace(/width="18" height="18"/, 'width="16" height="16"') + '</button></span>';
       }).join('');
     }
-    var b = el('skill-slash-btn');
-    if (b) b.classList.toggle('has-skills', list.length > 0);
   }
 
   // ===== "/" TRIGGER + BUTTON =====
@@ -543,18 +539,9 @@
         openModal();
       });
     }
-    var at = el('at-command-btn');
-    if (at && !el('skill-slash-btn')) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.id = 'skill-slash-btn';
-      b.className = 'icon-btn';
-      b.title = 'স্কিল';
-      b.setAttribute('aria-label', 'স্কিল');
-      b.textContent = '/';
-      b.addEventListener('click', openModal);
-      at.parentNode.insertBefore(b, at.nextSibling);
-    }
+    /* slash icon removed: Skill is in the + menu (desktop + mobile) */
+    var oldSlash = el('skill-slash-btn');
+    if (oldSlash) oldSlash.remove();
   }
 
   // ===== PROMPT INJECTION =====
