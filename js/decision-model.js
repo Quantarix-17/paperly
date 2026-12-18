@@ -80,7 +80,7 @@
     return { intent: 'chat', explicitFormat: null, continuesClarify: false,
              hasTopic: false, examScope: null, needsClarify: false,
              clarifyQuestion: null, clarifyOptions: [], needsSetup: false,
-             setupLength: null, setupLanguage: null, needsOutline: false,
+             setupLength: null, setupLanguage: null, needsOutline: false, continuesOutline: false,
              confidence: 0, source: 'fallback', reason: reason || 'unavailable', clarifyInvalid: false };
   }
 
@@ -172,7 +172,7 @@
         { role: 'system', content:
           'You are the intent router for Paperly, an app that CAN directly create PDF notes/documents, Word (.docx) files, slide decks/presentations downloadable as PowerPoint (.pptx) and PDF, and exam/question papers. ' +
           'Your ONLY job: decide what the user wants from THIS message, using the context. Reply ONLY as JSON: ' +
-          '{"intent":"create_pdf|create_slides|exam|edit|add|convert_markdown|chat","explicitFormat":"slides|pdf|null","continuesClarify":true|false,"hasTopic":true|false,"examScope":"exam|questions|omr|null","needsClarify":true|false,"clarifyQuestion":"one short question or null","clarifyOptions":["short option"],"needsSetup":true|false,"setupLength":"short_pdf|normal|long_pdf|null","setupLanguage":"default|english|bengali|english_bengali_explain|null","needsOutline":true|false,"confidence":0.0-1.0}. No other text.\n' +
+          '{"intent":"create_pdf|create_slides|exam|edit|add|convert_markdown|chat","explicitFormat":"slides|pdf|null","continuesClarify":true|false,"hasTopic":true|false,"examScope":"exam|questions|omr|null","needsClarify":true|false,"clarifyQuestion":"one short question or null","clarifyOptions":["short option"],"needsSetup":true|false,"setupLength":"short_pdf|normal|long_pdf|null","setupLanguage":"default|english|bengali|english_bengali_explain|null","needsOutline":true|false,"continuesOutline":true|false,"confidence":0.0-1.0}. No other text.\n' +
           'explicitFormat = the format the user EXPLICITLY named in this message ("স্লাইড বানাও"→"slides", "PDF বানাও"→"pdf"), else null. examScope only for exam intent: "omr" = ONLY an OMR/bubble answer sheet, no questions; "questions" = question paper explicitly without OMR; "exam" = question paper (OMR allowed/default); else null. hasTopic = the message names an actual subject/topic (false for a bare "একটা PDF বানাও" / "make slides" with nothing about what).\n' +
           'FLOW — YOU also decide which step the app shows before creating. Report all three flags on every creation intent; all false for chat/edit/add/convert_markdown:\n' +
           '1. needsClarify (clarify modal): true ONLY when ONE missing detail would change what gets made and sensible defaults cannot cover it — e.g. exam with no class/level or question count ("প্রশ্নপত্র বানাও" with nothing else), a note whose level is genuinely unclear (school vs university changes everything), slides with no audience/purpose when that changes the deck. Then clarifyQuestion = ONE short question in the user\'s language, addressing them as তুমি (never আপনি), and clarifyOptions = 2-5 short concrete answers (never a count bundled into a class option; never "other/write my own", the app adds it). If the topic/detail is already given, or a default is clearly right, needsClarify=false and clarifyQuestion=null. Never clarify a greeting/question (that is chat), never ask what the user already said, never ask two things at once. Example: "probability নিয়ে নোট বানাও" → needsClarify=false (topic clear, defaults fine). "একটা প্রশ্নপত্র বানাও" → needsClarify=true, question "কোন ক্লাস/স্তরের জন্য প্রশ্নপত্র বানাবো?", options ["ষষ্ঠ-অষ্টম","নবম-দশম","একাদশ-দ্বাদশ","বিশ্ববিদ্যালয়"].\n' +
@@ -191,6 +191,7 @@
           'NEGATION is always chat: "স্লাইড বানিও না, শুধু বোঝাও", "PDF লাগবে না", "do not make a PDF, just explain", "slide banio na" — unless they then ask to make something else instead ("PDF বানিও না, স্লাইড বানাও" = create_slides, explicitFormat "slides").\n' +
           'ROMAN BANGLA counts the same as Bangla: banaw/baniye daw = বানাও, toiri koro = তৈরি করো, likhe daw = লিখে দাও, bujhiye daw = বুঝিয়ে দাও, kemon acho = কেমন আছো, dhonnobad = ধন্যবাদ.\n' +
           'EXAMPLES: "হাই কেমন আছো"→chat. "কি খবর তোমার"→chat. "probability কী"→chat. "সহজ করে বোঝাও"→chat. "probability নিয়ে নোট বানাও"→create_pdf. "একটা PDF বানাও"→create_pdf, hasTopic false. "probability নিয়ে স্লাইড বানাও"→create_slides, explicitFormat slides. "photosynthesis নিয়ে বানাও"→create_pdf, explicitFormat null. "probability-র MCQ প্রশ্নপত্র বানাও"→exam. "এই নোটটা আরো সহজ করো"→edit. "শেষে একটা সারাংশ যোগ করো"→add. "hi, make slides on rivers"→create_slides.\n' +
+          'MORE EXAMPLES: "স্লাইড বানিও না, বুঝিয়ে দাও"→chat. "PDF না, স্লাইড বানাও"→create_slides explicit slides. "note banio na, slide banaw"→create_slides. "এই নোট থেকে প্রশ্ন বানাও"→exam. "প্রশ্নগুলোর উত্তর নোট আকারে দাও"→create_pdf. "OMR শিট বানাও, প্রশ্ন লাগবে না"→exam examScope omr. "শুধু প্রশ্ন, OMR লাগবে না"→exam examScope questions. "আগের স্লাইডে একটা ছবি যোগ করো"→add. "title টা বদলে দাও"→edit (if deck/document exists). "ধন্যবাদ, এবার নোট বানাও"→create_pdf. "তুমি কেমন আছো? probability বুঝিয়ে দাও"→chat. Ambiguous bare "বানাও" with no topic/object→chat or creation hasTopic false only if context clearly implies making; when unsure choose chat.\n' +
           'CONTEXT:\n' + ctxLines.join('\n') },
         { role: 'user', content: _headTail(text, 1600) }
       ];
@@ -245,6 +246,7 @@
         setupLength: finalIntent === 'create_pdf' ? _normLength(json.setupLength) : null,
         setupLanguage: finalIntent === 'create_pdf' ? _normLang(json.setupLanguage) : null,
         needsOutline: !!(isCreation && _bool(json.needsOutline)),
+        continuesOutline: !!(_bool(json.continuesOutline) && context.pendingOutline),
         examScope: finalIntent === 'exam' ? _normScope(json.examScope) : null,
         confidence: confidence,
         source: 'decision'

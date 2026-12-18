@@ -6413,6 +6413,21 @@ async function sendChatPromptToAI() {
     if (APP_STATE.pendingPDFOutline && intentPayload && intentPayload.intent !== 'create_pdf' && intentPayload.intent !== 'chat') {
       APP_STATE.pendingPDFOutline = null;
     }
+    // Decision says this is a fresh request, not an outline continuation:
+    // stale pending outlines must not turn it into a revision.
+    if (_decision.source === 'decision' && !_decision.continuesOutline &&
+        ['create_pdf', 'create_slides', 'exam'].includes(_decision.intent) && !_continuesClarify) {
+      const _freshSameOutline = _decision.intent === 'create_pdf' && APP_STATE.pendingPDFOutline && _decision.needsOutline;
+      if (!_freshSameOutline) {
+        // Only clear when the message is clearly a new topic/request:
+        // decision hasTopic + not a short approval (approval sets continuesOutline).
+        if (_decision.hasTopic) {
+          APP_STATE.pendingPDFOutline = null;
+          APP_STATE.pendingExamOutline = null;
+          APP_STATE.pendingOutline = null;
+        }
+      }
+    }
 
 
     // Keep creation language tied to the ORIGINAL conversation/request, not to
