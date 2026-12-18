@@ -461,7 +461,7 @@ function _tabHasGeneratedContent(tab) {
     : ['Created by Tamim Hossen Emon', 'Department of Statistics and Data Science',
        'Session:2025-2026', 'Islamic University,Kushtia'];
   const squash = str => String(str || '').replace(/[\s\u00a0]+/g, '').toLowerCase();
-  if (text && squash(text) === squash(coverLines.join(' '))) text = '';
+  if (text && squash(coverLines.join(' ')).replace(/[-:,]/g,'').includes(squash(text).replace(/[-:,]/g,''))) text = ''; // পুরো বা ভাঙা cover-ই শুধু থাকলে file নয়
   const hasVisual = /<(img|table|svg|canvas)[\s>]/i.test(htmlNoCover);
   const hasContent = text.length > 0 || hasVisual;
   return { hasContent, type: hasContent ? 'pdf' : null };

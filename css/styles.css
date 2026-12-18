@@ -10337,3 +10337,6 @@ body.paste-chip-modal-open { overflow: hidden; }
   #editor-toolbar .tool-group{display:inline-flex !important;}
   #paperly-toolbar-more{display:none !important;}
 }
+
+/* Share removed (2026-12-18): cached DOM/CSS safety */
+#paperly-share-btn{display:none!important}

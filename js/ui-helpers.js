@@ -2088,8 +2088,11 @@ window.paperlySyncModeToggle = function () {
       var pages=container
         ? container.querySelectorAll(':scope > .doc-page-canvas')
         : document.querySelectorAll('.doc-page-canvas:not(.pdf-export-measure-page)');
+      var coverSquash='createdbytamimhossenemondepartmentofstatisticsanddatasciencesession20252026islamicuniversitykushtia';
       for(var i=0;i<pages.length;i++){
         if(pages[i].querySelector('[data-blank-cover]')) continue; // cover-only != file
+        var _pt=(pages[i].textContent||'').replace(/[\s\u00a0\-:,]+/g,'').toLowerCase();
+        if(_pt && coverSquash.indexOf(_pt)!==-1 && !pages[i].querySelector('img,table,svg,canvas')) continue; // ভাঙা cover-এর অংশ != file
         if(typeof pageHasContent==='function' && pageHasContent(pages[i])) { _hasFileCache={key:key,value:true}; _hasFileDirty=false; return true; }
         if(typeof pageHasContent==='function') continue;
         var t=(pages[i].textContent||'')
@@ -2136,7 +2139,7 @@ window.paperlySyncModeToggle = function () {
     if (state === lastState) return;
     lastState = state;
     var sh = document.getElementById('paperly-share-btn');
-    if (sh) sh.style.display = made ? 'inline-flex' : 'none';
+    if (sh) sh.remove(); // Share সরানো হয়েছে — cached DOM থাকলেও নয়
     if (mobile) {
       // Mobile: ফাইল বানানোর আগে PDF/স্লাইড toggle, পরে icon-only Download।
       toggle.style.display = made ? 'none' : 'inline-flex';

@@ -255,9 +255,10 @@
     .brand-l,.logo .logo-text .brand-l,#paperly-gate h1 .brand-l{color:var(--text-secondary,#5d5d64)!important;-webkit-text-fill-color:var(--text-secondary,#5d5d64);font-weight:inherit!important}
     /* Critical: icon-only Share/Download + mobile header fits one row,
        even if a stale styles.css is served from cache. */
-    #topbar #paperly-share-btn .hdr-label,#topbar #paperly-download-btn .hdr-label{display:none!important}
-    #topbar #paperly-share-btn,#topbar #paperly-download-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;min-width:40px;height:40px;padding:0!important;flex:0 0 auto;border-radius:50%}
-    #topbar #paperly-share-btn[style*="display: none"],#topbar #paperly-download-btn[style*="display: none"],#topbar #paperly-share-btn[style*="display:none"],#topbar #paperly-download-btn[style*="display:none"]{display:none!important}
+    #paperly-share-btn{display:none!important}
+    #topbar #paperly-download-btn .hdr-label{display:none!important}
+    #topbar #paperly-download-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;min-width:40px;height:40px;padding:0!important;flex:0 0 auto;border-radius:50%}
+    #topbar #paperly-download-btn[style*="display: none"],#topbar #paperly-download-btn[style*="display:none"]{display:none!important}
     @media (max-width:760px){
       #topbar{flex-wrap:nowrap!important;width:100%;max-width:100vw;box-sizing:border-box;padding:8px!important;gap:5px!important;overflow:visible!important}
       #topbar>*:not(.spacer):not(#topbar-actions){flex:0 0 auto!important;min-width:0}
@@ -267,7 +268,7 @@
       #topbar #paperly-theme-swatch{width:22px!important;height:22px!important}
       #topbar #paperly-theme-name,#topbar .logo-text{display:none!important}
       #topbar #topbar-new-fab-btn,#topbar #topbar-more-btn{width:36px!important;min-width:36px!important;height:36px!important;padding:0!important;display:flex!important;align-items:center;justify-content:center}
-      #topbar #paperly-share-btn,#topbar #paperly-download-btn{width:38px;min-width:38px;height:38px}
+      #topbar #paperly-download-btn{width:38px;min-width:38px;height:38px}
       #topbar #paperly-mode-toggle button{padding:6px 10px!important;font-size:.88rem!important}
     }
   </style>
@@ -497,7 +498,6 @@
     <div class="spacer"></div>
 
     <button class="topbar-fab-btn" id="topbar-new-fab-btn" onclick="startNewProject()" aria-label="নতুন" title="নতুন">+</button>
-    <button class="topbar-btn" id="paperly-share-btn" type="button" onclick="paperlyShareFile(this)" title="শেয়ার করো" aria-label="শেয়ার করো" style="display:none"><span class="hdr-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.4 10.8 6.7-4M8.4 13.2l6.7 4"/></svg></span><span class="hdr-label">শেয়ার করো</span></button>
     <button class="topbar-btn btn-primary" id="paperly-download-btn" type="button" onclick="toggleExportMenu(event)" title="আগে ফাইল বানাও, তারপর Download করতে পারবে" aria-label="Download" disabled style="display:none"><span class="hdr-icon" aria-hidden="true">↓</span><span class="hdr-label">Download</span></button>
     <button class="topbar-btn" id="topbar-more-btn" type="button" aria-label="আরো অপশন" aria-haspopup="menu" aria-expanded="false">⋮</button>
 
@@ -1027,7 +1027,6 @@
       function renderItems(p) {
         const docPdf = isShown('topbar-truepdf-btn');
         const defs = [
-          { id: 'paperly-share-btn', label: 'শেয়ার করো (Messenger / WhatsApp)' },
           { id: 'topbar-truepdf-btn', label: '↓ PDF Download' },
           { id: 'export-slides-pdf-btn', label: docPdf ? '↓ Slide PDF Download' : '↓ PDF Download' },
           { id: 'topbar-word-btn', label: 'Word ফাইল (.docx)' },
