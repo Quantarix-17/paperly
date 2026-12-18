@@ -1570,6 +1570,7 @@ async function _generateDeckDesignBrief(pending, artDir, fingerprints, autoBgMod
     `- "background_recipe" (content slides), "hero_recipe" (title slide, dark) and "section_recipe" (section dividers): choose ONLY from these recipe ids — ${_dcRecipeCatalogForPrompt()}. Prefer restrained recipes for professional topics. Use "background_recipe" and "hero_recipe" from DIFFERENT families.\n` +
     `- "density": airy (default for professional/academic), balanced, or rich (only for playful topics). "shape": corner style of cards and frames. "card_style": how boxes look; prefer "none" or "flat-border" — boxes should be the exception, not the look.\n` +
     `- Professional restraint: one idea of colour, one accent, no decoration soup. Avoid generic purple/blue-by-habit palettes unless the subject calls for them. Write "theme_name" and "style" in ${outputLanguage}; every other field in English.\n` +
+    `SIMPLE LANGUAGE (MANDATORY): write every title, bullet and caption in সহজ, clear, everyday language — short phrases, common words, no কঠিন/bookish wording. Keep the correct standard technical term when one is needed and add its সহজ অর্থ in a few words the first time. BALANCE: সহজ করা মানে মান নামানো নয় — keep full accuracy, standard terminology, facts, numbers and depth; simplify only the wording, never the content, and never sound childish. In Bangla address the reader as তুমি, never আপনি.\n` +
     _slideContentCategoryRules() +
     buildDeckVarietyBlock(artDir, fingerprints, null);
   const outlineTitles = pending.outline && Array.isArray(pending.outline.slides)
@@ -4467,6 +4468,7 @@ function buildSingleSlideEditSystemPrompt(outputLanguage) {
     `Return ONLY a single JSON object — no markdown fences, no commentary outside the JSON.\n` +
     `Language: ${outputLanguage}.\n` +
     `- If ${outputLanguage} uses a complex script (Bengali, Devanagari, Arabic, Thai, Tamil, etc.), take extra care to write every word with the CORRECT characters and combining marks. Do not substitute visually-similar characters from other scripts.\n` +
+    `SIMPLE LANGUAGE (MANDATORY): write every title, bullet and caption in সহজ, clear, everyday language — short phrases, common words, no কঠিন/bookish wording. Keep the correct standard technical term when one is needed and add its সহজ অর্থ in a few words the first time. BALANCE: সহজ করা মানে মান নামানো নয় — keep full accuracy, standard terminology, facts, numbers and depth; simplify only the wording, never the content, and never sound childish. In Bangla address the reader as তুমি, never আপনি.\n` +
     `JSON SHAPE: {"layout":"content","title":"...","bullets":["...","..."],"visual":null} plus, when the layout needs it, that layout's extra field(s) (columns/stat/quote/steps/subtitle/cards/stats/table/agenda/caption/icons/comparison/faq/profiles/blocks/elements) exactly as described in LAYOUTS.\n` +
     `LAYOUTS (each slide has one; pick whichever best fits what this slide now has to say):\n      ${layoutCatalog}\n` +
     `- Reach for "free" whenever none of the fixed layouts fits what this slide now needs to say.\n` +

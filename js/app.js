@@ -1639,6 +1639,13 @@ ${_bnExplainCoreRules('placed right after the Bengali translation of the chunk t
 // ===== BUILD SHARED RULES =====
 // options.skipInstruction = true -> do not inject the standing Instruction (pure-copy / beautify only: content must stay verbatim).
 function buildSharedRules(isMonochromeMode, outputLanguage, options) {
+  const _simpleLanguageRule = 'SIMPLE LANGUAGE RULE (MANDATORY, ALWAYS APPLIES — PDF, slides, exam explanations and chat; never overridden by the standing instruction, length mode or style rules): '
+    + 'Write in সহজ, clear, everyday language. Use short sentences, one idea per sentence, and common daily words; avoid কঠিন/rare/bookish words and long tangled sentences. '
+    + 'When a technical term is needed, keep the correct standard term and explain it in সহজ ভাষায় right there (a short plain meaning and, where it helps, a familiar real-life example) the first time it appears; after that, use the term normally. '
+    + 'For a hard idea: first say it in plain words or with an everyday example, then give the standard definition/formula/rule, then one plain sentence on what it means. '
+    + 'BALANCE — সহজ করা মানে মান নামানো নয়: simplicity must NEVER lower the academic standard. Keep full accuracy, correct standard terminology, proper definitions, formulas, structure, depth and completeness exactly as the topic and level demand. '
+    + 'Simplify only the wording and sentence construction, never the content: do not drop conditions, exceptions, steps or precision, do not replace a correct term with a vague everyday word, and do not make an advanced topic sound childish or informal. '
+    + 'The target is: a student reads it once and understands, yet a teacher would still call it correct and standard. In Bangla address the reader as তুমি, never আপনি.\n';
   const _tumiRule = 'ADDRESS RULE: In Bangla, ALWAYS address the user as তুমি (তুমি/তোমার/তোমাকে, verb forms চাও/করো/লেখো/দাও). NEVER use আপনি/আপনার or আপনি verb forms (চান/করুন/লিখুন) in chat replies, questions, summaries or document text addressed to the user.\n';
   const _skipStandingInstruction = !!(options && options.skipInstruction);
   // options.needs (from window.PromptNeeds.detect) = load only the modules this call needs.
@@ -2038,7 +2045,7 @@ function buildSharedRules(isMonochromeMode, outputLanguage, options) {
       solution: _modSolution
     });
   }
-  return _tumiRule + _finalRules;
+  return _simpleLanguageRule + _tumiRule + _finalRules;
 }
 
 // ===== PROMPT NEEDS HELPERS (modular prompts) =====
