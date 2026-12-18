@@ -10340,3 +10340,15 @@ body.paste-chip-modal-open { overflow: hidden; }
 
 /* Share removed (2026-12-18): cached DOM/CSS safety */
 #paperly-share-btn{display:none!important}
+
+/* Desktop: options in header, no three-dot menu (2026-12-18) */
+@media (min-width:761px){
+  #topbar-more-btn{display:none !important}
+  #topbar-actions{display:flex !important;position:static;flex-direction:row;align-items:center;gap:6px;flex:0 0 auto;background:transparent;border:0;box-shadow:none;padding:0;min-width:0}
+  #topbar-actions .topbar-btn,#topbar-actions .mode-toggle-btn{width:auto;justify-content:center;padding:6px 10px;font-size:.85rem;white-space:nowrap}
+}
+@media (min-width:761px) and (max-width:1180px){
+  #topbar-actions .topbar-btn,#topbar-actions .mode-toggle-btn{font-size:0;padding:7px 8px}
+  #topbar-actions .mode-label,#topbar-actions #theme-toggle-label{display:none}
+  #topbar-actions .ui-icon{margin:0}
+}

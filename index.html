@@ -506,7 +506,7 @@
         <span id="mode-toggle-icon" class="ui-icon" aria-hidden="true"></span>
         <span id="mode-toggle-label" class="mode-label">সাদা-কালো</span>
       </button>
-      <button class="topbar-btn" onclick="openAIModelsModal()">
+      <button class="topbar-btn" onclick="openAIModelsModal()" title="সেটিংস" aria-label="সেটিংস">
         <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>সেটিংস
       </button>
       <div id="export-legacy-buttons" hidden aria-hidden="true" style="display:none">
@@ -532,7 +532,7 @@
         <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="10" r="1.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m6.5 17 4-4 2.5 2.5 2-2 2.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>ছবির PDF
       </button>
       </div>
-      <button class="topbar-btn" onclick="document.getElementById('project-load-input').click()">
+      <button class="topbar-btn" onclick="document.getElementById('project-load-input').click()" title="ফাইল খোলো" aria-label="ফাইল খোলো">
         <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h6l2 2h8v9a2 2 0 0 1-2 2H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>ফাইল খোলো
       </button>
       <button class="topbar-btn" id="view-slides-btn" onclick="viewSlideDeck()" title="তৈরি স্লাইডগুলো দেখো">
