@@ -9,7 +9,7 @@
 // timeout), callers fall back to the normal model / old behaviour.
 // ========================================================================
 (function () {
-  var DEFAULT_DECISION_MODEL = 'gemini-decision-2';
+  var DEFAULT_DECISION_MODEL = 'gemini-decision-2'; var _failUntil=0;
 
   function optedOut() {
     try { return localStorage.getItem('paperly_model_control') === 'off'; } catch (_) { return false; }
@@ -42,7 +42,7 @@
   // Tries Decision 2 first; on any failure, the normal callAIAPI path.
   window.paperlyDecisionCall = async function (messages, opts) {
     opts = opts || {};
-    var cfg = decisionConfig();
+    var cfg = Date.now()<_failUntil?null:decisionConfig();
     if (cfg && typeof callAIAPIRaw === 'function') {
       try {
         var timeout = new Promise(function (_, reject) {
@@ -56,7 +56,7 @@
         ]);
         if (result && result.content) return result;
       } catch (e) {
-        console.warn('[Decision2] falling back to normal model:', e && e.message);
+        _failUntil=Date.now()+120000; console.warn('[Decision2] falling back:', e && e.message);
       }
     }
     return callAIAPI(messages, opts);
@@ -65,7 +65,11 @@
   // Intent routing: user typed without choosing an @ command.
   // Returns 'create_pdf' | 'create_slides' | 'exam' | 'edit' | 'chat' | null
   window.paperlyDecideIntent = async function (text) {
-    var cfg = decisionConfig();
+    var t=String(text||'').toLowerCase();
+    if(/(slide|স্লাইড|presentation|প্রেজেন্টেশন)/.test(t)) return 'create_slides';
+    if(/(mcq|question paper|প্রশ্নপত্র|পরীক্ষার প্রশ্ন|exam paper)/.test(t)) return 'exam';
+    if(/(note|নোট|pdf|assignment|lab report|document|ডকুমেন্ট)/.test(t) && /(banaw|banao|make|create|বানাও|তৈরি|likho|লেখো)/.test(t)) return 'create_pdf';
+    var cfg = Date.now()<_failUntil?null:decisionConfig();
     if (!cfg || typeof callAIAPIRaw !== 'function' || !String(text || '').trim()) return null;
     try {
       var messages = [
@@ -87,9 +91,9 @@
       var json = null;
       try { json = JSON.parse(String(result.content || '').replace(/```json|```/g, '').trim()); } catch (_) {}
       var intent = json && json.intent;
-      return ['create_pdf', 'create_slides', 'exam', 'edit', 'chat'].includes(intent) ? intent : null;
+      if(json&&typeof json.confidence==='number'&&json.confidence<0.45) return null; return ['create_pdf','create_slides','exam','edit','chat'].includes(intent)?intent:null;
     } catch (e) {
-      console.warn('[Decision2] intent routing failed:', e && e.message);
+      _failUntil=Date.now()+120000; console.warn('[Decision2] intent failed:', e && e.message);
       return null;
     }
   };

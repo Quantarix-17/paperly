@@ -1685,6 +1685,8 @@ window.paperlyPlusMenu = function () {
 
 // ===== Manual PDF / Slide toggle in header =====
 window.paperlySetMode = function (mode) {
+  var sel=document.getElementById('creation-mode-select');
+  if(sel&&sel.disabled){ if(typeof displayToastNotification==='function') displayToastNotification('এই ফাইলটা তৈরি হয়ে গেছে, নতুন ফাইলের জন্য + চাপো'); return; }
   if (typeof setCreationMode === 'function') setCreationMode(mode);
   window.paperlySyncModeToggle();
 };
@@ -1728,3 +1730,6 @@ window.paperlySyncModeToggle = function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+// Login escape: if gate spinner >9s, show guest hint
+setTimeout(function(){var g=document.querySelector('[class*=auth],[id*=auth],[class*=login],[id*=login]');if(g&&/loading|sign/i.test(g.textContent||'')&&!document.getElementById('paperly-guest-escape')){var b=document.createElement('button');b.id='paperly-guest-escape';b.textContent='Guest হিসেবে ঢোকো';b.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:300000;padding:12px 20px;border-radius:999px;border:0;background:#1d4ed8;color:#fff;font-weight:700';b.onclick=function(){try{localStorage.setItem('paperly_mode','guest');}catch(e){}location.reload();};document.body.appendChild(b);}},9000);

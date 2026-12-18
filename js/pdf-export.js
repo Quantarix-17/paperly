@@ -1,3 +1,4 @@
+window.__paperlyExportLock=window.__paperlyExportLock||false;
 // ========================================================================
 // PDF EXPORT - True PDF (Chromium print engine, one-click), Image PDF (rasterized), Word export,
 // and live PDF iframe preview with enhanced UX and scroll fix
@@ -14,7 +15,8 @@ function _loadScriptOnce(src, test) {
   return new Promise((resolve, reject) => {
     if (test()) return resolve(true);
     const existing = document.querySelector(`script[data-pdf-lib-src="${src}"]`);
-    if (existing) {
+    if (existing && existing.dataset.failed) { existing.remove(); }
+    else if (existing) {
       existing.addEventListener('load', () => test() ? resolve(true) : reject(new Error('PDF library loaded but global is unavailable.')), { once: true });
       existing.addEventListener('error', () => reject(new Error('Unable to load PDF library.')), { once: true });
       return;
@@ -24,7 +26,7 @@ function _loadScriptOnce(src, test) {
     script.async = true;
     script.dataset.pdfLibSrc = src;
     script.onload = () => test() ? resolve(true) : reject(new Error('PDF library loaded but global is unavailable.'));
-    script.onerror = () => reject(new Error('Unable to load PDF library.'));
+    script.onerror = () => { script.dataset.failed='1'; script.remove(); reject(new Error('Unable to load PDF library.')); };
     document.head.appendChild(script);
   });
 }
@@ -38,6 +40,7 @@ async function ensurePDFRenderLibraries() {
     ]);
     const htmlOK = results[0].status === 'fulfilled' && typeof window.html2canvas === 'function';
     const jsPDFOK = results[1].status === 'fulfilled' && !!(window.jspdf && typeof window.jspdf.jsPDF === 'function');
+    if(!htmlOK||!jsPDFOK) _pdfLibrariesPromise=null;
     return { htmlOK, jsPDFOK };
   })().catch(err => {
     _pdfLibrariesPromise = null;

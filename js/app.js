@@ -1175,7 +1175,7 @@ async function callAIAPI(messages, opts = {}) {
   const { modelConfig, modelsUsedSet } = opts;
   const startCfg = modelConfig || getActiveAIModel();
   if (!startCfg) {
-    const err = new Error('আগে API key বসাও: Settings (⋮) → AI Models → key বসিয়ে Save করো।');
+    const err = new Error('আগে API key বসাও: Settings (⋮) → API key → key বসিয়ে Save করো।');
     err.noModelConfigured = true;
     throw err;
   }
@@ -2212,6 +2212,8 @@ function detectOutputLanguage(promptText) {
     .replace(/\b[A-Z]{2,}\b/g, ' ');
   const bengaliWords = (cleaned.match(/[\u0980-\u09FF]+/g) || []).length;
   const latinWords = (cleaned.match(/[A-Za-z]{2,}/g) || []).length;
+  const romanBn=(cleaned.toLowerCase().match(/\b(amar|tomar|banaw|banao|likho|koro|chai|lagbe|bujhao|sohoj|banglay|note banaw|ki|keno|kivabe|ache|hobe|dao|dekhaw)\b/g)||[]).length;
+  if (romanBn>=2) return 'bn';
   if (bengaliWords === 0) return 'en';
   return bengaliWords >= latinWords ? 'bn' : 'en';
 }
@@ -2621,7 +2623,7 @@ async function generateNextSection(sectionIndex, sectionTitle, modelsUsedSet) {
     `The section title must appear as the first heading, as a plain <h2> with NO serial number (the numbers in the outline are only for ordering; never write them in the heading). Sub-topic headings (<h3>) may be numbered. Do not include chat_summary, commentary, metadata, or explanations outside the document content.` +
     (deepSeekMode ? `\n\nDEEPSEEK COMPATIBILITY MODE: Output ONLY the raw HTML fragment for this single section. Do NOT wrap it in JSON. Do NOT use markdown fences. Keep all HTML valid and complete.` : `\n\nReturn JSON exactly in this shape: {"html_content":"<full HTML fragment for this section>"}. Do not add any other keys or prose.`);
 
-  const messages = [{ role: 'system', content: systemContent }, { role: 'user', content: `Original request:\n${originalUser}\n\nAPPROVED DOCUMENT OUTLINE:\n${outlineContext}\n\nCURRENT SECTION:\n${sectionTitle}\n\n${sectionPrompt}` },
+  const _origText=Array.isArray(originalUser)?originalUser.filter(p=>p.type==='text').map(p=>p.text).join('\n'):originalUser; const _origImages=Array.isArray(originalUser)?originalUser.filter(p=>p.type!=='text'):[]; const messages = [{ role: 'system', content: systemContent }, { role: 'user', content: [{type:'text',text:`Original request:\n${_origText}\n\nAPPROVED DOCUMENT OUTLINE:\n${outlineContext}\n\nCURRENT SECTION:\n${sectionTitle}\n\n${sectionPrompt}`},..._origImages] },
     ...(sectionIndex > 0 && _lastModelResponse ? [{ role: 'assistant', content: `Previous section tail for continuity only. Do not repeat it:\n${_lastModelResponse.slice(-1200)}` }] : [])
   ];
 
