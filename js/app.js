@@ -3097,7 +3097,7 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
           `Respond with ONLY one of these two JSON objects, nothing else:\\n` +
           `1. {"action":"clarify","question":"one short specific question","options":["short option A","short option B","short option C"]} ("options" is 2 to 5 short concrete phrases, not full sentences; do not add a "write my own"/"other" option, the app adds one automatically).\\n` +
           `2. {"action":"proceed"} — only once the request is already fully specific.\\n` +
-          `Never ask more than one question. If the message already resolves the ambiguity (including a prior clarifying question's answer folded into it), return {"action":"proceed"}.`;
+          `Never ask more than one question. If the message already resolves the ambiguity (including a prior clarifying question's answer folded into it), return {"action":"proceed"}. In Bangla address the user as তুমি (তুমি/তোমার, verb forms চাও/করো), NEVER আপনি/আপনার/চান/করুন.`;
 
         const _decisionCallStartedAt = Date.now();
     const decisionResult = await paperlyDecisionCall([{ role: 'system', content: decisionSystemPrompt }, { role: 'user', content: _gateUserPrompt(userPrompt, fileContextString) }], { fast: true,
@@ -3320,7 +3320,7 @@ async function generateExplicitLengthPDFDirectMode(promptText, fileContextString
     `Respond with ONLY one of these two JSON objects, nothing else:\n` +
     `1. {"action":"clarify","question":"one short specific question","options":["short option A","short option B","short option C"]} ("options" is 2 to 5 short concrete phrases, not full sentences; do not add a "write my own"/"other" option, the app adds one automatically).\n` +
     `2. {"action":"proceed"} — only once the request is already fully specific.\n` +
-    `Never ask more than one question. If the message already resolves the ambiguity (including a prior clarifying question's answer folded into it), return {"action":"proceed"}.`;
+    `Never ask more than one question. If the message already resolves the ambiguity (including a prior clarifying question's answer folded into it), return {"action":"proceed"}. In Bangla address the user as তুমি (তুমি/তোমার, verb forms চাও/করো), NEVER আপনি/আপনার/চান/করুন.`;
 
       const _decisionCallStartedAt = Date.now();
       const decisionResult = await paperlyDecisionCall([{ role: 'system', content: decisionSystemPrompt }, { role: 'user', content: _gateUserPrompt(userPrompt, fileContextString) }], { fast: true, forceJson: true, modelsUsedSet, maxTokens: APP_CONFIG.ROUTER_MAX_OUTPUT_TOKENS });
@@ -5181,6 +5181,33 @@ function _clarifyEscapeHtml(s) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// Paperly AI always addresses the user as তুমি, never আপনি. Prompts say so,
+// but models still slip ("আপনি কী ধরনের স্লাইড তৈরি করতে চান?"), so every
+// AI-written clarify question/option is post-processed before it is shown
+// or stored. Only address forms are rewritten; subject-matter text that
+// legitimately quotes আপনি in an example is a rare, accepted trade-off
+// inside short clarify questions.
+const _TUMI_FORM_MAP = [
+  [/আপনাদের/g, 'তোমাদের'], [/আপনারা/g, 'তোমরা'],
+  [/আপনাকে/g, 'তোমাকে'], [/আপনার/g, 'তোমার'], [/আপনি/g, 'তুমি'],
+  [/করে\s*দিন(?![\u0980-\u09FF])/g, 'করে দাও'], [/বেছে\s*নিন(?![\u0980-\u09FF])/g, 'বেছে নাও'],
+  [/চাইবেন(?![\u0980-\u09FF])/g, 'চাইবে'], [/পারবেন(?![\u0980-\u09FF])/g, 'পারবে'], [/করবেন(?![\u0980-\u09FF])/g, 'করবে'],
+  [/লিখবেন(?![\u0980-\u09FF])/g, 'লিখবে'], [/বলবেন(?![\u0980-\u09FF])/g, 'বলবে'], [/দেবেন(?![\u0980-\u09FF])/g, 'দেবে'],
+  [/নেবেন(?![\u0980-\u09FF])/g, 'নেবে'], [/জানাবেন(?![\u0980-\u09FF])/g, 'জানাবে'], [/থাকবেন(?![\u0980-\u09FF])/g, 'থাকবে'],
+  [/চান(?![\u0980-\u09FF])/g, 'চাও'], [/করেন(?![\u0980-\u09FF])/g, 'করো'], [/করুন(?![\u0980-\u09FF])/g, 'করো'],
+  [/লেখেন(?![\u0980-\u09FF])/g, 'লেখো'], [/লিখুন(?![\u0980-\u09FF])/g, 'লেখো'], [/বলেন(?![\u0980-\u09FF])/g, 'বলো'], [/বলুন(?![\u0980-\u09FF])/g, 'বলো'],
+  [/দেখুন(?![\u0980-\u09FF])/g, 'দেখো'], [/শুনুন(?![\u0980-\u09FF])/g, 'শোনো'], [/আসুন(?![\u0980-\u09FF])/g, 'এসো'], [/বসুন(?![\u0980-\u09FF])/g, 'বসো'],
+  [/পড়ুন(?![\u0980-\u09FF])/g, 'পড়ো'], [/বুঝুন(?![\u0980-\u09FF])/g, 'বোঝো'], [/ভাবুন(?![\u0980-\u09FF])/g, 'ভাবো'], [/থাকুন(?![\u0980-\u09FF])/g, 'থাকো'],
+  [/জানান(?![\u0980-\u09FF])/g, 'জানাও'], [/নেন(?![\u0980-\u09FF])/g, 'নাও'], [/নিন(?![\u0980-\u09FF])/g, 'নাও'], [/দেন(?![\u0980-\u09FF])/g, 'দাও'],
+  [/যান(?![\u0980-\u09FF])/g, 'যাও'], [/আছেন(?![\u0980-\u09FF])/g, 'আছো'], [/ছিলেন(?![\u0980-\u09FF])/g, 'ছিলে'], [/হবেন(?![\u0980-\u09FF])/g, 'হবে']
+];
+function _enforceTumiForm(text) {
+  let out = String(text == null ? '' : text);
+  for (const [rx, rep] of _TUMI_FORM_MAP) out = out.replace(rx, rep);
+  return out;
+}
+window._enforceTumiForm = _enforceTumiForm;
+
 // Re-selects the given @ command (by id) as the single active chip, so the
 // next message the user sends is still interpreted as that same intent
 // (create_pdf / create_slides) instead of reverting to plain @Chat. Uses
@@ -5235,7 +5262,7 @@ function _setPendingClarifyState(intentId, originalPrompt, question, language = 
   APP_STATE.pendingClarify = {
     intent: intentId,
     originalPrompt,
-    question,
+    question: _enforceTumiForm(question),
     language: resolvedLanguage,
     qaHistory,
     // Fine-tune wizard already ran for this request chain (before the
@@ -5300,6 +5327,7 @@ function _detectAddPlacement(text) {
 // "Where should I add this?" as tap-to-choose options (input stays locked
 // until an option is tapped or "Write my own answer" is used).
 function appendAddPlacementClarifyToUI(question, lastPage, bn) {
+  question = _enforceTumiForm(question);
   const msgDiv = typeof appendChatMessageToUI === 'function'
     ? appendChatMessageToUI('ai', `<div class="clarify-question">${_clarifyEscapeHtml(question)}</div>`) : null;
   if (!msgDiv || !msgDiv.appendChild) return msgDiv;
@@ -5362,8 +5390,10 @@ function appendAddPlacementClarifyToUI(question, lastPage, bn) {
 // While the AI is showing tap-to-choose options, the chat box is locked: the
 // only way forward is tapping an option, or tapping "Write my own answer"
 // which unlocks the box for free typing.
-const _CLARIFY_LOCK_PLACEHOLDER_EN = 'উপরের একটি অপশন বেছে নাও (অথবা “নিজের উত্তর লেখো” চাপো)';
-const _CLARIFY_LOCK_PLACEHOLDER_BN = 'উপরের একটি অপশন বেছে নাও (অথবা “নিজের উত্তর লেখো” চাপো)';
+// Short enough to fit ONE line in the mobile chat box (the long version
+// wrapped to two lines and was clipped by the single-row input).
+const _CLARIFY_LOCK_PLACEHOLDER_EN = 'উপরের অপশন বেছে নাও…';
+const _CLARIFY_LOCK_PLACEHOLDER_BN = 'উপরের অপশন বেছে নাও…';
 function _lockChatInputForOptions(msgDiv) {
   APP_STATE.clarifyInputLock = { el: msgDiv || null };
   const ta = document.getElementById('chat-input-textarea');
@@ -5505,6 +5535,15 @@ function _getCreationConversationLanguage(intentPayload, fallbackText = '') {
 window._getCreationConversationLanguage = _getCreationConversationLanguage;
 
 function appendClarifyMessageToUI(question, options, meta) {
+  question = _enforceTumiForm(question);
+  if (Array.isArray(options)) options = options.map(o => _enforceTumiForm(o));
+  if (meta && Array.isArray(meta.groups)) {
+    meta = Object.assign({}, meta, { groups: meta.groups.map(g => Object.assign({}, g, {
+      label: g.label ? _enforceTumiForm(g.label) : g.label,
+      options: (g.options || []).map(o => _enforceTumiForm(o)),
+      preselect: g.preselect ? _enforceTumiForm(g.preselect) : g.preselect
+    })) });
+  }
   const questionHtml = `<div class="clarify-question">${_clarifyEscapeHtml(question)}</div>`;
   const msgDiv = typeof appendChatMessageToUI === 'function' ? appendChatMessageToUI('ai', questionHtml) : null;
   if (!msgDiv || !msgDiv.appendChild) return msgDiv;
@@ -6230,11 +6269,18 @@ async function sendChatPromptToAI() {
       // request, so users can just type what they want in plain words.
       let _autoIntent = await paperlyDecideIntent(promptText);
       const _explicitFormat = typeof paperlyExplicitFormat === 'function' ? paperlyExplicitFormat(promptText) : null;
-      if (_autoIntent === 'create_pdf' && _manualMode === 'slides' && !_explicitFormat) _autoIntent = 'create_slides'; // generic "বানাও": respect the manual Slide toggle
-      if (!_autoIntent && _manualMode === 'slides' && !/[?？]\s*$/.test(promptText) && !/^(hi|hello|hey|thanks|thank you|ধন্যবাদ|কেমন আছো|আসসালামু|সালাম|ok|okay|আচ্ছা|ঠিক আছে)\b/i.test(promptText.trim())) _autoIntent = 'create_slides'; // Slide toggle on + topic typed: build the deck, never flip to chat/PDF
+      // MANUAL TOGGLE IS FINAL: intent routing never overrides the format
+      // the user selected. PDF selected → never slides; Slide selected →
+      // never PDF. The ONLY exception is the user explicitly naming the
+      // other format in this message ("স্লাইড বানাও" / "PDF বানাও").
+      if (_autoIntent === 'create_slides' && _manualMode === 'pdf' && _explicitFormat !== 'slides') _autoIntent = 'create_pdf';
+      if (_autoIntent === 'create_pdf' && _manualMode === 'slides' && _explicitFormat !== 'pdf') _autoIntent = 'create_slides';
+      if (!_autoIntent && _manualMode === 'slides' && !/[?？]\s*$/.test(promptText) && !(typeof paperlyIsSmallTalk === 'function' && paperlyIsSmallTalk(promptText))) _autoIntent = 'create_slides'; // Slide toggle on + topic typed: build the deck; greeting/small talk stays chat (toggle ≠ create)
       if (_autoIntent) {
-        if (_autoIntent === 'create_slides' && typeof setCreationMode === 'function') setCreationMode('slides');
-        if ((_autoIntent === 'create_pdf' || _autoIntent === 'exam') && typeof setCreationMode === 'function') setCreationMode('pdf');
+        // Flip the visible toggle ONLY on an explicit opposite-format ask;
+        // exam/edit/add/chat never move the user's selected format.
+        if (_autoIntent === 'create_slides' && _explicitFormat === 'slides' && typeof setCreationMode === 'function') setCreationMode('slides');
+        if (_autoIntent === 'create_pdf' && _explicitFormat === 'pdf' && typeof setCreationMode === 'function') setCreationMode('pdf');
         const _cmdId = ['chat','edit','add'].includes(_autoIntent) ? _autoIntent : 'create_pdf';
         if (typeof attemptAddAtCommand === 'function') {
           attemptAddAtCommand({ id: _cmdId, category: 'intent', label: _cmdId, icon: _cmdId });

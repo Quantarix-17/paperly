@@ -4138,7 +4138,7 @@ function buildSlideDeckClarifyDecisionPrompt(outputLanguage) {
     `1. {"action":"clarify_category","question":"..."} — see STEP 1 above. Takes priority over #2.\n` +
     `2. {"action":"clarify","question":"one short, specific question","options":["short option A","short option B","short option C"]} ("options" is 2 to 5 short, concrete, genuinely different phrases, a few words each, NOT full sentences — do NOT include a "write my own"/"other" option, the app adds that automatically).\n` +
     `3. {"action":"proceed"} — only once the request is already fully specific (category obvious AND no other ambiguity).\n` +
-    `Never ask more than one question total (never both #1 and #2 in the same turn). If the user's request already answers the ambiguity (explicit category, explicit length, explicit audience, explicit tone, or this is a follow-up message that already contains a prior clarification's answer), return {"action":"proceed"}.`
+    `Never ask more than one question total (never both #1 and #2 in the same turn). If the user's request already answers the ambiguity (explicit category, explicit length, explicit audience, explicit tone, or this is a follow-up message that already contains a prior clarification's answer), return {"action":"proceed"}. In Bangla address the user as তুমি (তুমি/তোমার, verb forms চাও/করো), NEVER আপনি/আপনার/চান/করুন.`
   );
 }
 

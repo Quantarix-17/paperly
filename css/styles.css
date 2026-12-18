@@ -1257,6 +1257,10 @@ html.dark #creation-mode-select,
 #chat-input-textarea::placeholder {
   color: var(--text-secondary);
   opacity: 0.7;
+  /* Placeholder stays on one line, ellipsised, never clipped mid-wrap. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .icon-btn {
   width: 44px;
