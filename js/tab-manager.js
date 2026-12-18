@@ -732,7 +732,7 @@ window.restructureSettingsPanel = function () {
 
     // 1) Remove Permissions
     Array.prototype.slice.call(tabBar.querySelectorAll('[data-tab]')).forEach(function (b) {
-      if (false && /permission/i.test(b.dataset.tab || '') || /^\s*permissions?\s*$/i.test(b.textContent || '')) {
+      if (/permission/i.test(b.dataset.tab || '') || /^\s*(permissions?|অনুমতি)\s*$/i.test(b.textContent || '')) {
         const name = b.dataset.tab;
         document.querySelectorAll('.settings-tab-panel').forEach(function (p) {
           if (p.dataset.panel === name) p.remove();

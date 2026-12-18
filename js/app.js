@@ -266,7 +266,7 @@ function _getLocalizedWriteOwnLabel(question = '') {
 
 function _getLocalizedWriteOwnToast(question = '') {
   return _getClarifyUILanguage(question) === 'bn'
-    ? 'নিজের উত্তর লিখে নিচে পাঠান।'
+    ? 'নিজের উত্তর লিখে নিচে পাঠাও।'
     : 'Type your answer and send it below.';
 }
 
@@ -2213,8 +2213,8 @@ function detectOutputLanguage(promptText) {
     .replace(/\b[A-Z]{2,}\b/g, ' ');
   const bengaliWords = (cleaned.match(/[\u0980-\u09FF]+/g) || []).length;
   const latinWords = (cleaned.match(/[A-Za-z]{2,}/g) || []).length;
-  const romanBn=(cleaned.toLowerCase().match(/\b(amar|tomar|banaw|banao|likho|koro|chai|lagbe|bujhao|sohoj|banglay|note banaw|ki|keno|kivabe|ache|hobe|dao|dekhaw)\b/g)||[]).length;
-  if (romanBn>=2) return 'bn';
+  const romanBn=(cleaned.toLowerCase().match(/\b(amar|tomar|banaw|banao|baniye|likho|likhe|koro|kore|chai|lagbe|bujhao|sohoj|banglay|note banaw|ki|keno|kivabe|ache|hobe|dao|daw|dekhaw|prosnopotro|porikkha|upor|jonno|amar)\b/g)||[]).length;
+  if (romanBn>=1) return 'bn';
   if (bengaliWords === 0) return 'en';
   return bengaliWords >= latinWords ? 'bn' : 'en';
 }
@@ -2340,7 +2340,7 @@ const _TOPICLESS_FILLER_WORDS = new Set([
   'pdf','pdfs','document','documents','doc','docs','note','notes','report','reports','file','files',
   'deck','decks','slide','slides','presentation','presentations','ppt','pptx',
   'can','you','could','would','i','now','quickly','asap','start','please','apply','selected','command','settings',
-  'up','out','down','with','and','or',
+  'up','out','down','with','and','or','banaw','banao','baniye','banate','daw','dao','ekta','ekti','kore','likhe','likho','amar','jonno','prosnopotro','omr','mcq',
   // Bangla command / filler words
   'তৈরি','তৈরী','বানাও','বানান','বানিয়ে','বানানো','করো','কর','করে','দাও','দিন','দে','লেখ','লিখ','লিখো','লিখে',
   'একটা','একটি','একটু','পিডিএফ','ডকুমেন্ট','ডক','নোট','নোটস','রিপোর্ট','স্লাইড','স্লাইডস','প্রেজেন্টেশন',
@@ -5240,7 +5240,7 @@ function appendAddPlacementClarifyToUI(question, lastPage, bn) {
     _unlockChatInput();
     const inputField = document.getElementById('chat-input-textarea');
     if (inputField) { inputField.value = ''; inputField.focus(); }
-    if (typeof displayToastNotification === 'function') displayToastNotification(_getClarifyUILanguage(question) === 'bn' ? 'কোথায় যোগ করবেন তা লিখে পাঠান (যেমন “৩ নম্বর পেজের পরে”)।' : 'Type where to add it (e.g. "after page 3") and send.');
+    if (typeof displayToastNotification === 'function') displayToastNotification(_getClarifyUILanguage(question) === 'bn' ? 'কোথায় যোগ করবে তা লিখে পাঠাও (যেমন “৩ নম্বর পেজের পরে”)।' : 'Type where to add it (e.g. "after page 3") and send.');
   });
   wrap.appendChild(customBtn);
   msgDiv.appendChild(wrap);
@@ -5936,7 +5936,7 @@ async function sendChatPromptToAI() {
       if (!intentPayload) { if (typeof displayToastNotification === 'function') displayToastNotification('Failed to build intent after edit selection.'); return; }
     }
 
-    if (intentPayload && intentPayload.intent === 'create_pdf' && !APP_STATE.pendingClarify && !APP_STATE.pendingPDFOutline && promptText.length>3 && !(typeof isTopiclessCreationRequest==='function' && isTopiclessCreationRequest(promptText)) &&
+    if (intentPayload && intentPayload.intent === 'create_pdf' && !APP_STATE.pendingPDFOutline && !APP_STATE.pendingExamOutline && !(typeof _isExamLikeRequest==='function' && _isExamLikeRequest(promptText)) && promptText.length>3 && !(typeof isTopiclessCreationRequest==='function' && isTopiclessCreationRequest(promptText)) &&
         typeof paperlyPdfSetup === 'function') {
       const _setup = await paperlyPdfSetup();
       if (_setup==='cancel') return;
@@ -5948,7 +5948,6 @@ async function sendChatPromptToAI() {
         }
         if (typeof choosePDFLanguageFormat === 'function') choosePDFLanguageFormat(_setup.language);
         if (typeof window.setPDFLanguageFormatPreference === 'function') window.setPDFLanguageFormatPreference(_setup.language);
-        if (typeof applyPDFVisualFormat === 'function') applyPDFVisualFormat(_setup.visual);
         intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : intentPayload;
       }
     }
@@ -6179,7 +6178,7 @@ async function sendChatPromptToAI() {
           if (!approved) {
             const _lostBn = _pdfPending.language === 'bn' || _getCreationConversationLanguage(intentPayload, _pdfPending.originalPrompt || promptText) === 'bn';
             APP_STATE.pendingPDFOutline = null;
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _lostBn ? 'PDF outline-এর অনুমোদন হারিয়ে গেছে। অনুগ্রহ করে PDF-এর অনুরোধটি আবার পাঠান।' : 'PDF outline approval was lost. Please send the PDF request again.');
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _lostBn ? 'PDF outline-এর অনুমোদন হারিয়ে গেছে।  PDF-এর অনুরোধটি আবার পাঠাও।' : 'PDF outline approval was lost. Please send the PDF request again.');
             _pdfFinish();
             return;
           }
@@ -6850,7 +6849,7 @@ async function sendChatPromptToAI() {
             if (loadingElement && loadingElement.isConnected) loadingElement.remove();
             APP_STATE.isAIGenerating = false;
             document.getElementById('send-message-btn').disabled = false;
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _examLostBn ? 'পরীক্ষার outline-এর অনুমোদন হারিয়ে গেছে। অনুগ্রহ করে পরীক্ষার অনুরোধটি আবার পাঠান।' : 'Exam outline approval was lost. Please create the exam request again.');
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _examLostBn ? 'পরীক্ষার outline-এর অনুমোদন হারিয়ে গেছে।  পরীক্ষার অনুরোধটি আবার পাঠাও।' : 'Exam outline approval was lost. Please create the exam request again.');
             inputField.focus();
             return;
           }

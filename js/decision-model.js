@@ -66,10 +66,11 @@
   // Returns 'create_pdf' | 'create_slides' | 'exam' | 'edit' | 'chat' | null
   window.paperlyDecideIntent = async function (text) {
     var t=String(text||'').toLowerCase();
-    if(/(slide|স্লাইড|presentation|প্রেজেন্টেশন)/.test(t)) return 'create_slides';
-    if(/(mcq|question paper|প্রশ্নপত্র|পরীক্ষার প্রশ্ন|exam paper)/.test(t)) return 'exam';
-    if(/(note|নোট|pdf|পিডিএফ|assignment|lab report|document|ডকুমেন্ট|file|ফাইল)/.test(t) &&
-       /(banaw|banao|baniye|banaiya|banate|make|create|generate|বানাও|বানিয়ে|বানাতে|বানান|তৈরি|likho|লেখো|লিখে|করে দাও|করে দিন|দাও|দিন|চাই|lagbe|লাগবে)/.test(t)) return 'create_pdf';
+    var _verb=/(banaw|banao|baniye|banaiya|banate|make|create|generate|prepare|বানাও|বানিয়ে|বানাতে|বানান|তৈরি|likho|likhe|লেখো|লিখে|kore\s*daw|kore\s*dao|করে দাও|করে দিন|daw|dao|দাও|দিন|চাই|chai|lagbe|লাগবে)/;
+    var _question=/(\?|কাকে বলে|কি আছে|কী আছে|কিভাবে|কীভাবে|শিখতে|shikhte|edit koro|edit karo|পরিবর্তন|বদলাও)/;
+    if(/(slide|স্লাইড|presentation|প্রেজেন্টেশন)/.test(t) && _verb.test(t) && !_question.test(t)) return 'create_slides';
+    if(/(mcq|question paper|প্রশ্নপত্র|পরীক্ষার প্রশ্ন|exam paper|prosno\w*\s*potro|proshno\w*\s*potro|porikkhar\s+prosno|\bomr\b|ওএমআর|ওমআর)/.test(t) && !_question.test(t)) return 'exam';
+    if(/(note|নোট|pdf|পিডিএফ|assignment|lab report|document|ডকুমেন্ট|file|ফাইল)/.test(t) && _verb.test(t) && !_question.test(t)) return 'create_pdf';
     if(/(একটা|একটি|ekta|ekti)\s*(pdf|পিডিএফ|নোট|note|স্লাইড|slide)/.test(t)) return /স্লাইড|slide/.test(t)?'create_slides':'create_pdf';
     var cfg = Date.now()<_failUntil?null:decisionConfig();
     if (!cfg || typeof callAIAPIRaw !== 'function' || !String(text || '').trim()) return null;
