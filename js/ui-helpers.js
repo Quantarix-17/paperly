@@ -2192,8 +2192,8 @@ window.paperlyShareFile = async function (btn) {
 // ছোট paste আগের মতোই সরাসরি box-এ বসে।
 // ============================================================
 (function () {
-  var PASTE_CHIP_MAX_CHARS = 800;
-  var PASTE_CHIP_MAX_LINES = 10;
+  var PASTE_CHIP_MAX_CHARS = 500;
+  var PASTE_CHIP_MAX_LINES = 8;
   var chips = [];        // [{ id, text }]
   var nextId = 1;
   var holdNextSend = false; // programmatic send (clarify option / retry): chip এই send-এ যাবে না, পরের manual send-এর জন্য থাকবে
@@ -2496,15 +2496,66 @@ window.paperlyShareFile = async function (btn) {
     toast('বড় লেখাটা chip-এ রাখা হলো — chip-এ চাপ দিলে দেখতে/বদলাতে পারবে, পাঠালে পুরোটাই যাবে');
   }
 
+  // Android keyboard (Gboard clipboard) থেকে paste করলে অনেক সময় 'paste'
+  // event আসেই না, লেখা সরাসরি input দিয়ে ঢুকে যায়; আবার কোনো browser-এ
+  // clipboardData ফাঁকা থাকে। তাই beforeinput + input fallback: একবারে বড়
+  // লেখা ঢুকলেই সেটা box থেকে সরিয়ে chip করা হয়।
+  var lastValue = '';
+  function collapseInserted(ta, inserted, keepValue) {
+    ta.value = keepValue;
+    try { ta.setSelectionRange(keepValue.length, keepValue.length); } catch (_) {}
+    addChip(inserted);
+    if (typeof autoResizeTextarea === 'function') autoResizeTextarea(ta);
+    toast('বড় লেখাটা chip-এ রাখা হলো — chip-এ চাপ দিলে দেখতে/বদলাতে পারবে, পাঠালে পুরোটাই যাবে');
+    lastValue = ta.value;
+    persist();
+  }
+  function onBeforeInput(e) {
+    var ta = e.currentTarget;
+    if (!ta || ta.readOnly || ta.disabled || e.isComposing) return;
+    if (e.inputType !== 'insertFromPaste' && e.inputType !== 'insertFromDrop') return;
+    var text = e.data || '';
+    if (!text && e.dataTransfer) { try { text = e.dataTransfer.getData('text/plain') || ''; } catch (_) {} }
+    if (text && isLargePaste(text)) {
+      e.preventDefault();
+      collapseInserted(ta, text, ta.value);
+    }
+    // text না পেলে input fallback ধরবে
+  }
+  function onInputFallback(e) {
+    var ta = e.currentTarget;
+    var value = ta.value;
+    var prev = lastValue;
+    lastValue = value;
+    persist();
+    if (!ta || ta.readOnly || ta.disabled || (e && e.isComposing)) return;
+    if (e && e.inputType && e.inputType.indexOf('delete') === 0) return;
+    if (value.length <= prev.length) return;
+    // common prefix/suffix দিয়ে একবারে ঢোকা অংশটা বের করো
+    var start = 0;
+    while (start < prev.length && start < value.length && prev[start] === value[start]) start++;
+    var endPrev = prev.length, endValue = value.length;
+    while (endPrev > start && endValue > start && prev[endPrev - 1] === value[endValue - 1]) { endPrev--; endValue--; }
+    var inserted = value.slice(start, endValue);
+    if (!inserted || !isLargePaste(inserted)) return;
+    // শুধু paste/drop-জাতীয় বড় ঢোকাই chip হবে; হাতে লেখা এক অক্ষর করে বাড়ে
+    collapseInserted(ta, inserted, value.slice(0, start) + value.slice(endValue));
+  }
+
   function init() {
     var ta = document.getElementById('chat-input-textarea');
     if (ta && !ta.__pasteChipBound) {
       ta.__pasteChipBound = true;
+      lastValue = ta.value || '';
       ta.addEventListener('paste', onPaste);
-      ta.addEventListener('input', persist);
+      ta.addEventListener('beforeinput', onBeforeInput);
+      ta.addEventListener('input', onInputFallback);
+      ta.addEventListener('focus', function () { lastValue = ta.value || ''; });
+      ta.addEventListener('keydown', function () { lastValue = ta.value || ''; });
     }
     ensureBar();
     restore();
+    if (ta) lastValue = ta.value || '';
     window.addEventListener('beforeunload', persist);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
