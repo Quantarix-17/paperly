@@ -778,9 +778,11 @@ function _reflowAfterStyleChange() {
   if (!docContainer) return;
   const marker = saveCaretPosition();
   try {
-    _settleOverflowingPages();
-    normalizeAllEditorPagesToA4();
+    _flowUntilStable(6);
+    _removeEmptyEditorPages();
     _removeTrailingEmptyPages();
+    _fillBlankSolePageWithCoverPlaceholder();
+    updatePageFooters();
     _syncVirtualRender();
   } finally { restoreCaretPosition(marker); }
 }
@@ -829,33 +831,57 @@ function _syncVirtualRender() {
     n > 40 && !document.documentElement.classList.contains('perf-no-cv'));
 }
 
-// Font loadingdone debounce (silent — no overlay during this reflow either).
+// Font loadingdone debounce: reschedule while busy/suppressed (never drop),
+// and fill gaps as well as fixing overflow (fonts can shrink text too).
 if (document.fonts && document.fonts.addEventListener && !window.__fontSettleBound) {
   window.__fontSettleBound = true;
   let _fontSettleTimer = null;
+  const _fontSettleRun = () => {
+    try {
+      const wait = _suppressFontSettleUntil - Date.now();
+      if (wait > 0) { _fontSettleTimer = setTimeout(_fontSettleRun, wait + 50); return; }
+      if (!docContainer) return;
+      if (_slicingDepth > 0 || _renderInFlight > 0 || _paginationActiveCount > 0) {
+        _fontSettleTimer = setTimeout(_fontSettleRun, 400); return;
+      }
+      _enterPagination();
+      const marker = saveCaretPosition();
+      try {
+        _flowUntilStable(6);
+        _removeEmptyEditorPages();
+        _removeTrailingEmptyPages();
+        _fillBlankSolePageWithCoverPlaceholder();
+        updatePageFooters();
+        _syncVirtualRender();
+      } finally {
+        restoreCaretPosition(marker);
+        _exitPagination();
+      }
+    } catch (err) { console.warn('[font settle]', err); }
+  };
   document.fonts.addEventListener('loadingdone', () => {
     clearTimeout(_fontSettleTimer);
-    _fontSettleTimer = setTimeout(() => {
-      try {
-        if (Date.now() < _suppressFontSettleUntil) return;
-        if (!docContainer || _slicingDepth > 0 || _renderInFlight > 0 || _paginationActiveCount > 0) return;
-        const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
-        const bad = pages.some(p => p.dataset.oversized !== 'true' && !_wfFits(p));
-        if (!bad) return;
-        _enterPagination();
-        const marker = saveCaretPosition();
-        try {
-          _settleOverflowingPages();
-          normalizeAllEditorPagesToA4();
-          _removeTrailingEmptyPages();
-          _syncVirtualRender();
-        } finally {
-          restoreCaretPosition(marker);
-          _exitPagination();
-        }
-      } catch (err) { console.warn('[font settle]', err); }
-    }, 800);
+    _fontSettleTimer = setTimeout(_fontSettleRun, 800);
   });
+  if (document.fonts.ready && document.fonts.ready.then) {
+    document.fonts.ready.then(() => {
+      clearTimeout(_fontSettleTimer);
+      _fontSettleTimer = setTimeout(_fontSettleRun, 300);
+    }).catch(() => {});
+  }
+}
+// Late-loading media changes page height: reflow when it arrives.
+if (docContainer && !window.__lateMediaBound) {
+  window.__lateMediaBound = true;
+  const _lateMedia = (e) => {
+    const t = e && e.target;
+    if (!t || !/^(IMG|VIDEO|IFRAME|AUDIO)$/.test(t.tagName || '')) return;
+    if (t.tagName === 'IMG' && t.decode) t.decode().catch(() => {});
+    scheduleReflow();
+  };
+  docContainer.addEventListener('load', _lateMedia, true);
+  docContainer.addEventListener('loadedmetadata', _lateMedia, true);
+  docContainer.addEventListener('error', _lateMedia, true);
 }
 
 // ============================================================
@@ -1113,9 +1139,36 @@ function _canvasHasInk(canvas) {
   }
 }
 
+function _hasBackgroundContent(root) {
+  if (!root || !root.querySelectorAll) return false;
+  const els = [root, ...root.querySelectorAll('*')];
+  for (const el of els) {
+    if (el.classList && el.classList.contains('page-footer-number')) continue;
+    const style = (el.getAttribute && el.getAttribute('style')) || '';
+    if (/background(-image)?\s*:\s*(?!transparent\b|none\b|inherit\b|initial\b)[^;]+/i.test(style)) return true;
+    if (el.getAttribute && (el.getAttribute('background') || el.getAttribute('data-background'))) return true;
+  }
+  return false;
+}
+function _stripIds(root, includeSelf) {
+  if (!root || root.nodeType !== 1) return root;
+  if (includeSelf && root.removeAttribute) root.removeAttribute('id');
+  if (root.querySelectorAll) root.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+  return root;
+}
+function _syncExamDocumentClass(root) {
+  try {
+    if (!document.body) return false;
+    const scope = root && root.querySelector ? root : docContainer;
+    const has = !!(scope && scope.querySelector && scope.querySelector('.quiz-container,.cq-container,.block-exam-page,.exam-header-block,.omr-sheet-page'));
+    document.body.classList.toggle('exam-document', has);
+    return has;
+  } catch (_) { return false; }
+}
 function _elementHasVisualContent(el) {
   if (!el) return false;
-  if (el.querySelector('img,svg,table,.katex-eq,.fc-wrapper,.figure-pro,.block-solution,.quiz-container')) return true;
+  if (el.querySelector('img,svg,table,video,audio,iframe,hr,.katex-eq,.fc-wrapper,.figure-pro,.block-solution,.quiz-container,.cq-container,.block-exam-page')) return true;
+  if (_hasBackgroundContent(el)) return true;
   const canvases = el.querySelectorAll('canvas');
   for (const canvas of canvases) {
     if (_canvasHasInk(canvas)) return true;
@@ -1147,38 +1200,34 @@ function pageHasContent(page) {
     rawText += ' ';
   }
   const text = rawText.replace(/[\s\u00a0]+/g, ' ').trim();
-  const normalized = text.toLowerCase();
-
-  const promptPhrases = [
-    'start typing here',
-    'or ask ai on the left to generate notes',
-    'ask ai to create...',
-    'এখানে লেখা শুরু করো',
-    'বাম পাশে ai-কে বলো'
-  ];
-  const coverJoined = _getCoverLines().join(' ');
-  const placeholders = promptPhrases.concat([coverJoined]).map(_squashText).filter(Boolean);
-  let rest = _squashText(text);
-  let removedPlaceholder = false;
-  placeholders.forEach(p => { if (rest.includes(p)) { removedPlaceholder = true; rest = rest.split(p).join(''); } });
-  rest = rest.replace(/[^\p{L}\p{N}]+/gu, '');
-  // Text made only of symbols ("—", "***", "→") is real content, not a placeholder.
-  const symbolsOnly = rest === '' && !removedPlaceholder && text.length > 0;
-  const isPhraseOnly = !symbolsOnly && (rest === '' || rest === 'page1' || rest === 'page1of1');
-  const isShortWithPrompt = text.length <= 160 && promptPhrases.some(p => normalized.includes(p));
-  const isCover = normalized.includes('created by tamim') && text.length <= 400;
-  const isPlaceholderOnly = isPhraseOnly || isShortWithPrompt || isCover;
-
-  const hasVisual = !!page.querySelector('img, svg, table, hr, .katex-eq, .fc-wrapper, .figure-pro, .block-solution, .quiz-container');
-
-  let hasCanvasInk = false;
-  const canvases = page.querySelectorAll('canvas');
-  for (const canvas of canvases) {
-    if (_canvasHasInk(canvas)) { hasCanvasInk = true; break; }
+  if (text) {
+    // Placeholder identity ONLY: empty solely when the whole text is EXACTLY a
+    // known placeholder / exact blank-cover lines. Any extra or different
+    // text -- e.g. a short real cover mentioning "Created by Tamim" -- is
+    // real content and must never be wiped.
+    const squashed = _squashText(text);
+    const promptPhrases = [
+      'start typing here',
+      'or ask ai on the left to generate notes',
+      'ask ai to create...',
+      'এখানে লেখা শুরু করো',
+      'বাম পাশে ai-কে বলো'
+    ];
+    const exactPlaceholders = promptPhrases.map(_squashText);
+    exactPlaceholders.push(_squashText('Start typing here or ask AI on the left to generate notes'));
+    exactPlaceholders.push(_squashText('এখানে লেখা শুরু করো বাম পাশে AI-কে বলো'));
+    const coverExact = _squashText(_getCoverLines().join(' '));
+    const isExactPlaceholder = (coverExact && squashed === coverExact) ||
+      exactPlaceholders.includes(squashed) || squashed === 'page1' || squashed === 'page1of1';
+    if (!isExactPlaceholder) return true;
+    // Exact placeholder text, but visual/background content alongside it counts.
   }
-
-  const hasMeaningfulText = text.length >= 1 && !isPlaceholderOnly;
-  return hasMeaningfulText || hasVisual || hasCanvasInk;
+  if (page.querySelector('img, svg, table, hr, video, audio, iframe, .katex-eq, .fc-wrapper, .figure-pro, .block-solution, .quiz-container, .cq-container, .block-exam-page')) return true;
+  if (_hasBackgroundContent(page)) return true;
+  for (const canvas of page.querySelectorAll('canvas')) {
+    if (_canvasHasInk(canvas)) return true;
+  }
+  return false;
 }
 
 function _fillBlankSolePageWithCoverPlaceholder() {
@@ -1194,6 +1243,7 @@ function _fillBlankSolePageWithCoverPlaceholder() {
     `<p style="font-size:${i === 0 ? 14 : 13}pt;margin:${i === lines.length - 1 ? '0' : '0 0 10px'};">${_escHtml(l)}</p>`).join('');
   page.innerHTML = `
     <div data-blank-cover="1" style="min-height:900px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:'Times New Roman',Georgia,serif;color:#111827;">${paras}</div>`;
+  if (typeof updatePageFooters === 'function') updatePageFooters();
 }
 
 function _removeEmptyEditorPages() {
@@ -1201,7 +1251,7 @@ function _removeEmptyEditorPages() {
   const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
   if (!pages.length) return;
   const allEmpty = pages.every(page => !pageHasContent(page));
-  const empties = pages.filter(page => !pageHasContent(page) && !_pageIsActive(page));
+  const empties = pages.filter(page => !pageHasContent(page) && !_pageIsActive(page) && !(page.dataset && page.dataset.hardBreak) && !page.querySelector('[data-blank-cover]'));
   const removable = allEmpty ? empties.filter(p => p !== pages[0]) : empties;
   removable.forEach(page => page.parentNode && page.parentNode.removeChild(page));
   if (typeof updatePageFooters === 'function') updatePageFooters();
@@ -1216,7 +1266,7 @@ function _removeTrailingEmptyPages() {
   let removedCount = 0;
   for (let i = pages.length - 1; i > 0; i--) {
     const page = pages[i];
-    if (pageHasContent(page) || _pageIsActive(page)) break;
+    if (pageHasContent(page) || _pageIsActive(page) || (page.dataset && page.dataset.hardBreak) || page.querySelector('[data-blank-cover]')) break;
     page.remove();
     removedCount++;
   }
@@ -1331,7 +1381,12 @@ function getAllCanvasHTML() {
   const parts = [];
   const pages = docContainer.querySelectorAll('.doc-page-canvas');
   for (const page of pages) {
-    if (typeof pageHasContent === 'function' && !pageHasContent(page)) continue;
+    if (typeof pageHasContent === 'function' && !pageHasContent(page)) {
+      // Preserve intentional blank / cover pages in a multi-page document.
+      if (pages.length > 1 && page.dataset && page.dataset.hardBreak) parts.push('<p class="blank-page-spacer">&nbsp;</p>');
+      else if (pages.length > 1 && page.querySelector('[data-blank-cover]')) parts.push(_pageSnapshotHTML(page));
+      continue;
+    }
     let entry = _pageHtmlCache.get(page);
     if (!entry) {
       const clone = page.cloneNode(true);
@@ -1347,31 +1402,56 @@ function getAllCanvasHTML() {
 
 function getCanvasSnapshotHTML() {
   if (!docContainer) return '';
-  if (_activeSourceHTML != null) return _activeSourceHTML;        // pagination in flight: DOM is half-built
+  if (_activeSourceHTML != null) return _activeSourceHTML;
   if (_pageCacheObserver) _perfInvalidateFromRecords(_pageCacheObserver.takeRecords());
   const entries = [];
   docContainer.querySelectorAll('.doc-page-canvas').forEach(page => {
     const has = pageHasContent(page);
+    const spacerOnly = !!page.querySelector('.blank-page-spacer') &&
+      Array.from(page.childNodes).every(n => n.nodeType !== 1 ||
+        n.classList.contains('page-footer-number') || n.classList.contains('blank-page-spacer') ||
+        !(n.textContent || '').replace(/[\s\u00a0]/g, ''));
+    const cover = !!page.querySelector('[data-blank-cover]');
     let html = '';
-    if (has) {
+    if (has || cover) {
       let e = _pageSnapCache.get(page);
       if (!e) { e = { html: _pageSnapshotHTML(page) }; _pageSnapCache.set(page, e); }
       html = e.html;
     }
-    entries.push({ has, html, hard: !!(page.dataset && page.dataset.hardBreak) });
+    entries.push({ has, html, spacerOnly, cover, hard: !!(page.dataset && page.dataset.hardBreak) });
   });
-  const first = entries.findIndex(e => e.has);
-  if (first < 0) return '';
+  const isReal = e => e.has || e.cover;
+  const first = entries.findIndex(isReal);
+  if (first < 0) {
+    // Only intentional blank page(s): preserve them; a lone cover is a blank doc.
+    const blanks = entries.filter(e => e.hard || e.spacerOnly);
+    if (!blanks.length) return '';
+    return blanks.map(() => '<p class="blank-page-spacer">&nbsp;</p>').join('<div class="manual-page-break"></div>');
+  }
   let last = first;
-  entries.forEach((e, i) => { if (e.has) last = i; });
+  entries.forEach((e, i) => { if (isReal(e)) last = i; });
   const BR = '<div class="manual-page-break"></div>';
   const SPACER = '<p class="blank-page-spacer">&nbsp;</p>';
-  return entries.map((e, i) => {
-    if (!e.has) return (i > first && i < last) ? BR + SPACER + BR : '';
-    if (e.html.replace(/<p class="blank-page-spacer">(?:&nbsp;|\u00a0)<\/p>/g, '').trim() === '') return BR + e.html + BR;
-    // a page that started after a manual break keeps that break in the saved HTML
-    return (e.hard && i > first ? BR : '') + e.html;
-  }).join('');
+  const out = [];
+  entries.forEach((e, i) => {
+    if (e.spacerOnly) {
+      if (entries.length === 1) { out.push(e.html || SPACER); return; }
+      if (i === 0) { out.push(SPACER + BR); return; }
+      // trailing blank: break into it, no extra break after (would add a page)
+      out.push(BR + (e.html || SPACER) + (i < entries.length - 1 ? BR : ''));
+      return;
+    }
+    if (!isReal(e)) {
+      // Empty page: preserve only if intentional (hard break), incl. trailing.
+      if (e.hard && i > 0) out.push(BR + SPACER + (i < entries.length - 1 ? BR : ''));
+      else if (e.hard && i === 0 && entries.length > 1) out.push(SPACER + BR);
+      else if (i > first && i < last) out.push(BR + SPACER + BR);
+      return;
+    }
+    if (e.cover && !e.has && entries.length === 1) return; // lone placeholder cover = blank doc
+    out.push((e.hard && i > 0 ? BR : '') + e.html);
+  });
+  return out.join('');
 }
 window.getCanvasSnapshotHTML = getCanvasSnapshotHTML;
 
@@ -1485,10 +1565,13 @@ async function _paginateFinishLayout(runId, scrollLock, markerId, keepScroll, re
     try { await repairEquationsInNewContent(); } catch (_) {}
   }
   if (runId !== _paginateRunId) return false;
-  _flowUntilStable(3);
+  _syncExamDocumentClass(docContainer);
+  _flowUntilStable(6);
   _removeEmptyEditorPages();
   _removeTrailingEmptyPages();
   _fillBlankSolePageWithCoverPlaceholder();
+  _syncExamDocumentClass(docContainer);
+  updatePageFooters();
   _syncVirtualRender();
   if (typeof fitEditorPagesToScreen === 'function') fitEditorPagesToScreen();
   if (keepScroll()) _applyScrollLock(scrollLock);
@@ -1608,6 +1691,13 @@ function flattenContentTopLevelNodes(tempSource) {
       !node.className.includes('block-') &&
       !node.className.includes('fc-') &&
       !node.className.includes('toc-') &&
+      !node.className.includes('quiz-') &&
+      !node.className.includes('cq-') &&
+      !node.className.includes('exam-') &&
+      !node.className.includes('figure-') &&
+      !node.className.includes('omr-') &&
+      !node.hasAttribute('data-blank-cover') &&
+      !/background|border|box-shadow/i.test(node.getAttribute('style') || '') &&
       !node.className.includes('manual-page-break')) {
 
       const childNodes = Array.from(node.childNodes).filter(child => {
@@ -1639,32 +1729,46 @@ function flattenContentTopLevelNodes(tempSource) {
   return topLevelNodes;
 }
 
-async function setDocumentHTMLAndPaginate(rawHtml, triggerSave = true, force = false) {
+let _paginateQueue = Promise.resolve();
+function _enqueuePagination(fn) {
+  const run = _paginateQueue.then(fn, fn);
+  _paginateQueue = run.catch(() => {});
+  return run;
+}
+function setDocumentHTMLAndPaginate(rawHtml, triggerSave = true, force = false) {
+  if (!docContainer) return Promise.resolve();
+  if (!force && _canSkipReload(rawHtml)) return Promise.resolve();
+  _renderInFlight++;
+  return _enqueuePagination(async () => {
+    try { await _setDocumentHTMLAndPaginateImpl(rawHtml, triggerSave, force); }
+    finally { _renderInFlight--; }
+  });
+}
+async function _setDocumentHTMLAndPaginateImpl(rawHtml, triggerSave = true, force = false) {
   if (!docContainer) return;
   if (!force && _canSkipReload(rawHtml)) return;   // already on screen – do not load again
   const token = ++_htmlSetToken;
-  _renderInFlight++;
   try {
     await _paginateDocumentHTMLCore(rawHtml, triggerSave);
   } catch (err) {
     console.error('[setDocumentHTMLAndPaginate] pagination failed, showing plain fallback:', err);
     _renderDocumentHTMLPlainFallback(rawHtml, triggerSave);
-    setTimeout(async () => {
+    setTimeout(() => {
       if (token !== _htmlSetToken) return;
+      // Retry through the same queue: never concurrent with another run.
       _renderInFlight++;
-      try {
-        await _paginateDocumentHTMLCore(rawHtml, triggerSave);
-      } catch (retryErr) {
-        console.error('[setDocumentHTMLAndPaginate] retry also failed, keeping plain fallback:', retryErr);
-        if (typeof displayToastNotification === 'function') {
-          displayToastNotification('⚠️ পেজ সাজাতে সমস্যা হয়েছে। তোমার লেখা নিচে দেখানো হচ্ছে — অদ্ভুত লাগলে পেজটা রিফ্রেশ করো।');
-        }
-      } finally {
-        _renderInFlight--;
-      }
+      _enqueuePagination(async () => {
+        try {
+          if (token !== _htmlSetToken) return;
+          await _paginateDocumentHTMLCore(rawHtml, triggerSave);
+        } catch (retryErr) {
+          console.error('[setDocumentHTMLAndPaginate] retry also failed, keeping plain fallback:', retryErr);
+          if (typeof displayToastNotification === 'function') {
+            displayToastNotification('⚠️ পেজ সাজাতে সমস্যা হয়েছে। তোমার লেখা নিচে দেখানো হচ্ছে — অদ্ভুত লাগলে পেজটা রিফ্রেশ করো।');
+          }
+        } finally { _renderInFlight--; }
+      });
     }, 400);
-  } finally {
-    _renderInFlight--;
   }
 }
 
@@ -1711,7 +1815,9 @@ function _renderDocumentHTMLPlainFallback(rawHtml, triggerSave) {
     page.textContent = (rawHtml || '').replace(/<[^>]*>/g, ' ');
   }
   docContainer.appendChild(page);
+  _syncExamDocumentClass(docContainer);
   _fillBlankSolePageWithCoverPlaceholder();
+  updatePageFooters();
   if (triggerSave && typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
 }
 
@@ -1761,7 +1867,9 @@ async function _paginateDocumentHTMLCore(rawHtml, triggerSave = true) {
     if (typeof ensureKatexDelimiterFonts === 'function') {
       try { await ensureKatexDelimiterFonts(); } catch (_) { /* best effort */ }
     }
+    if (runId !== _paginateRunId) return;
     await _warmFonts(tempSource);
+    if (runId !== _paginateRunId) return;
 
     function createNewPageElement() {
       const page = document.createElement('div');
@@ -1825,9 +1933,64 @@ const WORD_FLOW = {
   PULL_UP: true
 };
 const _WF_ALWAYS_WHOLE = ['figure-pro', 'figure-frame', 'fc-wrapper', 'omr-sheet-page',
-  'quiz-item', 'cq-item', 'math-final-answer', 'sol-label'];
+  'quiz-item', 'cq-item', 'math-final-answer', 'sol-label',
+  'block-exam-page', 'block-exam-cols', 'quiz-answer-key', 'exam-header-block',
+  'exam-bottom-row', 'exam-section-title'];
 function _wfIsAlwaysWhole(node) {
   return !!(node && node.classList && _WF_ALWAYS_WHOLE.some(c => node.classList.contains(c)));
+}
+// Counter continuation: a split quiz/cq/short-q container tail must continue
+// numbering, not restart at 1 (its CSS counter-reset would otherwise reset).
+function _counterSpecFor(node) {
+  if (!node || !node.classList) return null;
+  if (node.classList.contains('quiz-container')) return { name: 'mcq-item', item: 'quiz-item' };
+  if (node.classList.contains('cq-container')) return { name: 'cq-item', item: 'cq-item' };
+  if (node.classList.contains('short-q-list')) return { name: 'short-q-item', item: 'short-q-item' };
+  return null;
+}
+function _countCounterItems(root, spec) {
+  if (!root || !spec || !root.querySelectorAll) return 0;
+  return root.querySelectorAll(':scope > .' + spec.item).length ||
+    Array.from(root.children || []).filter(c => c.classList && c.classList.contains(spec.item)).length;
+}
+function _applyCounterOffset(tail, headNode, placedCount) {
+  const spec = _counterSpecFor(tail);
+  if (!spec) return;
+  const n = typeof placedCount === 'number' ? placedCount : _countCounterItems(headNode, spec);
+  if (n > 0) tail.style.counterReset = spec.name + ' ' + n;
+  else tail.style.removeProperty('counter-reset');
+}
+// Only a thead / leading contiguous all-TH rows are a repeating header.
+function _leadingHeaderRows(rows) {
+  const head = [];
+  for (const r of rows) {
+    const isHead = (r.parentElement && r.parentElement.tagName === 'THEAD') ||
+      (r.children.length > 0 && Array.from(r.children).every(c => c.tagName === 'TH'));
+    if (!isHead) break;
+    head.push(r);
+  }
+  return head;
+}
+// Move table extras (tfoot/caption/other sections) from src to dst without loss.
+// Repeated header/colgroup/caption duplicates are dropped only when dst has one.
+function _moveTableExtras(src, dst) {
+  if (!src || !dst || src === dst) return;
+  Array.from(src.children).forEach(ch => {
+    const tag = ch.tagName;
+    if (tag === 'TBODY' || tag === 'THEAD') return; // rows handled by caller
+    if (tag === 'CAPTION' || tag === 'COLGROUP') {
+      if (!dst.querySelector(':scope > ' + tag.toLowerCase())) dst.insertBefore(ch, dst.firstChild);
+      else ch.remove();
+      return;
+    }
+    if (tag === 'TFOOT') {
+      const existing = dst.querySelector(':scope > tfoot');
+      if (existing && existing !== ch) { while (ch.firstChild) existing.appendChild(ch.firstChild); ch.remove(); }
+      else dst.appendChild(ch);
+      return;
+    }
+    dst.appendChild(ch); // any other child: carry, never drop
+  });
 }
 function _wfIsHeading(n) {
   if (!n || n.nodeType !== 1) return false;
@@ -1835,10 +1998,15 @@ function _wfIsHeading(n) {
   if (!/^(P|DIV|SPAN)$/.test(n.tagName)) return false;
   const txt = (n.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim();
   if (!txt || txt.length > 110 || /[।.?!]$/.test(txt)) return false;
+  if (n.querySelector && n.querySelector('img,table,video,iframe,.katex,.katex-eq,br')) return false;
   if (/(^|[\s_-])(sub-?topic|topic|sub-?heading|heading|section-title|sec-title|sub-?title)([\s_-]|$)/i.test(n.getAttribute('class') || '')) return true;
-  // a line that is entirely bold (a hand-made topic / sub-topic title)
+  // A line that is entirely bold is a hand-made title ONLY when it also looks
+  // like one: short, few words, no sentence punctuation/clauses. A bold
+  // sentence / bold lead-in paragraph is body text, not a heading.
+  if (txt.length > 80 || txt.split(' ').length > 12 || /[।.!?;,]/.test(txt)) return false;
   const kids = Array.from(n.childNodes).filter(c => !(c.nodeType === 3 && !c.textContent.trim()));
   return kids.length === 1 && kids[0].nodeType === 1 && /^(STRONG|B)$/.test(kids[0].tagName) &&
+    !kids[0].querySelector('a,img,table,.katex') &&
     (kids[0].textContent || '').replace(/[\s\u00a0]+/g, ' ').trim() === txt;
 }
 function _wfFooter(page) { return page.querySelector(':scope > .page-footer-number'); }
@@ -1876,24 +2044,33 @@ function _flowPlace(page, container, node) {
 // Children a block can be cut between (null = block must stay whole).
 function _flowSplitInfo(node) {
   if (!node || node.nodeType !== 1) return null;
+  if (_wfIsAlwaysWhole(node)) return null;
   const tag = (node.tagName || '').toUpperCase();
   if (tag === 'TABLE') {
+    // Refuse to split a table with unknown non-row children (would lose them).
+    const unknown = Array.from(node.children).some(ch =>
+      !['CAPTION','COLGROUP','THEAD','TBODY','TFOOT','TR'].includes(ch.tagName));
+    if (unknown) return null;
     const rows = Array.from(node.querySelectorAll(':scope > thead > tr, :scope > tbody > tr, :scope > tr'));
-    const isHead = r => (r.parentElement && r.parentElement.tagName === 'THEAD') ||
-      (r.children.length > 0 && Array.from(r.children).every(c => c.tagName === 'TH'));
-    const body = rows.filter(r => !isHead(r));
+    const headerRows = _leadingHeaderRows(rows);
+    const body = rows.filter(r => !headerRows.includes(r));
     if (!body.length) return null;
-    return { table: true, headerRows: rows.filter(isHead), host: () => node.querySelector(':scope > tbody:last-of-type') || node };
+    return { table: true, headerRows, host: () => node.querySelector(':scope > tbody:last-of-type') || node };
   }
-  if (tag === 'UL' || tag === 'OL') {
-    return Array.from(node.children).some(c => c.tagName === 'LI') ? { host: () => node } : null;
-  }
-  if (tag === 'DIV' || tag === 'BLOCKQUOTE') {
+  if (tag === 'UL' || tag === 'OL' || tag === 'LI' || tag === 'DL' ||
+      tag === 'DIV' || tag === 'BLOCKQUOTE' || tag === 'SECTION' || tag === 'ARTICLE' ||
+      tag === 'MAIN' || tag === 'DETAILS' || tag === 'HEADER' || tag === 'FOOTER' ||
+      tag === 'NAV' || tag === 'ASIDE' || tag === 'FIGURE') {
+    if (tag === 'FIGURE' && node.querySelector('img,svg,canvas,video')) return null;
     if (node.classList.contains('page-footer-number') || node.classList.contains('manual-page-break')) return null;
     if (_isDesignedBoxBlock(node) && !(WORD_FLOW.SPLIT_DESIGNED_BOXES && !_wfIsAlwaysWhole(node))) return null;
-    if (_wfIsAlwaysWhole(node)) return null;
     const kids = Array.from(node.childNodes).filter(c => c.nodeType === 1 || (c.nodeType === 3 && c.textContent.trim()));
-    return kids.length ? { host: () => node } : null;
+    // A list with only items, or with non-LI children too: both are carried
+    // (kids includes non-LI), never dropped. Single-child blocks recurse via
+    // _fitSplit's first-child path, so allow >=1 here for containers.
+    if (!kids.length) return null;
+    if ((tag === 'UL' || tag === 'OL') && !kids.some(c => c.nodeType === 1 && c.tagName === 'LI') && kids.length < 2) return null;
+    return { host: () => node };
   }
   return null;
 }
@@ -1901,8 +2078,8 @@ function _flowSplitInfo(node) {
 function _flowKids(node, info) {
   const host = info.host();
   if (info.table) {
-    return Array.from(host.children).filter(r => r.tagName === 'TR' &&
-      !(r.children.length > 0 && Array.from(r.children).every(c => c.tagName === 'TH')));
+    const rows = Array.from(node.querySelectorAll(':scope > tbody > tr, :scope > tr'));
+    return rows.filter(r => !info.headerRows.includes(r));
   }
   return Array.from(host.childNodes).filter(c => c.nodeType === 1 || (c.nodeType === 3 && c.textContent.trim()));
 }
@@ -1918,16 +2095,28 @@ function _flowMakeTail(node, info, moved) {
     const inHead = Array.from(node.children).filter(c => c.tagName === 'LI' && !c.classList.contains('split-tail')).length;
     w.setAttribute('start', String(base + inHead));
   }
+  if (tag === 'LI') {
+    w.classList.add('split-tail');
+    w.style.listStyle = 'none';
+    w.style.counterIncrement = 'list-item 0';
+  }
+  _applyCounterOffset(w, node);
   if (info.table) {
-    Array.from(node.children).forEach(ch => { if (ch.tagName === 'COLGROUP') w.appendChild(ch.cloneNode(true)); });
+    Array.from(node.children).forEach(ch => {
+      if (ch.tagName === 'COLGROUP') w.appendChild(_stripIds(ch.cloneNode(true), true));
+      if (ch.tagName === 'CAPTION') w.appendChild(_stripIds(ch.cloneNode(true), true)); // caption carried
+    });
     if (info.headerRows.length) {
       const th = document.createElement('thead');
       th.setAttribute('data-split-repeat', '1');
-      info.headerRows.forEach(r => th.appendChild(r.cloneNode(true)));
+      info.headerRows.forEach(r => th.appendChild(_stripIds(r.cloneNode(true), true)));
       w.appendChild(th);
     }
     host = document.createElement('tbody');
     w.appendChild(host);
+    // tfoot belongs with the FINAL fragment: move it to the tail.
+    const tfoot = node.querySelector(':scope > tfoot');
+    if (tfoot) w.appendChild(tfoot);
   }
   moved.forEach(n => host.appendChild(n));
   return w;
@@ -1985,10 +2174,11 @@ function _fitSplit(page, container, node, hasOther) {
       // even the first child is too tall for the room left → cut inside it
       const first = kids[0];
       const nextSib = first.nextSibling;
-      host.removeChild(first);
+      const firstParent = first.parentNode || host;
+      firstParent.removeChild(first);
       const r = _fitSplit(page, host, first, !!hasOther);
       if (!r.placed) {
-        host.insertBefore(first, nextSib);
+        firstParent.insertBefore(first, nextSib);
         popped.forEach(p => host.appendChild(p));
         node.remove();
         return { placed: false, tail: node };
@@ -2016,10 +2206,14 @@ function _flowCoalesce(page, count) {
     const nx = el.nextElementSibling;
     if (!nx || nx.tagName !== el.tagName) { el = nx; continue; }
     if (el.hasAttribute('data-split-cont') && nx.hasAttribute('data-split-cont')) {
-      const isT = el.tagName === 'TABLE';
-      const dst = isT ? el.querySelector(':scope > tbody:last-of-type') : el;
-      const src = isT ? nx.querySelector(':scope > tbody') : nx;
-      if (dst && src) { while (src.firstChild) dst.appendChild(src.firstChild); nx.remove(); continue; }
+      if (el.tagName === 'TABLE') {
+        const dst = el.querySelector(':scope > tbody:last-of-type') || el;
+        nx.querySelectorAll(':scope > tbody').forEach(src => { while (src.firstChild) dst.appendChild(src.firstChild); });
+        _moveTableExtras(nx, el); // tfoot/caption/anything else, no loss
+        nx.remove(); continue;
+      }
+      while (nx.firstChild) el.appendChild(nx.firstChild);
+      nx.remove(); continue;
     } else if (el.classList.contains('split-tail') && nx.classList.contains('split-tail')) {
       while (nx.firstChild) el.appendChild(nx.firstChild);
       nx.remove();
@@ -2082,8 +2276,13 @@ function _flowFreeSpace(page) {
 
 function _flowFillContinuation(page, last, first, next) {
   const isT = first.tagName === 'TABLE';
-  const dst = isT ? last.querySelector(':scope > tbody:last-of-type') : last;
-  const src = isT ? first.querySelector(':scope > tbody') : first;
+  const dst = isT ? (last.querySelector(':scope > tbody:last-of-type') || last) : last;
+  // Normalise multiple tbodys in the tail into the first so rows move in order.
+  if (isT) {
+    const bodies = Array.from(first.querySelectorAll(':scope > tbody'));
+    bodies.slice(1).forEach(b => { while (b.firstChild) bodies[0].appendChild(b.firstChild); b.remove(); });
+  }
+  const src = isT ? (first.querySelector(':scope > tbody') || first) : first;
   if (!dst || !src) return 'blocked';
   let real = 0, any = false, partial = false;
   const isRealItem = (c) => !(c.nodeType === 1 && c.classList.contains('split-tail'));
@@ -2112,7 +2311,16 @@ function _flowFillContinuation(page, last, first, next) {
   if (first.tagName === 'OL' && real && first.hasAttribute('start')) {
     first.setAttribute('start', String((parseInt(first.getAttribute('start'), 10) || 1) + real));
   }
-  if (!src.firstChild) { first.remove(); return 'moved'; }
+  const _cs = _counterSpecFor(first);
+  if (_cs && real) {
+    const cur = /(-?\d+)\s*$/.exec(first.style.counterReset || '');
+    const off = (cur ? parseInt(cur[1], 10) : 0) + real;
+    first.style.counterReset = _cs.name + ' ' + off;
+  }
+  if (!src.firstChild || (isT && !src.querySelector('tr'))) {
+    if (isT) _moveTableExtras(first, last); // tfoot/caption survive the merge
+    first.remove(); return 'moved';
+  }
   return (any || partial) ? 'partial' : 'blocked';
 }
 
@@ -2256,7 +2464,8 @@ function _flowRange(dirty) {
 
 function _flowUntilStable(max) {
   let total = 0;
-  for (let i = 0; i < (max || 3); i++) {
+  const limit = Math.max(1, Math.min(8, max || 6));
+  for (let i = 0; i < limit; i++) {
     const m = _flowAll();
     total += m;
     normalizeAllEditorPagesToA4();
@@ -2275,7 +2484,8 @@ const UNSPLITTABLE_BLOCK_CLASSES = [
   'block-example', 'block-definition', 'block-warning', 'block-important',
   'block-note', 'block-accent', 'block-solution', 'math-final-answer',
   'figure-pro', 'figure-frame', 'fc-wrapper', 'quiz-container', 'quiz-item',
-  'quiz-answer-key', 'omr-sheet-page', 'cq-item', 'cq-container'
+  'quiz-answer-key', 'omr-sheet-page', 'cq-item', 'cq-container',
+  'block-exam-page', 'block-exam-cols', 'exam-header-block', 'exam-bottom-row'
 ];
 
 function _isDesignedBoxBlock(node) {
@@ -2295,30 +2505,43 @@ function _isDesignedBoxBlock(node) {
 
 function _getSplittableChildrenForOverflow(node) {
   if (!node || node.nodeType !== Node.ELEMENT_NODE) return null;
+  if (_wfIsAlwaysWhole(node)) return null;
   const tag = (node.tagName || '').toUpperCase();
   if (tag === 'TABLE') {
-    const rows = Array.from(node.querySelectorAll(':scope > thead > tr, :scope > tbody > tr, :scope > tr, :scope > tfoot > tr'));
-    return rows.length > 1 ? rows : null;
+    const unknown = Array.from(node.children).some(ch =>
+      !['CAPTION','COLGROUP','THEAD','TBODY','TFOOT','TR'].includes(ch.tagName));
+    if (unknown) return null; // refuse split rather than lose children
+    const rows = Array.from(node.querySelectorAll(':scope > thead > tr, :scope > tbody > tr, :scope > tr'));
+    const body = rows.filter(r => !_leadingHeaderRows(rows).includes(r));
+    return body.length >= 1 ? rows : null;
   }
-  if (tag === 'UL' || tag === 'OL') {
-    const items = Array.from(node.children).filter(c => c.tagName === 'LI');
-    return items.length > 1 ? items : null;
-  }
-  if (tag === 'DIV' || tag === 'BLOCKQUOTE') {
+  if (tag === 'UL' || tag === 'OL' || tag === 'LI' || tag === 'DL' ||
+      tag === 'DIV' || tag === 'BLOCKQUOTE' || tag === 'SECTION' || tag === 'ARTICLE' ||
+      tag === 'MAIN' || tag === 'DETAILS' || tag === 'HEADER' || tag === 'FOOTER' ||
+      tag === 'NAV' || tag === 'ASIDE' || tag === 'FIGURE') {
+    if (tag === 'FIGURE' && node.querySelector('img,svg,canvas,video')) return null;
+    if (node.classList.contains('page-footer-number') || node.classList.contains('manual-page-break')) return null;
     if (_isDesignedBoxBlock(node) && !(WORD_FLOW.SPLIT_DESIGNED_BOXES && !_wfIsAlwaysWhole(node))) return null;
+    // ALL meaningful children (incl. non-LI children of a list) are carried.
     const children = Array.from(node.childNodes).filter(c =>
       c.nodeType === Node.ELEMENT_NODE || (c.nodeType === Node.TEXT_NODE && c.textContent.trim().length > 0));
-    return children.length > 1 ? children : null;
+    return children.length >= 1 ? children : null;
   }
   return null;
 }
 
 function _appendPossiblyOversizedNode(node, currentPageElement, createdPages, contentFits, createNewPageElement) {
-  const splitChildren = _getSplittableChildrenForOverflow(node);
   const renderMath = (el) => {
     if (typeof processMathEquationsInContainer === 'function') processMathEquationsInContainer(el);
     if (typeof renderAllKatexVisuals === 'function') renderAllKatexVisuals(el);
   };
+  if (_wfIsAlwaysWhole(node)) {
+    const clone = node.cloneNode(true);
+    currentPageElement.appendChild(clone);
+    renderMath(clone);
+    return currentPageElement;
+  }
+  const splitChildren = _getSplittableChildrenForOverflow(node);
   if (!splitChildren) {
     if (_isTextSplittableBlock(node)) {
       return _splitTextBlockAcrossPages(node, currentPageElement, createdPages, contentFits, createNewPageElement, renderMath);
@@ -2330,36 +2553,45 @@ function _appendPossiblyOversizedNode(node, currentPageElement, createdPages, co
   }
 
   const isTable = (node.tagName || '').toUpperCase() === 'TABLE';
-  const headerRows = isTable
-    ? splitChildren.filter(r => (r.parentElement && r.parentElement.tagName === 'THEAD') ||
-        (r.children.length > 0 && Array.from(r.children).every(c => c.tagName === 'TH')))
-    : [];
+  const headerRows = isTable ? _leadingHeaderRows(splitChildren) : [];
   const bodyRows = headerRows.length ? splitChildren.filter(r => !headerRows.includes(r)) : splitChildren;
+  const tfoot = isTable ? node.querySelector(':scope > tfoot') : null;
 
   let firstWrapper = true;
   const isOl = (node.tagName || '').toUpperCase() === 'OL';
   const olBase = isOl ? (parseInt(node.getAttribute('start'), 10) || 1) : 1;
+  const counterSpec = _counterSpecFor(node);
   let placedItems = 0;
+  let placedCounterItems = 0;
   function startWrapperOnCurrentPage() {
     const isFirst = firstWrapper;
     firstWrapper = false;
     const w = node.cloneNode(false);
     if (!isFirst) {
+      w.removeAttribute('id');
       w.setAttribute('data-split-cont', '1');
       if (isOl) w.setAttribute('start', String(olBase + placedItems));
+      if ((node.tagName || '').toUpperCase() === 'LI') {
+        w.classList.add('split-tail');
+        w.style.listStyle = 'none';
+        w.style.counterIncrement = 'list-item 0';
+      }
+      _applyCounterOffset(w, node, placedCounterItems);
     }
     currentPageElement.appendChild(w);
     let host = w;
     if (isTable) {
       Array.from(node.children).forEach(ch => {
-        if (ch.tagName === 'COLGROUP' || (isFirst && ch.tagName === 'CAPTION')) w.appendChild(ch.cloneNode(true));
+        if (ch.tagName === 'COLGROUP' || ch.tagName === 'CAPTION') {
+          w.appendChild(_stripIds(ch.cloneNode(true), true)); // caption carried to each fragment
+        }
       });
       if (headerRows.length) {
         const thead = document.createElement('thead');
         if (!isFirst) thead.setAttribute('data-split-repeat', '1');
         w.appendChild(thead);
         headerRows.forEach(hr => {
-          const hClone = hr.cloneNode(true);
+          const hClone = _stripIds(hr.cloneNode(true), true);
           thead.appendChild(hClone);
           renderMath(hClone);
         });
@@ -2376,7 +2608,7 @@ function _appendPossiblyOversizedNode(node, currentPageElement, createdPages, co
   bodyRows.forEach(child => {
     const childClone = child.cloneNode(true);
     cur.host.appendChild(childClone);
-    renderMath(childClone);
+    if (childClone.nodeType === 1) renderMath(childClone);
 
     if (!contentFits(currentPageElement)) {
       const otherContent = Array.from(currentPageElement.childNodes).some(n => n !== cur.w &&
@@ -2390,12 +2622,28 @@ function _appendPossiblyOversizedNode(node, currentPageElement, createdPages, co
         currentPageElement = createNewPageElement();
         createdPages.push(currentPageElement);
         cur = startWrapperOnCurrentPage();
+        wrapperHasChild = false;
         cur.host.appendChild(childClone);
       }
     }
     wrapperHasChild = true;
-    if (isOl) placedItems++;
+    if (isOl && child.nodeType === 1 && child.tagName === 'LI' && !child.classList.contains('split-tail')) placedItems++;
+    if (counterSpec && child.nodeType === 1 && child.classList && child.classList.contains(counterSpec.item)) placedCounterItems++;
   });
+
+  if (tfoot) {
+    // tfoot stays with the final fragment only.
+    const tfClone = tfoot.cloneNode(true);
+    cur.w.appendChild(tfClone);
+    renderMath(tfClone);
+    if (!contentFits(currentPageElement) && wrapperHasChild) {
+      cur.w.removeChild(tfClone);
+      currentPageElement = createNewPageElement();
+      createdPages.push(currentPageElement);
+      cur = startWrapperOnCurrentPage();
+      cur.w.appendChild(tfClone);
+    }
+  }
 
   return currentPageElement;
 }
@@ -2408,7 +2656,8 @@ const _BLOCK_CHILD_TAGS = new Set(['P', 'DIV', 'UL', 'OL', 'LI', 'TABLE', 'H1', 
 function _isTextSplittableBlock(node) {
   if (!node || node.nodeType !== Node.ELEMENT_NODE) return false;
   const tag = (node.tagName || '').toUpperCase();
-  if (tag !== 'P' && tag !== 'DIV' && tag !== 'BLOCKQUOTE' && tag !== 'LI') return false;
+  if (tag !== 'P' && tag !== 'DIV' && tag !== 'BLOCKQUOTE' && tag !== 'LI' && tag !== 'PRE') return false;
+  if (_wfIsAlwaysWhole(node)) return false;
   if (node.classList.contains('eq-line')) return false;
   if (node.classList.contains('manual-page-break') || node.classList.contains('page-footer-number')) return false;
   if ((tag === 'DIV' || tag === 'BLOCKQUOTE') && _isDesignedBoxBlock(node)) return false;
@@ -2425,25 +2674,77 @@ function _canSplitBlock(node) {
 function _textBreakPoints(node) {
   const pts = [];
   let chars = 0;
-  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, {
-    acceptNode(t) {
-      const p = t.parentElement;
-      if (p && p.closest('.katex, .katex-eq, svg, script, style, [contenteditable="false"]')) return NodeFilter.FILTER_REJECT;
-      return NodeFilter.FILTER_ACCEPT;
+  const skipSel = '.katex, .katex-eq, svg, script, style, [contenteditable="false"]';
+  const safeCharBreak = (v, off) => {
+    if (off <= 0 || off >= v.length) return false;
+    const prev = v.charCodeAt(off - 1), next = v.charCodeAt(off);
+    if (prev >= 0xD800 && prev <= 0xDBFF) return false; // surrogate pair
+    if (prev === 0x200D || next === 0x200D) return false; // ZWJ sequence
+    // don't split before a combining mark / vowel sign (Bangla matra etc.)
+    try { if (/\p{M}/u.test(v[off])) return false; } catch (_) {}
+    return true;
+  };
+  const walk = (parent) => {
+    Array.from(parent.childNodes).forEach(child => {
+      if (child.nodeType === 3) {
+        const v = child.nodeValue;
+        // Break after spaces/tabs/newlines, NBSP, ZWSP, danda, and sentence ends.
+        const re = /[ \t\r\n\u00a0\u200b]+|।|\.(?=\s|$)|[!?](?=\s|$)/g;
+        let m;
+        while ((m = re.exec(v))) {
+          const off = m.index + m[0].length;
+          if (off > 0 && off <= v.length) pts.push({ n: child, off, chars: chars + off });
+        }
+        chars += v.length;
+        return;
+      }
+      if (child.nodeType !== 1) return;
+      if (child.tagName === 'BR') {
+        pts.push({ n: parent, off: Array.from(parent.childNodes).indexOf(child) + 1, chars });
+        return;
+      }
+      if (child.matches && child.matches(skipSel)) { chars += (child.textContent || '').length; return; }
+      walk(child);
+    });
+  };
+  walk(node);
+  let out = pts.filter(pt => pt.chars > 0 && pt.chars < chars);
+  out.sort((a, b) => a.chars - b.chars);
+  // Character fallback for an over-long word / unspaced run: add safe char
+  // breakpoints inside any segment longer than ~100 chars (or if none exist).
+  const bounds = [0, ...out.map(pt => pt.chars), chars];
+  let needChar = out.length === 0 && chars >= _TEXT_SPLIT_MIN_CHARS;
+  for (let i = 1; i < bounds.length; i++) if (bounds[i] - bounds[i - 1] > 100) needChar = true;
+  if (needChar) {
+    // Re-walk text nodes adding char points inside long segments.
+    const longSegs = [];
+    for (let i = 1; i < bounds.length; i++) {
+      if (bounds[i] - bounds[i - 1] > 100 || out.length === 0) longSegs.push([bounds[i - 1], bounds[i]]);
     }
-  });
-  let t;
-  while ((t = walker.nextNode())) {
-    const v = t.nodeValue;
-    const re = /[ \t\r\n]+/g;
-    let m;
-    while ((m = re.exec(v))) {
-      const off = m.index + m[0].length;
-      if (off > 0 && off <= v.length) pts.push({ n: t, off, chars: chars + off });
-    }
-    chars += v.length;
+    let base = 0;
+    const walk2 = (parent) => {
+      Array.from(parent.childNodes).forEach(child => {
+        if (child.nodeType === 3) {
+          const v = child.nodeValue;
+          for (let off = 1; off < v.length; off++) {
+            const at = base + off;
+            if (longSegs.some(([a, b]) => at > a && at < b) && safeCharBreak(v, off)) {
+              out.push({ n: child, off, chars: at });
+            }
+          }
+          base += v.length;
+          return;
+        }
+        if (child.nodeType !== 1 || child.tagName === 'BR') return;
+        if (child.matches && child.matches(skipSel)) { base += (child.textContent || '').length; return; }
+        walk2(child);
+      });
+    };
+    walk2(node);
+    out.sort((a, b) => a.chars - b.chars);
+    out = out.filter((pt, i) => i === 0 || pt.chars !== out[i - 1].chars);
   }
-  return { pts: pts.filter(p => p.chars > 0 && p.chars < chars), total: chars };
+  return { pts: out, total: chars };
 }
 
 function _splitTextBlockAt(node, pt, headOnly) {
@@ -2460,6 +2761,7 @@ function _splitTextBlockAt(node, pt, headOnly) {
   const tail = node.cloneNode(false);
   tail.appendChild(r2.cloneContents());
   tail.removeAttribute('id');
+  _stripIds(tail, false); // inline ids must not duplicate head/original
   tail.classList.add('split-tail');
   return { head, tail };
 }
@@ -2476,14 +2778,26 @@ function _chooseParagraphSplit(node, probe, hasOtherContent) {
   let idx = best;
   const info = probe(_splitTextBlockAt(node, pts[best], true).head);
   if (info.fits && info.h > 0 && info.lh > 0) {
-    // use every line that fits; only avoid leaving a single dangling word behind
     const headLines = Math.max(1, Math.round(info.h / info.lh));
-    const cpl = pts[best].chars / headLines;
-    let k = idx;
-    while (k >= 0 && (total - pts[k].chars) < 0.35 * cpl) k--;
-    if (k >= 0) idx = k;
+    const cpl = Math.max(1, pts[best].chars / headLines);
+    const tailLinesAt = (i) => Math.ceil((total - pts[i].chars) / cpl - 0.05);
+    const headLinesAt = (i) => Math.max(1, Math.round(pts[i].chars / cpl));
+    // Widow/orphan control (native): at least 2 lines on each side where
+    // feasible. One line stranded at the page foot -> keep paragraph together
+    // (move whole to next page) when other content precedes it.
+    if (hasOtherContent && headLines < 2) return null;
+    // Widow: back off until the tail is at least ~2 lines, keeping head >= 2.
+    while (idx > 0 && tailLinesAt(idx) < 2 && headLinesAt(idx) > 2) idx--;
+    if (hasOtherContent && (headLinesAt(idx) < 2 || tailLinesAt(idx) < 2)) {
+      // Short paragraph that cannot split 2/2: keep it together. A long
+      // paragraph whose tail is 1 line after backing off as far as possible
+      // still splits (head is many lines) rather than leaving a huge gap.
+      const totalLines = Math.ceil(total / cpl - 0.05);
+      if (totalLines <= 5 || headLinesAt(idx) < 2) return null;
+    }
+  } else if (hasOtherContent && pts[idx].chars < 20) {
+    return null; // never strand a lone word at the foot of a page
   }
-  // never strand a lone word at the foot of a page
   if (hasOtherContent && pts[idx].chars < 20) return null;
   return _splitTextBlockAt(node, pts[idx], false);
 }
@@ -2533,7 +2847,7 @@ function _splitTextBlockAcrossPages(node, page, createdPages, contentFits, creat
 function _splitFirstOverflowParagraph(page, overflow) {
   const first = overflow[0];
   if (!_isTextSplittableBlock(first)) return;
-  const footer = page.querySelector('.page-footer-number');
+  const footer = page.querySelector(':scope > .page-footer-number');
   const zoom = parseFloat(page.style.zoom) || 1;
   const hasOther = Array.from(page.childNodes).some(n => n !== footer &&
     (n.nodeType === 1 || n.textContent.trim().length > 0));
@@ -2573,19 +2887,39 @@ function _mergeSplitBlocks(root) {
     });
   };
   mergeHeads();
-  Array.from(root.querySelectorAll('[data-split-cont]')).forEach(el => {
-    el.removeAttribute('data-split-cont');
-    const prev = el.previousElementSibling;
-    if (!prev || prev.tagName !== el.tagName) return;
-    if (el.tagName === 'TABLE') {
-      const dst = prev.querySelector(':scope > tbody:last-of-type') || prev;
-      const src = el.querySelector(':scope > tbody');
-      if (src) while (src.firstChild) dst.appendChild(src.firstChild);
-    } else {
-      while (el.firstChild) prev.appendChild(el.firstChild);
+  // Merge continuations into their head, moving ALL sections/children.
+  // If there is no matching head, bail: keep the element (and its marker)
+  // intact rather than dropping anything.
+  let guard = 0;
+  let conts = Array.from(root.querySelectorAll('[data-split-cont]'));
+  while (conts.length && guard++ < 1000) {
+    let progressed = false;
+    for (const el of conts) {
+      if (!el.isConnected && el.parentNode !== root && !root.contains(el)) continue;
+      const prev = el.previousElementSibling;
+      if (!prev || prev.tagName !== el.tagName) continue; // bail, keep as-is
+      if (el.tagName === 'TABLE') {
+        let dst = prev.querySelector(':scope > tbody:last-of-type');
+        if (!dst) { dst = document.createElement('tbody'); prev.appendChild(dst); }
+        el.querySelectorAll(':scope > tbody').forEach(src => {
+          while (src.firstChild) dst.appendChild(src.firstChild);
+        });
+        // Repeated thead in the tail is a duplicate of the head header: drop
+        // only the repeat; a non-repeat thead's rows are carried into tbody.
+        el.querySelectorAll(':scope > thead').forEach(th => {
+          if (th.hasAttribute('data-split-repeat')) th.remove();
+          else { while (th.firstChild) dst.appendChild(th.firstChild); th.remove(); }
+        });
+        _moveTableExtras(el, prev); // caption/colgroup/tfoot/anything else
+      } else {
+        while (el.firstChild) prev.appendChild(el.firstChild);
+      }
+      el.remove();
+      progressed = true;
     }
-    el.remove();
-  });
+    if (!progressed) break;
+    conts = Array.from(root.querySelectorAll('[data-split-cont]'));
+  }
   mergeHeads();
   Array.from(root.querySelectorAll('[data-split-repeat]')).forEach(el => el.removeAttribute('data-split-repeat'));
   Array.from(root.querySelectorAll('.split-tail')).forEach(el => {
@@ -2603,11 +2937,26 @@ function _processPaginationNode(node, currentPageElement, createdPages, contentF
   }
 
   if (node.nodeType === Node.ELEMENT_NODE && node.classList && node.classList.contains('manual-page-break')) {
-    if (currentPageElement.childNodes.length > 0) {
+    const pageEmpty = !Array.from(currentPageElement.childNodes).some(n =>
+      n.nodeType === 1 ? !n.classList.contains('page-footer-number') : n.textContent.trim().length > 0);
+    if (!pageEmpty) {
+      currentPageElement = createNewPageElement();
+      currentPageElement.dataset.hardBreak = '1';
+      createdPages.push(currentPageElement);
+    } else if (createdPages.length > 1 || currentPageElement.dataset.hardBreak) {
+      // Consecutive breaks: the empty hard page becomes an intentional blank
+      // (spacer) page, then a fresh hard page starts.
+      if (!currentPageElement.querySelector('.blank-page-spacer')) {
+        const sp = document.createElement('p');
+        sp.className = 'blank-page-spacer';
+        sp.innerHTML = '&nbsp;';
+        currentPageElement.appendChild(sp);
+      }
       currentPageElement = createNewPageElement();
       currentPageElement.dataset.hardBreak = '1';
       createdPages.push(currentPageElement);
     }
+    // A single leading break on the first empty page is ignored.
     return { currentPageElement, createdPages, handled: true };
   }
 
@@ -2621,7 +2970,15 @@ function _processPaginationNode(node, currentPageElement, createdPages, contentF
   });
 
   if (hasContent && !contentFits(currentPageElement, node)) {
-    const tag = (node.tagName || '').toUpperCase();
+    if (_wfIsAlwaysWhole(node)) {
+      currentPageElement = createNewPageElement();
+      createdPages.push(currentPageElement);
+      const clone = node.cloneNode(true);
+      currentPageElement.appendChild(clone);
+      if (typeof processMathEquationsInContainer === 'function') processMathEquationsInContainer(clone);
+      if (typeof renderAllKatexVisuals === 'function') renderAllKatexVisuals(clone);
+      return { currentPageElement, createdPages, handled: true };
+    }
     const splitChildren = _getSplittableChildrenForOverflow(node);
     if (splitChildren) {
       currentPageElement = _appendPossiblyOversizedNode(node, currentPageElement, createdPages, contentFits, createNewPageElement);
@@ -2655,11 +3012,19 @@ function _processPaginationNode(node, currentPageElement, createdPages, contentF
 // ========================================================================
 // CHUNKED / ASYNC PAGINATION (silent — no overlay, no spinner)
 // ========================================================================
-async function paginateDocumentCanvasAsync(rawHtml, triggerSave = true, force = false) {
+function paginateDocumentCanvasAsync(rawHtml, triggerSave = true, force = false) {
+  if (!docContainer) return Promise.resolve();
+  if (!force && _canSkipReload(rawHtml)) return Promise.resolve();
+  _renderInFlight++;
+  return _enqueuePagination(async () => {
+    try { await _paginateDocumentCanvasAsyncImpl(rawHtml, triggerSave, force); }
+    finally { _renderInFlight--; }
+  });
+}
+async function _paginateDocumentCanvasAsyncImpl(rawHtml, triggerSave = true, force = false) {
   if (!docContainer) return;
   if (!force && _canSkipReload(rawHtml)) return;   // already on screen – do not load again
   const token = ++_htmlSetToken;
-  _renderInFlight++;
   try {
     try {
       await _paginateDocumentCanvasAsyncCore(rawHtml, triggerSave);
@@ -2677,9 +3042,7 @@ async function paginateDocumentCanvasAsync(rawHtml, triggerSave = true, force = 
         }
       }
     }
-  } finally {
-    _renderInFlight--;
-  }
+  } catch (_) { /* core already reported */ }
 }
 
 async function _paginateDocumentCanvasAsyncCore(rawHtml, triggerSave = true) {
@@ -2732,7 +3095,9 @@ async function _paginateDocumentCanvasAsyncCoreImpl(rawHtml, triggerSave, scratc
     if (typeof ensureKatexDelimiterFonts === 'function') {
       try { await ensureKatexDelimiterFonts(); } catch (_) { /* best effort */ }
     }
+    if (runId !== _paginateRunId) return;
     await _warmFonts(tempSource);
+    if (runId !== _paginateRunId) return;
 
     function createNewPageElement() {
       const page = document.createElement('div');
@@ -2919,27 +3284,43 @@ function handlePageKeydown(e) {
   const pageIndex = pages.indexOf(page);
 
   const _upFallback = e.key === 'ArrowUp' && typeof selection.modify !== 'function';
-  if ((e.key === 'Backspace' || e.key === 'ArrowLeft' || _upFallback) && !e.shiftKey && selection.focusOffset === 0) {
+  if ((e.key === 'Backspace' || e.key === 'ArrowLeft' || _upFallback) && !e.shiftKey && selection.isCollapsed) {
     const range = selection.getRangeAt(0);
     const preCaretRange = range.cloneRange();
     preCaretRange.selectNodeContents(page);
     preCaretRange.setEnd(range.endContainer, range.endOffset);
-    if (preCaretRange.toString().trim() === '') {
+    const preVisual = preCaretRange.cloneContents().querySelector &&
+      preCaretRange.cloneContents().querySelector('img,svg,canvas,hr,video,iframe,.katex,.katex-eq');
+    if (preCaretRange.toString().trim() === '' && !preVisual) {
       if (pageIndex > 0) {
         e.preventDefault();
         const prevPage = pages[pageIndex - 1];
-        prevPage.focus();
-        const newRange = document.createRange();
-        newRange.selectNodeContents(prevPage);
-        newRange.collapse(false);
-        const footer = prevPage.querySelector('.page-footer-number');
-        if (footer) { newRange.setStartBefore(footer);
-          newRange.setEndBefore(footer); }
-        selection.removeAllRanges();
-        selection.addRange(newRange);
         if (e.key === 'Backspace') {
+          // Native merge: delete the hard break / blank page, or delete the
+          // preceding character on the previous page, then reflow so this
+          // page's content pulls up.
+          const isBlankPage = !pageHasContent(page) || Array.from(page.childNodes).every(n =>
+            n.nodeType !== 1 || n.classList.contains('page-footer-number') ||
+            n.classList.contains('blank-page-spacer') || !(n.textContent || '').replace(/[\s\u00a0]/g, ''));
+          const hadHardBreak = !!(page.dataset && page.dataset.hardBreak);
+          if (isBlankPage && !page.querySelector('img,video,iframe,table')) {
+            page.remove();
+          } else if (page.dataset && page.dataset.hardBreak) {
+            delete page.dataset.hardBreak;
+          }
+          _pgPlaceCaret(prevPage, 'end');
+          if (!isBlankPage && !hadHardBreak) {
+            // Soft page break: Backspace deletes the preceding character
+            // (native word-processor behaviour), then reflow merges pages.
+            try { document.execCommand('delete'); } catch (_) {}
+            _dirtyPages.add(prevPage);
+            if (page.isConnected) _dirtyPages.add(page);
+          }
+          updatePageFooters();
           scheduleReflow();
+          return;
         }
+        _pgPlaceCaret(prevPage, 'end');
         return;
       }
     }
@@ -3051,7 +3432,7 @@ function _nextEditorPage(page) {
 
 function _moveOverflowToNextPage(page, overflow) {
   let target = _nextEditorPage(page);
-  if (!target) target = createNewPageAfter(page);
+  if (!target || target.dataset.hardBreak) target = createNewPageAfter(page);
   const fragment = document.createDocumentFragment();
   overflow.forEach(node => fragment.appendChild(node));
   target.prepend(fragment);
@@ -3059,7 +3440,7 @@ function _moveOverflowToNextPage(page, overflow) {
 }
 
 function _putBackBeforeFooter(page, node) {
-  const footer = page.querySelector('.page-footer-number');
+  const footer = page.querySelector(':scope > .page-footer-number');
   page.insertBefore(node, footer || null);
 }
 
@@ -3073,10 +3454,16 @@ function reflowDocument(dirtyList) {
 
   const markerId = saveCaretPosition();
   try {
-    _flowRange(dirty.length ? dirty : pages);   // split / pull-up / heading-keep, all in place
+    for (let i = 0; i < 4; i++) {
+      if (!_flowRange(dirty.length ? dirty : pages)) break;
+    }
   } catch (err) { console.warn('[reflow]', err); }
+  _syncExamDocumentClass(docContainer);
   normalizeAllEditorPagesToA4();
+  _removeEmptyEditorPages();
   _removeTrailingEmptyPages();
+  _fillBlankSolePageWithCoverPlaceholder();
+  updatePageFooters();
   restoreCaretPosition(markerId);
   if (!_autoSavePending) HISTORY.saveState();
   if (localOnly) {
@@ -3224,12 +3611,16 @@ function updatePageFooters() {
   if (!docContainer) return;
   const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
   pages.forEach((page, index) => {
-    let footer = page.querySelector('.page-footer-number');
+    const footers = Array.from(page.querySelectorAll(':scope > .page-footer-number'));
+    let footer = footers[0] || null;
+    footers.slice(1).forEach(f => f.remove()); // remove extras
     if (!footer) {
       footer = document.createElement('div');
       footer.className = 'page-footer-number';
       footer.setAttribute('contenteditable', 'false');
       page.appendChild(footer);
+    } else if (page.lastElementChild !== footer) {
+      page.appendChild(footer); // footer is always the last child
     }
     const _footerText = `Page ${index + 1} of ${pages.length}`;
     if (footer.textContent !== _footerText) footer.textContent = _footerText;
@@ -3547,8 +3938,7 @@ function _updateSpecificPageByNumberImpl(pageNumber, newHtml, opts) {
   try {
     const _saveHist = !opts || opts.saveHistory !== false;
     if (_saveHist) HISTORY.saveState();
-    const existingFooter = page.querySelector('.page-footer-number');
-    if (existingFooter) existingFooter.remove();
+    page.querySelectorAll(':scope > .page-footer-number').forEach(f => f.remove());
 
     const cleanHtml = _prepareHTML(newHtml);
     page.innerHTML = cleanHtml;
@@ -3561,10 +3951,12 @@ function _updateSpecificPageByNumberImpl(pageNumber, newHtml, opts) {
     if (typeof processMathEquationsInContainer === 'function') processMathEquationsInContainer(page);
     if (typeof renderAllKatexVisuals === 'function') renderAllKatexVisuals(page);
 
-    resetPageToA4(page);
-
-    updatePageFooters();
+    _syncExamDocumentClass(docContainer);
+    _flowUntilStable(6);
+    _removeEmptyEditorPages();
     _removeTrailingEmptyPages();
+    _fillBlankSolePageWithCoverPlaceholder();
+    updatePageFooters();
     if (typeof forceRenderAllEquations === 'function') forceRenderAllEquations();
     if (typeof scheduleEquationRecovery === 'function') scheduleEquationRecovery(180);
     if (_saveHist) HISTORY.saveState();
@@ -3586,14 +3978,25 @@ async function _insertHtmlAfterPageImpl(pageNumber, newHtml) {
   if (!docContainer || !Number.isInteger(n) || n < 1 || typeof newHtml !== 'string' || !newHtml.trim()) return false;
   const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
   if (n > pages.length) return false;
+  const BR = '<div class="manual-page-break"></div>';
+  const SPACER = '<p class="blank-page-spacer">&nbsp;</p>';
   let combined = '';
   pages.forEach((page, i) => {
-    if (typeof pageHasContent === 'function' && !pageHasContent(page) && i !== n - 1) return;
-    combined += _pageSnapshotHTML(page);
-    if (i === n - 1) combined += '<br>' + newHtml;
+    const cover = !!page.querySelector('[data-blank-cover]');
+    const has = pageHasContent(page);
+    const hard = !!(page.dataset && page.dataset.hardBreak);
+    if (i > 0 && hard) combined += BR;
+    if (has || cover) combined += _pageSnapshotHTML(page);
+    else if (hard || i === n - 1) combined += SPACER; // intentional/target blank preserved
+    else if (i > 0 && i < pages.length - 1) combined += SPACER;
+    if (i === n - 1) {
+      combined += BR + newHtml;
+      // Keep the following page starting on its own page.
+      if (i < pages.length - 1) combined += BR;
+    }
   });
   HISTORY.saveState();
-  await setDocumentHTMLAndPaginate(combined);
+  await setDocumentHTMLAndPaginate(combined, true, true);
   return true;
 }
 window.insertHtmlAfterPage = insertHtmlAfterPage;
@@ -3618,8 +4021,7 @@ function _updateSpecificPagesByNumberImpl(updates) {
   try {
     HISTORY.saveState();
     prepared.forEach(({ page, html }) => {
-      const footer = page.querySelector('.page-footer-number');
-      if (footer) footer.remove();
+      page.querySelectorAll(':scope > .page-footer-number').forEach(f => f.remove());
       page.innerHTML = html;
       page.setAttribute('contenteditable', 'true');
       page.setAttribute('spellcheck', 'false');
@@ -3627,10 +4029,13 @@ function _updateSpecificPagesByNumberImpl(updates) {
       if (typeof autoFitDiagramTextToNodes === 'function') autoFitDiagramTextToNodes(page);
       if (typeof processMathEquationsInContainer === 'function') processMathEquationsInContainer(page);
       if (typeof renderAllKatexVisuals === 'function') renderAllKatexVisuals(page);
-      resetPageToA4(page);
     });
-    updatePageFooters();
+    _syncExamDocumentClass(docContainer);
+    _flowUntilStable(6);
+    _removeEmptyEditorPages();
     _removeTrailingEmptyPages();
+    _fillBlankSolePageWithCoverPlaceholder();
+    updatePageFooters();
     if (typeof forceRenderAllEquations === 'function') forceRenderAllEquations();
     if (typeof scheduleEquationRecovery === 'function') scheduleEquationRecovery(180);
     HISTORY.saveState();
@@ -3711,8 +4116,11 @@ async function _updateSpecificSectionByHeadingImpl(targetHeading, newHtml) {
     if (typeof processMathEquationsInContainer === 'function') processMathEquationsInContainer(docContainer);
     if (typeof renderAllKatexVisuals === 'function') renderAllKatexVisuals(docContainer);
     if (typeof paginateDocumentCanvas === 'function') await paginateDocumentCanvas();
-    updatePageFooters();
+    _syncExamDocumentClass(docContainer);
+    _removeEmptyEditorPages();
     _removeTrailingEmptyPages();
+    _fillBlankSolePageWithCoverPlaceholder();
+    updatePageFooters();
     if (typeof forceRenderAllEquations === 'function') forceRenderAllEquations();
     if (typeof scheduleEquationRecovery === 'function') scheduleEquationRecovery(180);
     HISTORY.saveState();
@@ -3759,6 +4167,7 @@ function addPageAfterCurrent() {
   }
   HISTORY.saveState();
   const newPage = createNewPageAfter(currentPage);
+  newPage.dataset.hardBreak = '1';
   newPage.focus();
   const range = document.createRange();
   range.selectNodeContents(newPage);

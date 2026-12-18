@@ -2550,6 +2550,41 @@ html.dark #creation-mode-select,
   max-width: 100%;
   height: auto;
 }
+/* Horizontal-overflow safety inside the fixed 794px page */
+.doc-page-canvas canvas,
+.doc-page-canvas video,
+.doc-page-canvas iframe,
+.doc-page-canvas embed,
+.doc-page-canvas object {
+  max-width: 100%;
+}
+.doc-page-canvas video,
+.doc-page-canvas canvas {
+  height: auto;
+}
+.doc-page-canvas pre {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.doc-page-canvas p,
+.doc-page-canvas li,
+.doc-page-canvas blockquote {
+  overflow-wrap: break-word;
+}
+.doc-page-canvas .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+.doc-page-canvas .katex-display > .katex {
+  max-width: 100%;
+}
+.doc-page-canvas table {
+  max-width: 100%;
+}
 
 /* ============================================================
    FIGURE SIZE / PLACEMENT VARIANTS
@@ -3069,7 +3104,7 @@ body.exam-document .quiz-container {
   overflow-wrap: anywhere;
   line-height: 1.28;
   margin-right: 6px;
-  white-space: nowrap;
+  white-space: normal;
 }
 .quiz-option::before {
   font-weight: 700;
@@ -3350,24 +3385,8 @@ body.exam-document .cq-container {
   border-color: #000 !important;
 }
 
-@media (max-width: 760px) {
-  body.exam-document .quiz-container,
-  body.exam-document .cq-container {
-    column-count: 1 !important;
-  }
-  .omr-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  }
-  .exam-bottom-row {
-    grid-template-columns: 1fr !important;
-  }
-}
-
-@media (max-width: 420px) {
-  .omr-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-}
+/* No mobile column collapse for exam content: it lives inside the fixed
+   794px page, which is scaled to the screen, so its columns must stay. */
 
 body:not(.exam-document) .quiz-container,
 body:not(.exam-document) .exam-header-block,
@@ -4439,7 +4458,6 @@ html.dark .ai-model-card.active,
   #document-view-container { padding: 12px 8px !important; overflow-x: auto !important; } /* zoomed page sides must stay scrollable */
   #pdf-view-container { padding: 12px 8px !important; overflow-x: hidden !important; }
   #pdf-iframe { box-shadow: var(--shadow-sm); }
-  .quiz-container { column-count: 1 !important; }
 
   #toast-notification { left: 12px; right: 12px; bottom: max(16px, env(safe-area-inset-bottom, 16px)); text-align: center; }
 
