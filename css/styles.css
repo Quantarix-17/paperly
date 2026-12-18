@@ -9571,3 +9571,16 @@ body.paste-chip-modal-open { overflow: hidden; }
 @media (max-width:760px){
   #topbar #topbar-new-fab-btn{width:36px;min-width:36px;height:36px}
 }
+
+/* Theme swatches (header icon + picker): visible in dark and light */
+.at-format-swatch{flex:0 0 auto;background:linear-gradient(135deg,#1d4ed8,#60a5fa);border:1px solid rgba(127,140,160,.55)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 1px 3px rgba(0,0,0,.25)}
+.at-format-swatch.default{background:linear-gradient(135deg,#1d4ed8,#60a5fa)}
+.at-format-swatch.aurora{background:linear-gradient(135deg,#14b8a6,#06b6d4)}
+.at-format-swatch.editorial{background:linear-gradient(135deg,#c2410c,#d97706)}
+.at-format-swatch.midnight{background:linear-gradient(135deg,#6366f1,#a855f7)}
+.at-format-swatch.blueprint{background:linear-gradient(135deg,#0284c7,#f97316)}
+.at-format-swatch.sage{background:linear-gradient(135deg,#65a30d,#a3b18a)}
+.at-format-swatch.minimal{background:linear-gradient(135deg,#f8fafc 0 55%,#111827 55% 100%)}
+.at-format-swatch.rose{background:linear-gradient(135deg,#e11d48,#db2777)}
+.at-format-swatch.ocean{background:linear-gradient(135deg,#0284c7,#06b6d4)}
+.at-format-swatch.highcontrast{background:linear-gradient(135deg,#000000 0 55%,#facc15 55% 100%)}
