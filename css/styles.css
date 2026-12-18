@@ -9717,3 +9717,46 @@ body.paste-chip-modal-open { overflow: hidden; }
   }
   #main-container.mobile-view-chat #paperly-ask-ai-fab { display:none; }
 }
+
+/* ===== Header icon-only Share/Download + mobile one-row fit (2026-12-18) =====
+   Tamim: Download/Share শুধু icon, text নয় — mobile + desktop।
+   Tooltip = title, নাম = aria-label (HTML-এ আছে)। */
+#topbar #paperly-share-btn .hdr-label,
+#topbar #paperly-download-btn .hdr-label { display:none !important; }
+#topbar #paperly-share-btn,
+#topbar #paperly-download-btn {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:40px; min-width:40px; height:40px; padding:0 !important;
+  flex:0 0 auto; border-radius:50%;
+}
+#topbar #paperly-share-btn[style*="display: none"],
+#topbar #paperly-download-btn[style*="display: none"],
+#topbar #paperly-share-btn[style*="display:none"],
+#topbar #paperly-download-btn[style*="display:none"] { display:none !important; }
+#topbar #paperly-download-btn .hdr-icon { font-size:1.15rem; font-weight:800; line-height:1; }
+@media (max-width:760px){
+  #topbar{
+    flex-wrap:nowrap !important; width:100%; max-width:100vw; box-sizing:border-box;
+    padding:8px !important; gap:5px !important; overflow:visible !important;
+  }
+  #topbar > *:not(.spacer):not(#topbar-actions){ flex:0 0 auto !important; min-width:0; }
+  #topbar .spacer{ flex:1 1 0 !important; min-width:0 !important; }
+  #topbar .logo{ flex:0 0 auto !important; }
+  #topbar #paperly-avatar-btn{ width:36px !important; height:36px !important; }
+  #topbar #paperly-theme-btn{
+    width:38px; min-width:38px; height:38px; padding:0 !important;
+    display:inline-flex; align-items:center; justify-content:center;
+  }
+  #topbar #paperly-theme-swatch{ width:22px !important; height:22px !important; }
+  #topbar #paperly-theme-name{ display:none !important; }
+  #topbar #topbar-new-fab-btn,
+  #topbar #topbar-more-btn{
+    width:36px !important; min-width:36px !important; height:36px !important;
+    padding:0 !important; display:flex !important; align-items:center; justify-content:center;
+  }
+  #topbar #paperly-share-btn,
+  #topbar #paperly-download-btn{ width:38px; min-width:38px; height:38px; }
+  #topbar #paperly-mode-toggle{ flex:0 0 auto !important; }
+  #topbar #paperly-mode-toggle button{ padding:6px 10px !important; font-size:.88rem !important; }
+  #topbar .logo-text{ display:none !important; }
+}
