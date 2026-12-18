@@ -10087,3 +10087,105 @@ body.paste-chip-modal-open { overflow: hidden; }
   #slide-view-container .slide-main-view{ padding:8px !important; }
   #slide-view-container .slide-bg-swatch-grid{ grid-template-columns:repeat(auto-fill,minmax(84px,1fr)); }
 }
+
+/* ===== Editor surface redesign (2026-12-18): native paper feel =====
+   Visual only. No page width/height/padding/margin metrics change here:
+   the sheet edge is a shadow ring (not a border), page background stays
+   owned by the Background toggle / format themes, and the gap between
+   sheets is set by fitEditorPagesToScreen's slot math. */
+#document-view-container{
+  background:#e8eaed;
+  padding:26px 18px 52px;
+  scroll-behavior:smooth;
+  scroll-padding-top:18px;
+  scroll-padding-bottom:96px;
+}
+.dark #document-view-container{ background:#17181d; }
+#document-view-container > .doc-page-canvas{
+  border:0 !important;
+  border-radius:2px;
+  outline:none !important;
+  caret-color:#2563eb !important;
+  box-shadow:
+    0 0 0 1px rgba(15,23,42,.07),
+    0 1px 2px rgba(15,23,42,.08),
+    0 4px 14px rgba(15,23,42,.09),
+    0 16px 36px -16px rgba(15,23,42,.22) !important;
+}
+.dark #document-view-container > .doc-page-canvas{
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,.09),
+    0 1px 2px rgba(0,0,0,.35),
+    0 6px 18px rgba(0,0,0,.38),
+    0 20px 40px -18px rgba(0,0,0,.55) !important;
+}
+:is(:where(html:not(.editor-page-light)).dark, :where(html:not(.editor-page-light) .dark))
+  #document-view-container > .doc-page-canvas:where(:not(.pdf-export-measure-page)){
+  caret-color:#7db4ff !important;
+}
+#document-view-container > .doc-page-canvas:focus,
+#document-view-container > .doc-page-canvas:focus-visible{ outline:none !important; }
+#document-view-container > .doc-page-canvas ::selection{ background:rgba(37,99,235,.20); }
+.dark #document-view-container > .doc-page-canvas ::selection{ background:rgba(96,165,250,.38); }
+/* Blocks keep clear of the toolbar (top) and software keyboard (bottom)
+   when the browser scrolls the caret into view. */
+#document-view-container > .doc-page-canvas > *{
+  scroll-margin-top:22px;
+  scroll-margin-bottom:96px;
+}
+
+/* Toolbar: one clean sticky row, subtle divider, uniform control height. */
+#editor-toolbar{
+  position:sticky;
+  top:0;
+  z-index:60;
+  flex:0 0 auto;
+  min-height:48px;
+  padding:6px 10px !important;
+  gap:2px !important;
+  align-items:center;
+  background:var(--surface-strong,#fff);
+  border:0 !important;
+  border-bottom:1px solid var(--border-color,rgba(100,116,139,.25)) !important;
+  border-radius:0 !important;
+  box-shadow:0 1px 0 rgba(15,23,42,.03) !important;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+.dark #editor-toolbar{ background:var(--surface-strong,#181818); }
+#editor-toolbar .tool-group{
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  padding:0 8px !important;
+  background:transparent !important;
+  border:0 !important;
+  border-radius:0;
+}
+#editor-toolbar .tool-group:first-child{ padding-left:2px !important; }
+#editor-toolbar .tool-group + .tool-group{
+  border-left:1px solid var(--border-color,rgba(100,116,139,.25)) !important;
+}
+#editor-toolbar .tool-btn,
+#editor-toolbar .tool-select,
+#editor-toolbar .color-btn-container{
+  height:36px;
+  min-height:36px !important;
+  border-radius:8px;
+  font-size:.86rem;
+  line-height:1;
+}
+#editor-toolbar .tool-btn{ padding:0 9px; min-width:36px; }
+#editor-toolbar .tool-select{ padding:0 6px; }
+#editor-toolbar .color-btn-container{ width:36px; }
+
+/* Mobile: sheet nearly edge-to-edge with a small gutter, fit-to-width. */
+@media (max-width:760px){
+  #document-view-container{ padding:12px 6px 40px !important; }
+  #editor-toolbar{ min-height:46px; padding:5px 6px !important; }
+  #editor-toolbar .tool-group{ padding:0 6px !important; }
+  #editor-toolbar .tool-group:first-child{ padding-left:0 !important; }
+}
+@media (prefers-reduced-motion:reduce){
+  #document-view-container{ scroll-behavior:auto; }
+}

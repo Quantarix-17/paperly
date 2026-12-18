@@ -1,6 +1,6 @@
 // PaperLy — service worker (app shell offline cache).
 // Code update dile CACHE_VERSION ta bodle din (v1 -> v2), tahole purono cache muche jabe.
-const CACHE_VERSION = 'v71';
+const CACHE_VERSION = 'v72';
 const SHELL_CACHE = 'shell-' + CACHE_VERSION;
 const LIB_CACHE = 'libs-stable-v1';
 

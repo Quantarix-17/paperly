@@ -1913,24 +1913,33 @@ window.paperlySyncModeToggle = function () {
         !(typeof _isBlankSlideDeck==='function'&&_isBlankSlideDeck(APP_STATE.slideDeck)));
     } catch (e) { return false; }
   }
+  var _hasFileCache = null;      // {key, value}
+  var _hasFileDirty = true;
   function hasFile() {
     try {
       if (hasDeck()) return true;
-      var pages=document.querySelectorAll('#document-view-container .doc-page-canvas, .doc-page-canvas:not(.pdf-export-measure-page)');
+      var tabId = (typeof TAB_MANAGER!=='undefined' && TAB_MANAGER) ? TAB_MANAGER.activeId : '';
+      var container = document.getElementById('document-view-container');
+      var key = tabId + '|' + (container ? container.childElementCount : 0);
+      if (!_hasFileDirty && _hasFileCache && _hasFileCache.key === key) return _hasFileCache.value;
+      var pages=container
+        ? container.querySelectorAll(':scope > .doc-page-canvas')
+        : document.querySelectorAll('.doc-page-canvas:not(.pdf-export-measure-page)');
       for(var i=0;i<pages.length;i++){
         if(pages[i].querySelector('[data-blank-cover]')) continue; // cover-only != file
-        var t=(pages[i].innerText||'')
+        var t=(pages[i].textContent||'')
           .replace(/Start typing here[^\n]*/g,'').replace(/এখানে লেখা শুরু করো[^\n]*/g,'')
           .replace(/অথবা বাম পাশে AI-কে বলো[^\n]*/g,'')
           .replace(/Created by Tamim Hossen Emon|Department of Statistics and Data Science|Session:\s*2025-2026|Islamic University,?\s*Kushtia|Page \d+ of \d+|পৃষ্ঠা [\d০-৯]+ \/ [\d০-৯]+/g,'')
           .trim();
-        if(t.length>0) return true;
-        if(pages[i].querySelector('img,table,svg,canvas')) return true;
+        if(t.length>0) { _hasFileCache={key:key,value:true}; _hasFileDirty=false; return true; }
+        if(pages[i].querySelector('img,table,svg,canvas')) { _hasFileCache={key:key,value:true}; _hasFileDirty=false; return true; }
       }
       if (typeof TAB_MANAGER!=='undefined' && typeof _tabHasGeneratedContent==='function') {
         var tab=(TAB_MANAGER.tabs||[]).find(function(t){return t.id===TAB_MANAGER.activeId;});
-        if(tab && _tabHasGeneratedContent(tab).hasContent) return true;
+        if(tab && _tabHasGeneratedContent(tab).hasContent) { _hasFileCache={key:key,value:true}; _hasFileDirty=false; return true; }
       }
+      _hasFileCache={key:key,value:false}; _hasFileDirty=false;
     } catch(e){}
     return false;
   }
@@ -2004,8 +2013,31 @@ window.paperlySyncModeToggle = function () {
     if (window.MutationObserver && target) {
       // ফাইল তৈরি হয়ে গেলে generation-এর প্রতিটা বদলে scan করার দরকার নেই;
       // click/resize/ধীর fallback-ই যথেষ্ট (নতুন ফাইল/মোছা ওখানেই ধরা পড়ে)।
-      new MutationObserver(function () { if (!window.__paperlyHeaderMade) soon(); })
-        .observe(target, { childList: true, subtree: true, characterData: true });
+      new MutationObserver(function (records) {
+        // Ignore our own bookkeeping (caret markers, page footers, page
+        // element style/class from fit/normalize): they never change
+        // whether a file exists, and they fire on every reflow.
+        var real = false;
+        for (var i = 0; i < records.length; i++) {
+          var r = records[i], t = r.target;
+          var el = t && t.nodeType === 1 ? t : (t && t.parentElement);
+          if (!el) continue;
+          if (el.classList && el.classList.contains('doc-page-canvas') && r.type === 'attributes') continue;
+          if (el.closest && el.closest('.page-footer-number')) continue;
+          if (el.id && el.id.indexOf('caret-marker-') === 0) continue;
+          if (r.type === 'childList') {
+            var nodes = [].concat([].slice.call(r.addedNodes || []), [].slice.call(r.removedNodes || []));
+            if (nodes.length && nodes.every(function (n) {
+              return n.nodeType === 1 && ((n.id && n.id.indexOf('caret-marker-') === 0) ||
+                (n.classList && n.classList.contains('page-footer-number')));
+            })) continue;
+          }
+          real = true; break;
+        }
+        if (!real) return;
+        _hasFileDirty = true;
+        soon();
+      }).observe(target, { childList: true, subtree: true, characterData: true });
     }
     window.addEventListener('resize', soon);
     document.addEventListener('click', function () { setTimeout(sync, 350); });

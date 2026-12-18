@@ -8024,6 +8024,16 @@ window._updateLivePageNumberFromCurrentDocument = _updateLivePageNumberFromCurre
   function start() {
     if (!document.body) return;
     new MutationObserver(function (muts) {
+      // Not dark: nothing to tag. Only a theme-class flip on html/body can
+      // change that, so typing records are dropped immediately.
+      if (!isDark()) {
+        var themeFlip = false;
+        for (var ti = 0; ti < muts.length; ti++) {
+          var tt = muts[ti].target;
+          if (tt === document.documentElement || tt === document.body) { themeFlip = true; break; }
+        }
+        if (!themeFlip) return;
+      }
       var hit = false;
       for (var i = 0; i < muts.length; i++) {
         if (needFull) break; // everything gets rescanned anyway
@@ -8038,6 +8048,14 @@ window._updateLivePageNumberFromCurrentDocument = _updateLivePageNumberFromCurre
           // (the screen-fit does this for every page) and page-number footer updates never matter.
           if (m.type === 'attributes' && el === pg) continue;
           if (el.closest('.page-footer-number')) continue;
+          if (el.id && el.id.indexOf('caret-marker-') === 0) continue;
+          if (m.type === 'childList') {
+            var nodes = [].concat([].slice.call(m.addedNodes || []), [].slice.call(m.removedNodes || []));
+            if (nodes.length && nodes.every(function (n) {
+              return n.nodeType === 1 && ((n.id && n.id.indexOf('caret-marker-') === 0) ||
+                (n.classList && n.classList.contains('page-footer-number')));
+            })) continue;
+          }
           pendingPages.add(pg); hit = true; continue;
         }
         if (m.type === 'childList' && el.querySelector && el.querySelector('.doc-page-canvas')) {

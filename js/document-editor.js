@@ -48,7 +48,7 @@ const chatHistoryArea = document.getElementById('chat-history');
 // ============================================================
 function forceCursorRepaint() {
   if (!docContainer) return;
-  const pages = docContainer.querySelectorAll('.doc-page-canvas');
+  const pages = _getPages();
   if (!pages.length) return;
   const containerRect = docContainer.getBoundingClientRect();
   const visTop = containerRect.top;
@@ -338,7 +338,7 @@ function _perfProgress(done, total) {
   st.textContent = `
     html.perf-cv-on #document-view-container > .doc-page-canvas {
       content-visibility: auto;
-      contain-intrinsic-size: ${EDITOR_A4_WIDTH}px ${EDITOR_A4_HEIGHT}px;
+      contain-intrinsic-size: ${EDITOR_A4_WIDTH}px var(--page-intrinsic-h, ${EDITOR_A4_HEIGHT}px);
     }
     @media print {
       html.perf-cv-on #document-view-container > .doc-page-canvas { content-visibility: visible; }
@@ -361,19 +361,26 @@ window.__setEditorVirtualRender = function(on) {
       overflow-anchor: none;
       transition: none !important;
     }
-    #document-view-container .doc-page-canvas,
-    #document-view-container .doc-page-canvas[class*="pdf-format-"] {
-      border-radius: 0 !important;
+    /* Real-paper surface (visual only): the edge is a shadow ring, never a
+       border, so content-box metrics / pagination / export are untouched.
+       Page background is NOT set here: Background toggle + format themes
+       keep owning it. */
+    #document-view-container > .doc-page-canvas,
+    #document-view-container > .doc-page-canvas[class*="pdf-format-"] {
+      border-radius: 2px !important;
       border: 0 !important;
-      outline: none;
-      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.20) !important;
+      outline: none !important;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.07),
+                  0 1px 2px rgba(15, 23, 42, 0.08),
+                  0 4px 14px rgba(15, 23, 42, 0.09),
+                  0 16px 36px -16px rgba(15, 23, 42, 0.22) !important;
     }
-    body.photocopy-mode #document-view-container .doc-page-canvas {
-      box-shadow: 0 0 0 1px #000 !important;
+    body.photocopy-mode #document-view-container > .doc-page-canvas {
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55) !important;
     }
-    #document-view-container .doc-page-canvas::before,
-    #document-view-container .doc-page-canvas::after {
-      border-radius: 0 !important;
+    #document-view-container > .doc-page-canvas:focus,
+    #document-view-container > .doc-page-canvas:focus-visible {
+      outline: none !important;
     }
     .doc-page-canvas.pdf-export-measure-page {
       border: 0 !important;
@@ -480,7 +487,7 @@ async function _perfPreRenderMath(tempSource, runId) {
 
 // ---- Diagram fix-ups after pagination, page by page, in slices ----
 async function _perfPostProcessPages(runId) {
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = Array.from(_getPages());
   const hasEnforce = typeof enforceDiagramVisualStyles === 'function';
   const hasFit = typeof autoFitDiagramTextToNodes === 'function';
   if (pages.length <= PERF.BIG_DOC_PAGES) {
@@ -776,6 +783,7 @@ function _settleOverflowingPages() {
 
 function _reflowAfterStyleChange() {
   if (!docContainer) return;
+  if (typeof _imeComposing !== 'undefined' && _imeComposing) { scheduleReflow(); return; }
   const marker = saveCaretPosition();
   try {
     _flowUntilStable(6);
@@ -826,9 +834,9 @@ async function _paginateNodesSliced(nodes, firstPage, createdPages, contentFits,
 }
 
 function _syncVirtualRender() {
-  const n = docContainer ? docContainer.querySelectorAll(':scope > .doc-page-canvas').length : 0;
+  const n = docContainer ? _getPages().length : 0;
   document.documentElement.classList.toggle('perf-cv-on',
-    n > 40 && !document.documentElement.classList.contains('perf-no-cv'));
+    n > 14 && !document.documentElement.classList.contains('perf-no-cv'));
 }
 
 // Font loadingdone debounce: reschedule while busy/suppressed (never drop),
@@ -841,7 +849,8 @@ if (document.fonts && document.fonts.addEventListener && !window.__fontSettleBou
       const wait = _suppressFontSettleUntil - Date.now();
       if (wait > 0) { _fontSettleTimer = setTimeout(_fontSettleRun, wait + 50); return; }
       if (!docContainer) return;
-      if (_slicingDepth > 0 || _renderInFlight > 0 || _paginationActiveCount > 0) {
+      if (_slicingDepth > 0 || _renderInFlight > 0 || _paginationActiveCount > 0 ||
+          (typeof _imeComposing !== 'undefined' && _imeComposing)) {
         _fontSettleTimer = setTimeout(_fontSettleRun, 400); return;
       }
       _enterPagination();
@@ -1078,17 +1087,53 @@ function _restoreCaretOffset(info) {
 const _pageHtmlCache = new WeakMap();
 let _pageCacheObserver = null;
 
+// Cached page list: per-keystroke paths must not re-query the whole document.
+// Invalidated when pages are added/removed (observer below + createNewPageAfter);
+// cheap connectedness check guards against a stale list after a rebuild.
+let _pagesCache = null;
+let _pagesCacheChildCount = -1;
+let _pagesStructureDirty = true;
+function _getPages() {
+  if (!docContainer) return [];
+  const c = _pagesCache;
+  // childElementCount catches synchronous page add/remove before the
+  // MutationObserver microtask runs, so the cache can never go stale mid-flow.
+  if (c && docContainer.childElementCount === _pagesCacheChildCount &&
+      (!c.length || (c[0].isConnected && c[c.length - 1].isConnected &&
+                     c[0].parentNode === docContainer))) return c;
+  _pagesCache = Array.from(docContainer.querySelectorAll(':scope > .doc-page-canvas'));
+  _pagesCacheChildCount = docContainer.childElementCount;
+  return _pagesCache;
+}
+function _invalidatePagesCache() { _pagesCache = null; _pagesStructureDirty = true; }
+const _isCaretMarker = (n) => !!n && n.nodeType === 1 && typeof n.id === 'string' &&
+  n.id.indexOf('caret-marker-') === 0;
+const _isFooterNode = (n) => !!n && n.nodeType === 1 && n.classList &&
+  n.classList.contains('page-footer-number');
+
 function _perfInvalidateFromRecords(records) {
   for (const r of records) {
     const t = r.target;
     if (t === docContainer) {
-      if (r.type === 'childList' && !_loadState.suppress && _paginationActiveCount === 0 && _renderInFlight === 0) _loadState.dirty = true;
+      if (r.type === 'childList') {
+        const nodes = [...(r.addedNodes || []), ...(r.removedNodes || [])];
+        if (nodes.some(n => n.nodeType === 1 && n.classList && n.classList.contains('doc-page-canvas'))) {
+          _invalidatePagesCache();
+        }
+        if (!_loadState.suppress && _paginationActiveCount === 0 && _renderInFlight === 0) _loadState.dirty = true;
+      }
       continue;
+    }
+    // Marker / footer churn is our own bookkeeping, never a content edit.
+    if (_isCaretMarker(t) || _isFooterNode(t)) continue;
+    if (r.type === 'childList') {
+      const nodes = [...(r.addedNodes || []), ...(r.removedNodes || [])];
+      if (nodes.length && nodes.every(n => _isCaretMarker(n) || _isFooterNode(n))) continue;
     }
     if (!t) continue;
     const el = t.nodeType === 1 ? t : t.parentElement;
     if (!el || !el.closest) continue;
-    if (el.closest('.page-footer-number')) continue;
+    if (el.closest('.page-footer-number') || el.closest('[id^="caret-marker-"]')) continue;
     const page = el.closest('.doc-page-canvas');
     if (!page) continue;
     if (r.type === 'attributes' && el === page) continue;
@@ -1100,7 +1145,11 @@ function _perfInvalidateFromRecords(records) {
 
 if (docContainer && typeof MutationObserver === 'function') {
   _pageCacheObserver = new MutationObserver(_perfInvalidateFromRecords);
-  _pageCacheObserver.observe(docContainer, { childList: true, subtree: true, characterData: true, attributes: true });
+  _pageCacheObserver.observe(docContainer, {
+    childList: true, subtree: true, characterData: true, attributes: true,
+    attributeFilter: ['style', 'class', 'src', 'href', 'data-hard-break', 'data-oversized',
+      'data-split-cont', 'data-blank-cover', 'colspan', 'rowspan', 'start']
+  });
 }
 
 // ---- Dirty pages (typing) ----
@@ -1156,14 +1205,37 @@ function _stripIds(root, includeSelf) {
   if (root.querySelectorAll) root.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
   return root;
 }
+const _EXAM_SEL = '.quiz-container,.cq-container,.block-exam-page,.exam-header-block,.omr-sheet-page';
 function _syncExamDocumentClass(root) {
   try {
     if (!document.body) return false;
     const scope = root && root.querySelector ? root : docContainer;
-    const has = !!(scope && scope.querySelector && scope.querySelector('.quiz-container,.cq-container,.block-exam-page,.exam-header-block,.omr-sheet-page'));
+    const has = !!(scope && scope.querySelector && scope.querySelector(_EXAM_SEL));
     document.body.classList.toggle('exam-document', has);
+    if (scope === docContainer && docContainer) {
+      _getPages().forEach(pg => {
+        if (pg.querySelector(_EXAM_SEL)) pg.dataset.examPage = '1';
+        else delete pg.dataset.examPage;
+      });
+    }
     return has;
   } catch (_) { return false; }
+}
+// Typing path: only touched pages are inspected (no whole-document scan).
+function _syncExamDocumentClassScoped(touched) {
+  try {
+    if (!document.body || !touched || !touched.length) return;
+    let changed = false;
+    touched.forEach(pg => {
+      if (!pg || !pg.isConnected || !pg.querySelector) return;
+      const has = !!pg.querySelector(_EXAM_SEL);
+      if (has && !pg.dataset.examPage) { pg.dataset.examPage = '1'; changed = true; }
+      else if (!has && pg.dataset.examPage) { delete pg.dataset.examPage; changed = true; }
+    });
+    if (!changed) return;
+    document.body.classList.toggle('exam-document',
+      _getPages().some(pg => pg.dataset.examPage === '1'));
+  } catch (_) { /* cosmetic class only */ }
 }
 function _elementHasVisualContent(el) {
   if (!el) return false;
@@ -1232,7 +1304,7 @@ function pageHasContent(page) {
 
 function _fillBlankSolePageWithCoverPlaceholder() {
   if (!docContainer) return;
-  const pages = docContainer.querySelectorAll('.doc-page-canvas');
+  const pages = _getPages();
   if (pages.length !== 1) return;
   const page = pages[0];
   if (pageHasContent(page)) return;
@@ -1246,23 +1318,45 @@ function _fillBlankSolePageWithCoverPlaceholder() {
   if (typeof updatePageFooters === 'function') updatePageFooters();
 }
 
-function _removeEmptyEditorPages() {
-  if (!docContainer) return;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
-  if (!pages.length) return;
-  const allEmpty = pages.every(page => !pageHasContent(page));
-  const empties = pages.filter(page => !pageHasContent(page) && !_pageIsActive(page) && !(page.dataset && page.dataset.hardBreak) && !page.querySelector('[data-blank-cover]'));
-  const removable = allEmpty ? empties.filter(p => p !== pages[0]) : empties;
+function _removeEmptyEditorPages(candidates) {
+  if (!docContainer) return 0;
+  const pages = _getPages();
+  if (!pages.length) return 0;
+  const scoped = Array.isArray(candidates) && candidates.length > 0;
+  const pool = scoped
+    ? Array.from(new Set(candidates)).filter(pg => pg && pg.isConnected)
+    : pages;
+  let removable;
+  if (scoped) {
+    removable = pool.filter(page => pages.length > 1 && page !== pages[0] &&
+      !pageHasContent(page) && !_pageIsActive(page) &&
+      !(page.dataset && page.dataset.hardBreak) && !page.querySelector('[data-blank-cover]'));
+    // Sole remaining content page emptied by typing: keep it (cover refill).
+    if (removable.length && removable.length >= pages.length - 1 &&
+        pages.every(pg => !pageHasContent(pg))) {
+      removable = removable.filter(pg => pg !== pages[0]);
+    }
+  } else {
+    const allEmpty = pages.every(page => !pageHasContent(page));
+    const empties = pages.filter(page => !pageHasContent(page) && !_pageIsActive(page) && !(page.dataset && page.dataset.hardBreak) && !page.querySelector('[data-blank-cover]'));
+    removable = allEmpty ? empties.filter(pg => pg !== pages[0]) : empties;
+  }
   removable.forEach(page => page.parentNode && page.parentNode.removeChild(page));
-  if (typeof updatePageFooters === 'function') updatePageFooters();
+  if (removable.length) {
+    _invalidatePagesCache();
+    if (typeof updatePageFooters === 'function') updatePageFooters();
+  }
+  return removable.length;
 }
 
 let _lastEmptyRemovalToastAt = 0;
-function _removeTrailingEmptyPages() {
-  if (!docContainer) return;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
-  if (pages.length <= 1) return;
-
+function _removeTrailingEmptyPages(scopePages) {
+  if (!docContainer) return 0;
+  const pages = _getPages();
+  if (pages.length <= 1) return 0;
+  // Typing path: only bother when the tail was touched / structure changed.
+  if (Array.isArray(scopePages) && scopePages.length &&
+      !_pagesStructureDirty && !scopePages.includes(pages[pages.length - 1])) return 0;
   let removedCount = 0;
   for (let i = pages.length - 1; i > 0; i--) {
     const page = pages[i];
@@ -1270,8 +1364,8 @@ function _removeTrailingEmptyPages() {
     page.remove();
     removedCount++;
   }
-
   if (removedCount > 0) {
+    _invalidatePagesCache();
     updatePageFooters();
     const now = Date.now();
     if (now - _lastEmptyRemovalToastAt > 500 && typeof displayToastNotification === 'function') {
@@ -1279,25 +1373,60 @@ function _removeTrailingEmptyPages() {
       _lastEmptyRemovalToastAt = now;
     }
   }
+  return removedCount;
 }
 
 // ===== HISTORY (Undo/Redo) =====
+// Entries are {html, caret, scrollTop, scrollLeft, ts} (plain strings from
+// older saved tabs still work). Typing bursts coalesce in
+// debouncedAutoSaveAndPaginate (800 ms idle / word boundary / 5 s max);
+// a held Ctrl+Z collects steps and repaginates ONCE for the whole batch.
+function _histHtml(entry) {
+  return typeof entry === 'string' ? entry : (entry && entry.html) || '';
+}
 const HISTORY = {
   undoStack: [],
   redoStack: [],
   maxSize: 30,
+  _gen: 0,              // bumped on undo/redo: stale save retries abort
+  _applying: false,     // true while an undo/redo repagination is in flight
+  _pendingNet: 0,       // -n undo steps / +n redo steps waiting to flush
+  _pendingTimer: null,
+  _pendingSince: 0,
+  _pendingWaiters: [],
+
+  _snapshot(html) {
+    let caret = null, scrollTop = null, scrollLeft = null;
+    try { const c = _saveCaretOffset(); caret = c ? c.offset : null; } catch (_) {}
+    try { const el = _getScrollEl(); scrollTop = el.scrollTop; scrollLeft = el.scrollLeft; } catch (_) {}
+    return { html, caret, scrollTop, scrollLeft, ts: Date.now() };
+  },
 
   saveState() {
+    if (this._applying) return;   // never snapshot the state undo is leaving
     if (_slicingDepth > 0 || _paginationActiveCount > 0) {
       if (!this._saveRetry) {
-        this._saveRetry = setTimeout(() => { this._saveRetry = null; this.saveState(); }, 400);
+        const gen = this._gen;
+        this._saveRetry = setTimeout(() => {
+          this._saveRetry = null;
+          if (gen !== this._gen || this._applying) return;  // undo happened meanwhile
+          this.saveState();
+        }, 400);
       }
       return;
     }
     const currentHTML = getCanvasSnapshotHTML();
     if (!currentHTML && _renderInFlight > 0 && this.undoStack.length > 0) return;
-    if (this.undoStack.length > 0 && this.undoStack[this.undoStack.length - 1] === currentHTML) return;
-    this.undoStack.push(currentHTML);
+    const top = this.undoStack[this.undoStack.length - 1];
+    if (top !== undefined && _histHtml(top) === currentHTML) {
+      // Same content: refresh caret/scroll so undo lands where the user is.
+      if (top && typeof top === 'object') {
+        const snap = this._snapshot(currentHTML);
+        top.caret = snap.caret; top.scrollTop = snap.scrollTop; top.scrollLeft = snap.scrollLeft;
+      }
+      return;
+    }
+    this.undoStack.push(this._snapshot(currentHTML));
     const _limit = currentHTML.length > 3000000 ? 3 : currentHTML.length > 800000 ? 8 : this.maxSize;
     while (this.undoStack.length > _limit) this.undoStack.shift();
     this.redoStack = [];
@@ -1311,46 +1440,95 @@ const HISTORY = {
     if (_autoSavePending) {
       clearTimeout(autoSaveTimer);
       _autoSavePending = false;
+      _autoSaveBurstStart = 0;
       this.saveState();
     }
   },
 
-  // Serialised: a held Ctrl+Z used to start overlapping setDocumentHTMLAndPaginate() runs.
-  undo() { return this._enqueue(() => this._undoImpl()); },
-  redo() { return this._enqueue(() => this._redoImpl()); },
-  _enqueue(fn) {
-    const run = (this._queue || Promise.resolve()).then(fn).catch(err => console.warn('[history]', err));
-    this._queue = run;
-    return run;
+  undo() { return this._request(-1); },
+  redo() { return this._request(1); },
+  _request(dir) {
+    this._pendingNet += dir;
+    const promise = new Promise(resolve => this._pendingWaiters.push(resolve));
+    const now = Date.now();
+    if (!this._pendingSince) this._pendingSince = now;
+    clearTimeout(this._pendingTimer);
+    // Collect a held-key burst (repeats every ~30 ms) into one repagination;
+    // maxWait 600 ms so a long hold still steps visibly.
+    const wait = Math.max(0, Math.min(90, this._pendingSince + 600 - now));
+    this._pendingTimer = setTimeout(() => this._flushHistory(), wait);
+    return promise;
   },
 
-  async _undoImpl() {
-    this._flushPendingSave();
-    if (this.undoStack.length <= 1) {
-      if (typeof displayToastNotification === 'function') displayToastNotification("ℹ আগের অবস্থায় ফেরার কিছু নেই।");
+  async _flushHistory() {
+    if (this._applying) {           // collect the next batch meanwhile
+      clearTimeout(this._pendingTimer);
+      this._pendingTimer = setTimeout(() => this._flushHistory(), 120);
       return;
     }
-    const currentState = this.undoStack.pop();
-    this.redoStack.push(currentState);
-    const previousState = this.undoStack[this.undoStack.length - 1];
-    await setDocumentHTMLAndPaginate(previousState, false);
-    if (typeof displayToastNotification === 'function') displayToastNotification("↶ আগের অবস্থায় ফেরানো হলো");
-    if (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER.activeId) {
-      TAB_MANAGER._persist();
+    const net = this._pendingNet;
+    const waiters = this._pendingWaiters;
+    this._pendingNet = 0; this._pendingWaiters = []; this._pendingSince = 0;
+    this._pendingTimer = null;
+    if (!net) { waiters.forEach(r => r()); return; }
+    this._applying = true;
+    this._gen++;
+    try {
+      if (net < 0) this._flushPendingSaveForce();
+      let target = null, moved = 0;
+      if (net < 0) {
+        let steps = Math.min(-net, Math.max(0, this.undoStack.length - 1));
+        while (steps-- > 0) { this.redoStack.push(this.undoStack.pop()); moved++; }
+        target = this.undoStack[this.undoStack.length - 1];
+        if (!moved && typeof displayToastNotification === 'function') {
+          displayToastNotification("ℹ আগের অবস্থায় ফেরার কিছু নেই।");
+        }
+      } else {
+        let steps = Math.min(net, this.redoStack.length);
+        while (steps-- > 0) { this.undoStack.push(this.redoStack.pop()); moved++; }
+        target = this.undoStack[this.undoStack.length - 1];
+        if (!moved && typeof displayToastNotification === 'function') {
+          displayToastNotification("ℹ আবার করার কিছু নেই।");
+        }
+      }
+      if (moved && target !== undefined) {
+        await setDocumentHTMLAndPaginate(_histHtml(target), false);
+        this._restoreSnapshotView(target);
+        if (typeof displayToastNotification === 'function') {
+          displayToastNotification(net < 0 ? "↶ আগের অবস্থায় ফেরানো হলো" : "↷ আবার করা হলো");
+        }
+        if (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER.activeId) TAB_MANAGER._persist();
+      }
+    } catch (err) {
+      console.warn('[history]', err);
+    } finally {
+      this._applying = false;
+      waiters.forEach(r => r());
+      if (this._pendingNet) this._flushHistory();
     }
   },
 
-  async _redoImpl() {
-    if (this.redoStack.length === 0) {
-      if (typeof displayToastNotification === 'function') displayToastNotification("ℹ আবার করার কিছু নেই।");
-      return;
-    }
-    const nextState = this.redoStack.pop();
-    this.undoStack.push(nextState);
-    await setDocumentHTMLAndPaginate(nextState, false);
-    if (typeof displayToastNotification === 'function') displayToastNotification("↷ আবার করা হলো");
-    if (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER.activeId) {
-      TAB_MANAGER._persist();
+  // _flushPendingSave calls saveState, which the _applying guard would block;
+  // during undo we DO want the pending typing burst captured first.
+  _flushPendingSaveForce() {
+    if (!_autoSavePending) return;
+    clearTimeout(autoSaveTimer);
+    _autoSavePending = false;
+    _autoSaveBurstStart = 0;
+    const was = this._applying;
+    this._applying = false;
+    try { this.saveState(); } finally { this._applying = was; }
+  },
+
+  _restoreSnapshotView(entry) {
+    if (!entry || typeof entry !== 'object') return;
+    try {
+      const el = _getScrollEl();
+      if (typeof entry.scrollTop === 'number') _setScrollInstant(el, entry.scrollTop, entry.scrollLeft);
+    } catch (_) {}
+    if (typeof entry.caret === 'number') {
+      _restoreCaretOffset({ offset: entry.caret });
+      ensureCaretVisible();
     }
   }
 };
@@ -1358,12 +1536,13 @@ window.HISTORY = HISTORY; // tab-manager reads window.HISTORY for per-tab undo/r
 
 // ===== KEYBOARD SHORTCUTS =====
 document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;  // cheap first
+  const k = (e.key || '').toLowerCase();
+  if (k !== 'z' && k !== 'y') return;
   const ae = document.activeElement;
   const tag = ae ? ae.tagName : '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (ae && ae.isContentEditable && !(docContainer && docContainer.contains(ae))) return;
-  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-  const k = (e.key || '').toLowerCase();
   if (k === 'z' && !e.shiftKey) {
     e.preventDefault();
     HISTORY.undo();
@@ -1379,7 +1558,7 @@ function getAllCanvasHTML() {
   if (_activeSourceHTML != null) return _sourceHtmlForExport();   // pagination in flight: DOM is half-built
   if (_pageCacheObserver) _perfInvalidateFromRecords(_pageCacheObserver.takeRecords());
   const parts = [];
-  const pages = docContainer.querySelectorAll('.doc-page-canvas');
+  const pages = _getPages();
   for (const page of pages) {
     if (typeof pageHasContent === 'function' && !pageHasContent(page)) {
       // Preserve intentional blank / cover pages in a multi-page document.
@@ -1405,7 +1584,7 @@ function getCanvasSnapshotHTML() {
   if (_activeSourceHTML != null) return _activeSourceHTML;
   if (_pageCacheObserver) _perfInvalidateFromRecords(_pageCacheObserver.takeRecords());
   const entries = [];
-  docContainer.querySelectorAll('.doc-page-canvas').forEach(page => {
+  _getPages().forEach(page => {
     const has = pageHasContent(page);
     const spacerOnly = !!page.querySelector('.blank-page-spacer') &&
       Array.from(page.childNodes).every(n => n.nodeType !== 1 ||
@@ -1459,7 +1638,7 @@ function _getLeadingCanvasHTML(limitChars = 60000) {
   if (!docContainer) return '';
   const parts = [];
   let len = 0;
-  const pages = docContainer.querySelectorAll('.doc-page-canvas');
+  const pages = _getPages();
   for (const page of pages) {
     if (typeof pageHasContent === 'function' && !pageHasContent(page)) continue;
     const cached = _pageHtmlCache.get(page);
@@ -1585,11 +1764,22 @@ let autoSaveTimer = null;
 let _autoSavePending = false;
 let paginationDebounceTimer = null;
 
-function debouncedAutoSaveAndPaginate() {
-  clearTimeout(autoSaveTimer);
+let _autoSaveBurstStart = 0;
+function debouncedAutoSaveAndPaginate(hint) {
+  // One history snapshot per typing burst: 800 ms idle, a word boundary
+  // after at least a short burst, or 5 s max — whichever comes first.
+  const now = Date.now();
+  if (!_autoSaveBurstStart) _autoSaveBurstStart = now;
   _autoSavePending = true;
-  autoSaveTimer = setTimeout(() => { _autoSavePending = false; HISTORY.saveState(); }, 1200);
-  scheduleReflow();
+  clearTimeout(autoSaveTimer);
+  let delay = Math.min(800, Math.max(0, _autoSaveBurstStart + 5000 - now));
+  if (hint && hint.wordBoundary && now - _autoSaveBurstStart >= 350) delay = 0;
+  autoSaveTimer = setTimeout(() => {
+    _autoSavePending = false;
+    _autoSaveBurstStart = 0;
+    HISTORY.saveState();
+  }, delay);
+  scheduleReflow(hint);
 }
 
 let _imeComposing = false;
@@ -1597,26 +1787,148 @@ let _imeLastActivity = 0;
 if (docContainer) {
   docContainer.addEventListener('compositionstart', () => { _imeComposing = true; _imeLastActivity = Date.now(); }, true);
   docContainer.addEventListener('compositionupdate', () => { _imeLastActivity = Date.now(); }, true);
-  docContainer.addEventListener('compositionend', () => { _imeComposing = false; scheduleReflow(); }, true);
+  docContainer.addEventListener('compositionend', () => {
+    _imeComposing = false;
+    debouncedAutoSaveAndPaginate();
+  }, true);
+  // Composition cancelled by blur without an end event must not wedge reflow.
+  docContainer.addEventListener('focusout', () => {
+    if (_imeComposing && !(document.activeElement && docContainer.contains(document.activeElement))) {
+      _imeComposing = false;
+      scheduleReflow();
+    }
+  }, true);
 }
 
-function scheduleReflow() {
-  clearTimeout(paginationDebounceTimer);
-  if (_paginationActiveCount > 0) {
-    paginationDebounceTimer = setTimeout(() => scheduleReflow(), 300);
-    return;
-  }
-  const _pageCount = docContainer ? docContainer.querySelectorAll('.doc-page-canvas').length : 0;
-  const _delay = _pageCount <= PERF.LOCAL_REFLOW_MIN_PAGES ? 90 : 300;
-  paginationDebounceTimer = setTimeout(() => {
-    if (_imeComposing && Date.now() - _imeLastActivity < 1500) { scheduleReflow(); return; }
-    _imeComposing = false;
-    if (_slicingDepth > 0 || _renderInFlight > 0 || _paginationActiveCount > 0) { scheduleReflow(); return; }
-    reflowDocument(_takeDirtyPages());
-  }, _delay);
+// ---- Reflow lanes -------------------------------------------------------
+// Fast lane: content overflows the page / caret fell below the page — the
+// caret must never sit clipped while typing. rAF + 50 ms throttle,
+// maxWait ~100 ms. Normal lane: 260 ms debounce, maxWait 900 ms (continuous
+// typing can no longer postpone reflow forever).
+let _reflowTimer = null;
+let _reflowFirstAt = 0;
+let _reflowFastTimer = null;
+let _reflowFastFirstAt = 0;
+let _reflowLastRunAt = 0;
+let _reflowCheckRaf = 0;
+
+function _reflowBusy() {
+  return _imeComposing || _slicingDepth > 0 || _renderInFlight > 0 || _paginationActiveCount > 0;
 }
+function _runReflowNow() {
+  clearTimeout(_reflowTimer); _reflowTimer = null;
+  clearTimeout(_reflowFastTimer); _reflowFastTimer = null;
+  _reflowFirstAt = 0; _reflowFastFirstAt = 0;
+  if (_reflowBusy()) { scheduleReflow(); return; }
+  _reflowLastRunAt = Date.now();
+  reflowDocument(_takeDirtyPages());
+}
+function _scheduleFastReflow() {
+  const now = Date.now();
+  if (!_reflowFastFirstAt) _reflowFastFirstAt = now;
+  clearTimeout(_reflowFastTimer);
+  const throttleWait = Math.max(0, _reflowLastRunAt + 50 - now);
+  const maxWait = Math.max(0, _reflowFastFirstAt + 100 - now);
+  const wait = Math.min(throttleWait, maxWait);
+  _reflowFastTimer = setTimeout(() => {
+    _reflowFastTimer = null;
+    requestAnimationFrame(() => _runReflowNow());
+  }, wait);
+}
+function _dirtyPageOverflowsOrCaretBelow() {
+  try {
+    for (const page of _dirtyPages) {
+      if (!page.isConnected) continue;
+      const zoom = parseFloat(page.style.zoom) || 1;
+      if ((page.scrollHeight / zoom) > EDITOR_A4_HEIGHT + 1) return true;
+    }
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && sel.isCollapsed) {
+      const range = sel.getRangeAt(0);
+      const el = range.startContainer.nodeType === 1
+        ? range.startContainer : range.startContainer.parentElement;
+      const page = el && el.closest ? el.closest('.doc-page-canvas') : null;
+      if (page && _dirtyPages.has(page)) {
+        const rects = range.getClientRects();
+        const cr = rects && rects.length ? rects[0] : range.getBoundingClientRect();
+        const pr = page.getBoundingClientRect();
+        const scale = page.offsetHeight ? pr.height / page.offsetHeight : 1;
+        const padB = (typeof PDF_LAYOUT !== 'undefined' && PDF_LAYOUT.padBottom) || 58;
+        if (cr && cr.bottom > pr.bottom - padB * scale + 2) return true;
+      }
+    }
+  } catch (_) { /* fall back to normal lane */ }
+  return false;
+}
+function scheduleReflow(hint) {
+  if (!docContainer) return;
+  if (_imeComposing) return;   // compositionend re-queues reflow + autosave
+  if (hint && hint.fast) { _scheduleFastReflow(); return; }
+  // Overflow / caret-below check once per frame, not per keystroke.
+  if (!_reflowCheckRaf && _dirtyPages.size) {
+    _reflowCheckRaf = requestAnimationFrame(() => {
+      _reflowCheckRaf = 0;
+      if (!_reflowBusy() && _dirtyPageOverflowsOrCaretBelow()) _scheduleFastReflow();
+    });
+  }
+  const now = Date.now();
+  if (!_reflowFirstAt) _reflowFirstAt = now;
+  clearTimeout(_reflowTimer);
+  const delay = Math.max(0, Math.min(260, _reflowFirstAt + 900 - now));
+  _reflowTimer = setTimeout(() => {
+    _reflowTimer = null;
+    if (_reflowBusy()) { _reflowFirstAt = 0; scheduleReflow(); return; }
+    _runReflowNow();
+  }, delay);
+  paginationDebounceTimer = _reflowTimer;   // legacy cancel sites keep working
+}
+window.scheduleReflowFast = () => scheduleReflow({ fast: true });
+
+// Instant programmatic scroll (container itself scrolls smoothly for the user).
+function _setScrollInstant(el, top, left) {
+  if (!el) return;
+  const prev = el.style.scrollBehavior;
+  el.style.scrollBehavior = 'auto';
+  if (typeof top === 'number') el.scrollTop = top;
+  if (typeof left === 'number') el.scrollLeft = left;
+  requestAnimationFrame(() => { el.style.scrollBehavior = prev || ''; });
+}
+
+// Keep the caret on screen (keyboard opening, undo, cross-page moves).
+// Minimal adjustment only, and only while focus is really in the editor.
+function ensureCaretVisible() {
+  try {
+    if (!docContainer) return;
+    const ae = document.activeElement;
+    if (!ae || !docContainer.contains(ae)) return;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    if (!docContainer.contains(range.startContainer)) return;
+    const rects = range.getClientRects();
+    const cr = rects && rects.length ? rects[0] : range.getBoundingClientRect();
+    if (!cr || (!cr.height && !cr.width)) return;
+    const box = docContainer.getBoundingClientRect();
+    let viewTop = box.top, viewBottom = box.bottom;
+    if (window.visualViewport) {
+      viewBottom = Math.min(viewBottom,
+        window.visualViewport.offsetTop + window.visualViewport.height);
+      viewTop = Math.max(viewTop, window.visualViewport.offsetTop);
+    }
+    const el = _getScrollEl();
+    if (cr.bottom > viewBottom - 24) {
+      _setScrollInstant(el, el.scrollTop + (cr.bottom - (viewBottom - 72)));
+    } else if (cr.top < viewTop + 16) {
+      _setScrollInstant(el, Math.max(0, el.scrollTop - ((viewTop + 48) - cr.top)));
+    }
+  } catch (_) { /* best effort */ }
+}
+window.ensureCaretVisible = ensureCaretVisible;
 
 let _caretMarkerSeq = 0;
+// Captures marker + caret rect + whether it was on screen + whether focus
+// was in the editor, so restore can keep the caret at the same screen
+// position without stealing focus back (no keyboard pop-back).
 function saveCaretPosition() {
   const selection = window.getSelection();
   if (!selection || !selection.rangeCount) return null;
@@ -1625,7 +1937,23 @@ function saveCaretPosition() {
   const el = c.nodeType === 3 ? c.parentElement : c;
   const activePage = el && el.closest ? el.closest('.doc-page-canvas') : null;
   if (!activePage) return null;
-  const markerId = 'caret-marker-' + Date.now() + '-' + (++_caretMarkerSeq);
+  let rect = null, wasVisible = false;
+  try {
+    const rects = range.getClientRects();
+    const r = rects && rects.length ? rects[0] : range.getBoundingClientRect();
+    if (r && (r.height || r.width)) {
+      rect = { top: r.top, bottom: r.bottom, left: r.left };
+      const box = docContainer.getBoundingClientRect();
+      wasVisible = r.bottom > box.top && r.top < box.bottom;
+    }
+  } catch (_) { /* rect is an optimisation */ }
+  const ae = document.activeElement;
+  const info = {
+    id: 'caret-marker-' + Date.now() + '-' + (++_caretMarkerSeq),
+    rect, wasVisible,
+    focusInEditor: !!(ae && docContainer.contains(ae))
+  };
+  const markerId = info.id;
   // Non-collapsed selection: drop the END marker first so the start offsets stay valid.
   if (!range.collapsed) {
     const endContainer = range.endContainer;
@@ -1645,31 +1973,60 @@ function saveCaretPosition() {
   const r = range.cloneRange();
   r.collapse(true);
   r.insertNode(marker);
-  return markerId;
+  return info;
 }
 
-function restoreCaretPosition(markerId) {
+function restoreCaretPosition(info) {
+  if (!info) return;
+  const markerId = typeof info === 'string' ? info : info.id;
   if (!markerId) return;
   const marker = document.getElementById(markerId);
-  if (!marker) return;
-  const parent = marker.parentNode;
-  const page = marker.closest('.doc-page-canvas');
-  if (page) { try { page.focus({ preventScroll: true }); } catch (_) { page.focus(); } }
   const endMarker = document.getElementById(markerId + '-end');
-  const selection = window.getSelection();
-  const range = document.createRange();
-  range.setStartBefore(marker);
-  if (endMarker) range.setEndBefore(endMarker); else range.collapse(true);
-  selection.removeAllRanges();
-  selection.addRange(range);
-  // end marker first, so the start boundary is not shifted by its removal
-  if (endMarker && endMarker.parentNode) {
-    const endParent = endMarker.parentNode;
-    endParent.removeChild(endMarker);
-    if (endParent.normalize && endParent !== parent) endParent.normalize();
+  try {
+    if (!marker) return;
+    const focusInEditor = typeof info === 'string' ? true : info.focusInEditor;
+    const ae = document.activeElement;
+    const focusStillEditor = !!(ae && docContainer && docContainer.contains(ae));
+    // Focus left the editor (or IME is composing): clean markers, touch
+    // nothing else — restoring would pop the keyboard back up.
+    if ((focusInEditor && !focusStillEditor) || _imeComposing) return;
+    const page = marker.closest('.doc-page-canvas');
+    if (page && focusStillEditor && ae !== page) {
+      try { page.focus({ preventScroll: true }); } catch (_) { page.focus(); }
+    }
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.setStartBefore(marker);
+    if (endMarker) range.setEndBefore(endMarker); else range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    // Keep the caret at the same screen position it had before reflow.
+    const before = typeof info === 'object' ? info.rect : null;
+    if (before && info.wasVisible) {
+      const rects = range.getClientRects();
+      const after = rects && rects.length ? rects[0] : range.getBoundingClientRect();
+      if (after && (after.height || after.width)) {
+        const delta = after.top - before.top;
+        if (Math.abs(delta) > 1) {
+          const el = _getScrollEl();
+          _setScrollInstant(el, el.scrollTop + delta);
+        }
+      } else {
+        ensureCaretVisible();
+      }
+    } else if (info && info.wasVisible) {
+      ensureCaretVisible();
+    }
+  } finally {
+    // Marker cleanup always, even when restore is skipped or throws.
+    [endMarker, marker].forEach(m => {
+      if (m && m.parentNode) {
+        const parent = m.parentNode;
+        parent.removeChild(m);
+        if (parent.normalize) parent.normalize();
+      }
+    });
   }
-  parent.removeChild(marker);
-  if (parent.normalize) parent.normalize();
 }
 
 function _isWholeBlockNodeForPagination(node) {
@@ -1835,6 +2192,8 @@ async function _paginateDocumentHTMLCore(rawHtml, triggerSave = true) {
 
   // Cancel pending timers — a stray reflow mid-pagination would be visible.
   clearTimeout(paginationDebounceTimer);
+  clearTimeout(_reflowTimer); _reflowTimer = null; _reflowFirstAt = 0;
+  clearTimeout(_reflowFastTimer); _reflowFastTimer = null; _reflowFastFirstAt = 0;
   clearTimeout(_styleReflowTimer);
   paginationDebounceTimer = null;
   _styleReflowTimer = null;
@@ -2430,8 +2789,8 @@ function _flowAll() {
   _syncPageMarginCSS();
   document.documentElement.classList.remove('perf-cv-on');
   _flowTouched.clear();
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
-  pages.forEach(resetPageToA4);
+  const pages = Array.from(_getPages());
+  _normalizePages(pages);
   const ctx = { moved: new WeakSet() };
   let total = 0, page = pages[0], guard = 0;
   while (page && guard++ < 40000) {
@@ -2443,21 +2802,32 @@ function _flowAll() {
 }
 
 // Only the pages that were edited (typing) and whatever they ripple into.
-function _flowRange(dirty) {
+// budgetMs (typing path): stop between pages once the budget is spent and
+// leave the resume page in _flowResumePage; the caller re-queues it on the
+// fast lane, so a long ripple never blocks a frame for its whole length.
+let _flowResumePage = null;
+function _flowRange(dirty, budgetMs) {
   _flowTouched.clear();
-  const all = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  _flowResumePage = null;
+  const all = _getPages();
   const set = new Set(dirty);
-  const idxs = all.map((p, i) => set.has(p) ? i : -1).filter(i => i >= 0);
+  const idxs = all.map((pg, i) => set.has(pg) ? i : -1).filter(i => i >= 0);
   if (!idxs.length) return 0;
   const lastDirty = all[idxs[idxs.length - 1]];
   const ctx = { moved: new WeakSet() };
+  const deadline = budgetMs ? performance.now() + budgetMs : 0;
   let page = all[Math.max(0, idxs[0] - 1)], total = 0, passed = false, guard = 0;
   while (page && guard++ < 40000) {
     const n = _flowProcessPage(page, ctx);
     total += n;
     if (page === lastDirty) passed = true;
+    const next = _nextEditorPage(page);
     if (passed && n === 0) break;
-    page = _nextEditorPage(page);
+    if (deadline && next && performance.now() > deadline) {
+      _flowResumePage = next;
+      break;
+    }
+    page = next;
   }
   return total;
 }
@@ -3064,6 +3434,8 @@ async function _paginateDocumentCanvasAsyncCoreImpl(rawHtml, triggerSave, scratc
 
   // Cancel pending timers — a stray reflow mid-pagination would be visible.
   clearTimeout(paginationDebounceTimer);
+  clearTimeout(_reflowTimer); _reflowTimer = null; _reflowFirstAt = 0;
+  clearTimeout(_reflowFastTimer); _reflowFastTimer = null; _reflowFastFirstAt = 0;
   clearTimeout(_styleReflowTimer);
   paginationDebounceTimer = null;
   _styleReflowTimer = null;
@@ -3212,21 +3584,92 @@ function _pgCaretFromPoint(x, y) {
   return null;
 }
 
-function _pgOnEdgeLine(sel, dir) {
+function _pgContentChildren(page) {
+  return Array.from(page.children).filter(c => !c.classList.contains('page-footer-number'));
+}
+function _pgBlockOf(page, node) {
+  let el = node && node.nodeType === 1 ? node : (node && node.parentElement);
+  while (el && el.parentElement !== page) el = el.parentElement;
+  return el && el.parentElement === page ? el : null;
+}
+// Is the caret on the first (dir<0) / last (dir>0) visual line of the page?
+// Rects only — selection.modify() moved the real selection as a side effect.
+function _pgOnEdgeLine(page, range, dir) {
   try {
-    if (!sel || !sel.rangeCount || typeof sel.modify !== 'function') return null;
-    const r0 = sel.getRangeAt(0).cloneRange();
-    const rect0 = _pgRectOfRange(r0);
-    sel.modify('move', dir < 0 ? 'backward' : 'forward', 'line');
-    const r1 = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
-    const rect1 = _pgRectOfRange(r1);
-    sel.removeAllRanges();
-    sel.addRange(r0);
-    if (!rect0 || !rect1) return null;
-    const h = Math.max(rect0.height || 0, 8);
-    const moved = dir < 0 ? (rect0.top - rect1.top) : (rect1.top - rect0.top);
-    return moved < h * 0.5;
-  } catch (_) { return null; }
+    if (!page || !range) return false;
+    const kids = _pgContentChildren(page);
+    if (!kids.length) return true;
+    const block = _pgBlockOf(page, range.startContainer);
+    const edgeBlock = dir < 0 ? kids[0] : kids[kids.length - 1];
+    if (block && block !== edgeBlock) return false;
+    const caret = _pgRectOfRange(range);
+    if (!caret) return false;
+    const blockRange = document.createRange();
+    blockRange.selectNodeContents(edgeBlock);
+    const rects = blockRange.getClientRects();
+    if (!rects || !rects.length) return true;
+    const edgeRect = dir < 0 ? rects[0] : rects[rects.length - 1];
+    const h = Math.max(caret.height || 0, edgeRect.height || 0, 8);
+    return Math.abs(caret.top - edgeRect.top) < h * 0.6;
+  } catch (_) { return false; }
+}
+function _pgCaretAtPageStart(page, range) {
+  try {
+    const pre = document.createRange();
+    pre.selectNodeContents(page);
+    pre.setEnd(range.startContainer, range.startOffset);
+    if (pre.toString().replace(/[\s\u200b\u00a0]/g, '') !== '') return false;
+    const frag = pre.cloneContents();
+    return !(frag.querySelector &&
+      frag.querySelector('img,svg,canvas,hr,video,iframe,.katex,.katex-eq'));
+  } catch (_) { return false; }
+}
+function _pgRangeAt(page, where, x) {
+  const footer = page.querySelector(':scope > .page-footer-number');
+  const base = document.createRange();
+  base.selectNodeContents(page);
+  if (where === 'start') base.collapse(true);
+  else if (footer) { base.setStartBefore(footer); base.setEndBefore(footer); }
+  else base.collapse(false);
+  if (typeof x === 'number' && isFinite(x)) {
+    const content = _pgContentChildren(page);
+    const el = where === 'start' ? content[0] : content[content.length - 1];
+    if (el) {
+      const rr = el.getBoundingClientRect();
+      const y = where === 'start' ? rr.top + 6 : rr.bottom - 6;
+      const hit = _pgCaretFromPoint(x, y);
+      if (hit && page.contains(hit.startContainer) &&
+          !(footer && footer.contains(hit.startContainer))) return hit;
+    }
+  }
+  return base;
+}
+// Extend the existing selection anchor to a point on another page.
+function _pgExtendTo(page, where, x) {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || typeof sel.extend !== 'function') return false;
+  const target = _pgRangeAt(page, where, x);
+  try { page.focus({ preventScroll: true }); } catch (_) { page.focus(); }
+  try {
+    sel.extend(target.startContainer, target.startOffset);
+    ensureCaretVisible();
+    return true;
+  } catch (_) { return false; }
+}
+function _pgSelectAllDocument() {
+  const pages = _getPages();
+  if (!pages.length) return false;
+  const first = pages[0], last = pages[pages.length - 1];
+  const range = document.createRange();
+  range.selectNodeContents(first);
+  const footer = last.querySelector(':scope > .page-footer-number');
+  if (footer) range.setEndBefore(footer);
+  else range.setEnd(last, last.childNodes.length);
+  try { first.focus({ preventScroll: true }); } catch (_) { first.focus(); }
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  return true;
 }
 
 function _pgCaretAtPageEnd(page, range) {
@@ -3242,119 +3685,338 @@ function _pgCaretAtPageEnd(page, range) {
 }
 
 function _pgPlaceCaret(page, where, x) {
-  if (!page) return;
+  if (!page) return null;
   try { page.focus({ preventScroll: true }); } catch (_) { page.focus(); }
+  const target = _pgRangeAt(page, where, x);
   const sel = window.getSelection();
-  const footer = page.querySelector(':scope > .page-footer-number');
-  const base = document.createRange();
-  base.selectNodeContents(page);
-  if (where === 'start') {
-    base.collapse(true);
-  } else if (footer) {
-    base.setStartBefore(footer);
-    base.setEndBefore(footer);
-  } else {
-    base.collapse(false);
-  }
-  let target = base;
-  if (typeof x === 'number' && isFinite(x)) {
-    const content = Array.from(page.children).filter(c => !c.classList.contains('page-footer-number'));
-    const el = where === 'start' ? content[0] : content[content.length - 1];
-    if (el) {
-      const rr = el.getBoundingClientRect();
-      const y = where === 'start' ? rr.top + 6 : rr.bottom - 6;
-      const hit = _pgCaretFromPoint(x, y);
-      if (hit && page.contains(hit.startContainer) && !(footer && footer.contains(hit.startContainer))) target = hit;
-    }
-  }
   sel.removeAllRanges();
   sel.addRange(target);
-  const anchorEl = target.startContainer && target.startContainer.nodeType === 1
-    ? target.startContainer : (target.startContainer && target.startContainer.parentElement);
-  if (anchorEl && anchorEl.scrollIntoView) anchorEl.scrollIntoView({ block: 'nearest' });
+  ensureCaretVisible();
+  return target;
 }
 
 function handlePageKeydown(e) {
-  if (!docContainer) return;
-  if (e.isComposing) return;
+  if (!docContainer || e.isComposing) return;
+  const key = e.key;
+  // Cheap early return: ordinary typing never touches selection/pages.
+  const interesting = key === 'Backspace' || key === 'Delete' ||
+    key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight' ||
+    ((e.ctrlKey || e.metaKey) && (key === 'a' || key === 'A'));
+  if (!interesting) return;
   const page = e.currentTarget;
   const selection = window.getSelection();
   if (!selection.rangeCount) return;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = _getPages();
   const pageIndex = pages.indexOf(page);
+  if (pageIndex < 0) return;
+  const range = selection.getRangeAt(0);
+  if (!page.contains(range.startContainer)) return;
 
-  const _upFallback = e.key === 'ArrowUp' && typeof selection.modify !== 'function';
-  if ((e.key === 'Backspace' || e.key === 'ArrowLeft' || _upFallback) && !e.shiftKey && selection.isCollapsed) {
-    const range = selection.getRangeAt(0);
-    const preCaretRange = range.cloneRange();
-    preCaretRange.selectNodeContents(page);
-    preCaretRange.setEnd(range.endContainer, range.endOffset);
-    const preVisual = preCaretRange.cloneContents().querySelector &&
-      preCaretRange.cloneContents().querySelector('img,svg,canvas,hr,video,iframe,.katex,.katex-eq');
-    if (preCaretRange.toString().trim() === '' && !preVisual) {
-      if (pageIndex > 0) {
+  // Ctrl/Cmd+A selects the whole document, across every page.
+  if ((e.ctrlKey || e.metaKey) && (key === 'a' || key === 'A')) {
+    e.preventDefault();
+    _pgSelectAllDocument();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+  // Shift+Arrow extends across page boundaries.
+  if (e.shiftKey && key.indexOf('Arrow') === 0) {
+    const rect = _pgRectOfRange(range);
+    const x = rect ? rect.left : undefined;
+    if (key === 'ArrowDown' && pages[pageIndex + 1] && _pgOnEdgeLine(page, range, 1)) {
+      e.preventDefault(); _pgExtendTo(pages[pageIndex + 1], 'start', x);
+    } else if (key === 'ArrowUp' && pages[pageIndex - 1] && _pgOnEdgeLine(page, range, -1)) {
+      e.preventDefault(); _pgExtendTo(pages[pageIndex - 1], 'end', x);
+    } else if (key === 'ArrowLeft' && pages[pageIndex - 1] &&
+               selection.isCollapsed && _pgCaretAtPageStart(page, range)) {
+      e.preventDefault(); _pgExtendTo(pages[pageIndex - 1], 'end');
+    } else if (key === 'ArrowRight' && pages[pageIndex + 1] &&
+               selection.isCollapsed && _pgCaretAtPageEnd(page, range)) {
+      e.preventDefault(); _pgExtendTo(pages[pageIndex + 1], 'start');
+    }
+    return;
+  }
+  if (e.shiftKey) return;
+
+  if ((key === 'Backspace' || key === 'ArrowLeft' || key === 'ArrowUp') &&
+      selection.isCollapsed && pageIndex > 0) {
+    const atStart = key === 'ArrowUp'
+      ? _pgOnEdgeLine(page, range, -1)
+      : _pgCaretAtPageStart(page, range);
+    if (atStart) {
+      const prevPage = pages[pageIndex - 1];
+      if (key === 'Backspace' && _pgCaretAtPageStart(page, range)) {
         e.preventDefault();
-        const prevPage = pages[pageIndex - 1];
-        if (e.key === 'Backspace') {
-          // Native merge: delete the hard break / blank page, or delete the
-          // preceding character on the previous page, then reflow so this
-          // page's content pulls up.
-          const isBlankPage = !pageHasContent(page) || Array.from(page.childNodes).every(n =>
-            n.nodeType !== 1 || n.classList.contains('page-footer-number') ||
-            n.classList.contains('blank-page-spacer') || !(n.textContent || '').replace(/[\s\u00a0]/g, ''));
-          const hadHardBreak = !!(page.dataset && page.dataset.hardBreak);
-          if (isBlankPage && !page.querySelector('img,video,iframe,table')) {
-            page.remove();
-          } else if (page.dataset && page.dataset.hardBreak) {
-            delete page.dataset.hardBreak;
-          }
-          _pgPlaceCaret(prevPage, 'end');
-          if (!isBlankPage && !hadHardBreak) {
-            // Soft page break: Backspace deletes the preceding character
-            // (native word-processor behaviour), then reflow merges pages.
-            try { document.execCommand('delete'); } catch (_) {}
-            _dirtyPages.add(prevPage);
-            if (page.isConnected) _dirtyPages.add(page);
-          }
-          updatePageFooters();
-          scheduleReflow();
-          return;
+        // Native merge: delete the hard break / blank page, or delete the
+        // preceding character on the previous page, then reflow.
+        const isBlankPage = !pageHasContent(page) || Array.from(page.childNodes).every(n =>
+          n.nodeType !== 1 || n.classList.contains('page-footer-number') ||
+          n.classList.contains('blank-page-spacer') || !(n.textContent || '').replace(/[\s\u00a0]/g, ''));
+        const hadHardBreak = !!(page.dataset && page.dataset.hardBreak);
+        if (isBlankPage && !page.querySelector('img,video,iframe,table')) {
+          page.remove();
+          _invalidatePagesCache();
+        } else if (hadHardBreak) {
+          delete page.dataset.hardBreak;
         }
         _pgPlaceCaret(prevPage, 'end');
+        if (!isBlankPage && !hadHardBreak) {
+          try { document.execCommand('delete'); } catch (_) {}
+          _dirtyPages.add(prevPage);
+          if (page.isConnected) _dirtyPages.add(page);
+        }
+        updatePageFooters();
+        scheduleReflow({ fast: true });
+        return;
+      }
+      if (key !== 'Backspace') {
+        e.preventDefault();
+        const rect = _pgRectOfRange(range);
+        _pgPlaceCaret(prevPage, 'end', key === 'ArrowUp' && rect ? rect.left : undefined);
         return;
       }
     }
   }
 
-  if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !selection.isCollapsed) return;
-  if (pageIndex < 0) return;
-  const cur = selection.getRangeAt(0);
-
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    const down = e.key === 'ArrowDown';
+  if (!selection.isCollapsed) return;
+  if (key === 'ArrowDown' || key === 'ArrowUp') {
+    const down = key === 'ArrowDown';
     const neighbour = pages[pageIndex + (down ? 1 : -1)];
     if (!neighbour) return;
-    const rect = _pgRectOfRange(cur);
-    const x = rect ? rect.left : undefined;
-    if (_pgOnEdgeLine(selection, down ? 1 : -1) === true) {
+    if (_pgOnEdgeLine(page, range, down ? 1 : -1)) {
       e.preventDefault();
-      _pgPlaceCaret(neighbour, down ? 'start' : 'end', x);
+      const rect = _pgRectOfRange(range);
+      _pgPlaceCaret(neighbour, down ? 'start' : 'end', rect ? rect.left : undefined);
     }
     return;
   }
-
-  if (e.key === 'ArrowRight' || e.key === 'Delete') {
+  if (key === 'ArrowRight' || key === 'Delete') {
     const nextPage = pages[pageIndex + 1];
     if (!nextPage) return;
-    if (_pgCaretAtPageEnd(page, cur)) {
+    if (_pgCaretAtPageEnd(page, range)) {
       e.preventDefault();
       _pgPlaceCaret(nextPage, 'start');
-      if (e.key === 'Delete') {
+      if (key === 'Delete') {
         try { document.execCommand('forwardDelete'); } catch (_) { /* ignore */ }
-        scheduleReflow();
+        _dirtyPages.add(nextPage);
+        scheduleReflow({ fast: true });
       }
     }
   }
+}
+
+// Shift+click extends across pages; clicking the gap/margin places the
+// caret at the nearest text position (native word-processor feel).
+if (docContainer && !docContainer.__pgClickBound) {
+  docContainer.__pgClickBound = true;
+  docContainer.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    const pageEl = e.target && e.target.closest
+      ? e.target.closest('.doc-page-canvas') : null;
+    if (e.shiftKey) {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount || !sel.anchorNode ||
+          !docContainer.contains(sel.anchorNode)) return;
+      const hit = _pgCaretFromPoint(e.clientX, e.clientY);
+      const hitPage = hit && hit.startContainer.parentElement
+        ? hit.startContainer.parentElement.closest('.doc-page-canvas') : null;
+      if (hit && hitPage && typeof sel.extend === 'function') {
+        e.preventDefault();
+        try { hitPage.focus({ preventScroll: true }); } catch (_) {}
+        try { sel.extend(hit.startContainer, hit.startOffset); } catch (_) {}
+      }
+      return;
+    }
+    // Click on the sheet margin / below the text / in the gap between sheets.
+    if (e.target === docContainer || (pageEl && e.target === pageEl)) {
+      const pages = _getPages();
+      if (!pages.length) return;
+      let best = null, bestDist = Infinity, where = 'end';
+      pages.forEach(pg => {
+        const r = pg.getBoundingClientRect();
+        const d = e.clientY < r.top ? r.top - e.clientY
+          : e.clientY > r.bottom ? e.clientY - r.bottom : 0;
+        if (d < bestDist) {
+          bestDist = d; best = pg;
+          where = e.clientY < r.top ? 'start' : 'end';
+          if (d === 0) {
+            const kids = _pgContentChildren(pg);
+            const last = kids[kids.length - 1];
+            const first = kids[0];
+            if (first && e.clientY < first.getBoundingClientRect().top) where = 'start';
+            else if (last && e.clientY > last.getBoundingClientRect().bottom) where = 'end';
+            else where = null;   // inside text area: let the browser handle it
+          }
+        }
+      });
+      if (best && where) {
+        e.preventDefault();
+        _pgPlaceCaret(best, where, e.clientX);
+      }
+    }
+  });
+}
+
+// ---- Paste: sanitised rich text / capped images, inserted via Range ----
+const _PASTE_ALLOWED = new Set(['P','BR','B','STRONG','I','EM','U','S','STRIKE','SUB','SUP',
+  'H1','H2','H3','H4','H5','H6','UL','OL','LI','BLOCKQUOTE','PRE','CODE','A','IMG',
+  'TABLE','THEAD','TBODY','TFOOT','TR','TD','TH','CAPTION','HR','SPAN','DIV']);
+function _sanitizePastedHTML(html) {
+  const root = document.createElement('div');
+  root.innerHTML = _safeHTML(html || '');
+  const walk = (node) => {
+    Array.from(node.childNodes).forEach(child => {
+      if (child.nodeType === 3) return;
+      if (child.nodeType !== 1) { child.remove(); return; }
+      walk(child);
+      if (!_PASTE_ALLOWED.has(child.tagName)) {
+        // Unwrap unknown wrappers (Word/Google Docs span soup, sections…)
+        while (child.firstChild) node.insertBefore(child.firstChild, child);
+        child.remove();
+        return;
+      }
+      Array.from(child.attributes).forEach(attr => {
+        const keep = (child.tagName === 'A' && attr.name === 'href') ||
+          (child.tagName === 'IMG' && (attr.name === 'src' || attr.name === 'alt')) ||
+          ((child.tagName === 'TD' || child.tagName === 'TH') &&
+            (attr.name === 'colspan' || attr.name === 'rowspan'));
+        if (!keep) child.removeAttribute(attr.name);
+      });
+      if (child.tagName === 'IMG') {
+        const src = child.getAttribute('src') || '';
+        if (!/^(https?:|data:image\/)/i.test(src)) { child.remove(); return; }
+        child.setAttribute('style', 'max-width:100%;height:auto;');
+      }
+      if (child.tagName === 'A') {
+        const href = child.getAttribute('href') || '';
+        if (!/^(https?:|mailto:)/i.test(href)) child.removeAttribute('href');
+      }
+    });
+  };
+  walk(root);
+  return root;
+}
+function _insertFragmentAtCaret(fragment, page) {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return false;
+  const range = sel.getRangeAt(0);
+  if (!docContainer.contains(range.startContainer)) return false;
+  const lastNode = fragment.lastChild;
+  try {
+    range.deleteContents();
+    range.insertNode(fragment);
+  } catch (_) {
+    return false;
+  }
+  if (lastNode && lastNode.isConnected) {
+    const after = document.createRange();
+    after.setStartAfter(lastNode);
+    after.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(after);
+  }
+  if (page) _dirtyPages.add(page);
+  _htmlSetToken++;
+  debouncedAutoSaveAndPaginate({ wordBoundary: true, fast: true });
+  ensureCaretVisible();
+  return true;
+}
+async function _pasteImageFile(file, page, savedRange) {
+  const MAX_BYTES = 12 * 1024 * 1024;
+  if (file.size > MAX_BYTES) {
+    if (typeof displayToastNotification === 'function') {
+      displayToastNotification('ছবিটা অনেক বড় (১২ MB-এর বেশি) — ছোট ছবি দাও।');
+    }
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = url;
+    });
+    // Cap dimensions + encoded size so a paste cannot bloat the document.
+    let scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight, 1));
+    let dataUrl = '';
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      dataUrl = canvas.toDataURL('image/jpeg', 0.85 - attempt * 0.12);
+      if (dataUrl.length < 1800000) break;
+      scale *= 0.7;
+    }
+    const el = document.createElement('img');
+    el.src = dataUrl;
+    el.alt = '';
+    el.setAttribute('style', 'max-width:100%;height:auto;');
+    const frag = document.createDocumentFragment();
+    frag.appendChild(el);
+    if (savedRange && savedRange.startContainer.isConnected) {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(savedRange);
+    }
+    _insertFragmentAtCaret(frag, page);
+  } catch (_) {
+    if (typeof displayToastNotification === 'function') {
+      displayToastNotification('ছবিটা বসানো যায়নি — আবার চেষ্টা করো।');
+    }
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+if (docContainer && !docContainer.__pgPasteBound) {
+  docContainer.__pgPasteBound = true;
+  docContainer.addEventListener('paste', (e) => {
+    const target = e.target;
+    const page = target && target.closest ? target.closest('.doc-page-canvas') : null;
+    if (!page) return;
+    const cd = e.clipboardData;
+    if (!cd) return;
+    const files = Array.from(cd.files || []).filter(f => /^image\//.test(f.type));
+    const html = cd.getData ? cd.getData('text/html') : '';
+    const text = cd.getData ? cd.getData('text/plain') : '';
+    if (!files.length && !html && !text) return;
+    e.preventDefault();
+    if (files.length) {
+      const sel = window.getSelection();
+      const saved = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+      let firstImage = true;
+      files.slice(0, 4).reduce((chain, f) => chain.then(() => {
+        const range = firstImage ? saved : null;  // later images follow the caret
+        firstImage = false;
+        return _pasteImageFile(f, page, range);
+      }), Promise.resolve());
+      return;
+    }
+    let fragment;
+    if (html && /<[a-z][\s\S]*>/i.test(html)) {
+      const clean = _sanitizePastedHTML(html);
+      fragment = document.createDocumentFragment();
+      while (clean.firstChild) fragment.appendChild(clean.firstChild);
+    } else {
+      fragment = document.createDocumentFragment();
+      const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+      lines.forEach((line, i) => {
+        if (i > 0) fragment.appendChild(document.createElement('br'));
+        if (line) fragment.appendChild(document.createTextNode(line));
+      });
+    }
+    if (!_insertFragmentAtCaret(fragment, page)) {
+      // Cross-page selection delete can fail in some engines: fall back.
+      try { document.execCommand('insertText', false, text); } catch (_) {}
+      _dirtyPages.add(page);
+      debouncedAutoSaveAndPaginate({ wordBoundary: true, fast: true });
+    }
+  });
 }
 
 // PAGINATION-BOUNCE FIX: input/blur handlers guard on isConnected. When
@@ -3393,7 +4055,12 @@ function handleCanvasInput(event) {
   if (page.classList) _dirtyPages.add(page);
   _htmlSetToken++;
   if (typeof invalidatePDFPreviewCache === 'function') invalidatePDFPreviewCache();
-  debouncedAutoSaveAndPaginate();
+  // Never reflow/autosave mid-composition; compositionend re-queues both.
+  if (event.isComposing || _imeComposing) return;
+  const data = event.data || '';
+  const wordBoundary = event.inputType === 'insertParagraph' ||
+    /[\s।.,;:!?]$/.test(data);
+  debouncedAutoSaveAndPaginate({ wordBoundary });
 }
 
 function _pageNeedsMathPass(page) {
@@ -3444,38 +4111,65 @@ function _putBackBeforeFooter(page, node) {
   page.insertBefore(node, footer || null);
 }
 
+function _mathPassScoped(pages) {
+  // Only pages whose text actually carries $ / \ or a broken equation.
+  const seen = new Set();
+  (pages || []).forEach(pg => {
+    if (!pg || !pg.isConnected || seen.has(pg)) return;
+    seen.add(pg);
+    if (!_pageNeedsMathPass(pg)) return;
+    if (typeof processMathEquationsInContainer === 'function') processMathEquationsInContainer(pg);
+    if (typeof renderAllKatexVisuals === 'function') renderAllKatexVisuals(pg);
+  });
+}
+
 function reflowDocument(dirtyList) {
   if (!docContainer || _slicingDepth > 0) return;
   if (_paginationActiveCount > 0) return;   // never reflow during pagination
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
-  if (pages.length === 0) return;
-  const dirty = Array.isArray(dirtyList) ? Array.from(new Set(dirtyList)).filter(p => p && p.isConnected) : [];
-  const localOnly = dirty.length > 0 && pages.length > PERF.LOCAL_REFLOW_MIN_PAGES;
+  if (_imeComposing) { scheduleReflow(); return; }  // never mid-composition
+  const pagesBefore = _getPages();
+  if (pagesBefore.length === 0) return;
+  const countBefore = pagesBefore.length;
+  const dirty = Array.isArray(dirtyList)
+    ? Array.from(new Set(dirtyList)).filter(pg => pg && pg.isConnected) : [];
+  const typingPath = dirty.length > 0;
 
-  const markerId = saveCaretPosition();
+  const caretInfo = saveCaretPosition();
+  const touchedAll = new Set(dirty);
+  let resume = null;
   try {
     for (let i = 0; i < 4; i++) {
-      if (!_flowRange(dirty.length ? dirty : pages)) break;
+      const moves = _flowRange(typingPath ? dirty : pagesBefore, typingPath ? 8 : 0);
+      _flowTouched.forEach(pg => touchedAll.add(pg));
+      resume = _flowResumePage;
+      if (resume || !moves) break;
     }
   } catch (err) { console.warn('[reflow]', err); }
-  _syncExamDocumentClass(docContainer);
-  normalizeAllEditorPagesToA4();
-  _removeEmptyEditorPages();
-  _removeTrailingEmptyPages();
-  _fillBlankSolePageWithCoverPlaceholder();
-  updatePageFooters();
-  restoreCaretPosition(markerId);
-  if (!_autoSavePending) HISTORY.saveState();
-  if (localOnly) {
-    Array.from(_flowTouched).concat(dirty).forEach(p => {
-      if (!p || !p.isConnected || !/[$\\]/.test(p.textContent || '')) return;
-      if (typeof processMathEquationsInContainer === 'function') processMathEquationsInContainer(p);
-      if (typeof renderAllKatexVisuals === 'function') renderAllKatexVisuals(p);
-    });
-  } else {
-    if (typeof forceRenderAllEquations === 'function') forceRenderAllEquations();
-    if (typeof scheduleEquationRecovery === 'function') scheduleEquationRecovery(180);
+  const touched = Array.from(touchedAll).filter(pg => pg && pg.isConnected);
+  try {
+    _syncExamDocumentClassScoped(touched);
+    // Normalize / empty-removal / footers / fit / math: touched pages only.
+    const oversizedChanged = _normalizePages(touched);
+    _removeEmptyEditorPages(touched);
+    _removeTrailingEmptyPages(touched);
+    if (_getPages().length === 1) _fillBlankSolePageWithCoverPlaceholder();
+    const countChanged = _getPages().length !== countBefore;
+    updatePageFooters({ touched });
+    if (countChanged || oversizedChanged || _pagesStructureDirty) {
+      fitEditorPagesToScreen();
+      _pagesStructureDirty = false;
+    }
+    _syncVirtualRender();
+  } finally {
+    restoreCaretPosition(caretInfo);
   }
+  if (resume && resume.isConnected) {
+    _dirtyPages.add(resume);
+    scheduleReflow({ fast: true });
+    return;   // snapshot/math once the ripple has fully landed
+  }
+  _mathPassScoped(touched);
+  if (!_autoSavePending) HISTORY.saveState();
 }
 
 function _reflowDirtyPagesOnly(dirtyList) { reflowDocument(dirtyList); }
@@ -3540,37 +4234,74 @@ function getOverflowNodes(page) {
   document.head.appendChild(st);
 })();
 
+function _pageBoxWrites(page) {
+  const st = page.style;
+  const set = (prop, val) => { if (st[prop] !== val) st[prop] = val; };
+  set('width', EDITOR_A4_WIDTH + 'px');
+  set('height', EDITOR_A4_HEIGHT + 'px');
+  set('minHeight', EDITOR_A4_HEIGHT + 'px');
+  set('maxHeight', EDITOR_A4_HEIGHT + 'px');
+  set('overflow', 'hidden');
+  if (st.zoom) st.zoom = '';
+  if (st.fontSize) st.fontSize = '';
+  if (st.lineHeight) st.lineHeight = '';
+  if (st.getPropertyValue('--tight-media-max')) st.removeProperty('--tight-media-max');
+  if (page.hasAttribute('data-tight')) page.removeAttribute('data-tight');
+}
+function _setIntrinsicH(page, h) {
+  const v = String(Math.round(h));
+  if (page.dataset.intrinsicH !== v) {
+    page.dataset.intrinsicH = v;
+    page.style.setProperty('--page-intrinsic-h', v + 'px');
+  }
+}
+// Batch: all writes, then all reads, then tight/oversized writes+reads.
+// Returns true when an oversized state/height changed (fit must re-run).
+function _normalizePages(pages) {
+  const list = Array.from(new Set(pages || [])).filter(pg => pg && pg.isConnected);
+  if (!list.length) return false;
+  list.forEach(_pageBoxWrites);
+  let pending = list.filter(pg => pg.scrollHeight > EDITOR_A4_HEIGHT + 1);
+  const pendingSet = new Set(pending);
+  const fitted = new Set(list.filter(pg => !pendingSet.has(pg)));
+  for (const scale of [1, 0.85, 0.7, 0.55]) {
+    if (!pending.length) break;
+    pending.forEach(pg => {
+      pg.style.setProperty('--tight-media-max',
+        Math.max(180, Math.floor(EDITOR_A4_HEIGHT * 0.72 * scale)) + 'px');
+      pg.setAttribute('data-tight', 'media');
+    });
+    const still = [];
+    pending.forEach(pg => {
+      if (pg.scrollHeight <= EDITOR_A4_HEIGHT + 1) fitted.add(pg);
+      else still.push(pg);
+    });
+    pending = still;
+  }
+  let oversizedChanged = false;
+  fitted.forEach(pg => {
+    if (pg.dataset.oversized) { delete pg.dataset.oversized; oversizedChanged = true; }
+    _setIntrinsicH(pg, EDITOR_A4_HEIGHT);
+  });
+  pending.forEach(pg => {
+    if (pg.dataset.oversized !== 'true') oversizedChanged = true;
+    pg.dataset.oversized = 'true';
+    _applyOversizedBox(pg);
+  });
+  if (pending.length) {
+    pending.forEach(pg => {
+      const h = pg.offsetHeight || EDITOR_A4_HEIGHT;
+      if (pg.dataset.intrinsicH !== String(Math.round(h))) oversizedChanged = true;
+      _setIntrinsicH(pg, h);
+    });
+  }
+  return oversizedChanged;
+}
+
 function resetPageToA4(page) {
   if (!page) return false;
-
-  page.style.width = EDITOR_A4_WIDTH + 'px';
-  page.style.height = EDITOR_A4_HEIGHT + 'px';
-  page.style.minHeight = EDITOR_A4_HEIGHT + 'px';
-  page.style.maxHeight = EDITOR_A4_HEIGHT + 'px';
-  page.style.overflow = 'hidden';
-  page.style.zoom = '';
-  page.style.fontSize = '';
-  page.style.lineHeight = '';
-  page.style.removeProperty('--tight-media-max');
-  page.removeAttribute('data-tight');
-
-  if (page.scrollHeight <= EDITOR_A4_HEIGHT + 1) {
-    delete page.dataset.oversized;
-    return true;
-  }
-
-  for (const scale of [1, 0.85, 0.7, 0.55]) {
-    page.style.setProperty('--tight-media-max', Math.max(180, Math.floor(EDITOR_A4_HEIGHT * 0.72 * scale)) + 'px');
-    page.setAttribute('data-tight', 'media');
-    if (page.scrollHeight <= EDITOR_A4_HEIGHT + 1) {
-      delete page.dataset.oversized;
-      return true;
-    }
-  }
-
-  page.dataset.oversized = 'true';
-  _applyOversizedBox(page);
-  return false;
+  _normalizePages([page]);
+  return page.dataset.oversized !== 'true';
 }
 
 function _applyOversizedBox(page) {
@@ -3588,8 +4319,7 @@ function tightenPageContentToA4(page) {
 
 function normalizeAllEditorPagesToA4() {
   if (!docContainer) return;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
-  pages.forEach(resetPageToA4);
+  _normalizePages(_getPages());
   updatePageFooters();
 }
 
@@ -3603,28 +4333,57 @@ function createNewPageAfter(referencePage) {
   newPage.addEventListener('keydown', handlePageKeydown);
   newPage.addEventListener('blur', handlePageBlur);
   referencePage.parentNode.insertBefore(newPage, referencePage.nextSibling);
+  _invalidatePagesCache();
   return newPage;
 }
 
 // ===== PAGE FOOTERS =====
-function updatePageFooters() {
+let _footerPageCount = -1;
+function updatePageFooters(opts) {
   if (!docContainer) return;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
-  pages.forEach((page, index) => {
-    const footers = Array.from(page.querySelectorAll(':scope > .page-footer-number'));
-    let footer = footers[0] || null;
-    footers.slice(1).forEach(f => f.remove()); // remove extras
-    if (!footer) {
-      footer = document.createElement('div');
-      footer.className = 'page-footer-number';
-      footer.setAttribute('contenteditable', 'false');
-      page.appendChild(footer);
-    } else if (page.lastElementChild !== footer) {
-      page.appendChild(footer); // footer is always the last child
+  const pages = _getPages();
+  const touched = opts && Array.isArray(opts.touched) ? opts.touched : null;
+  const structureChanged = _pagesStructureDirty || pages.length !== _footerPageCount;
+  if (!structureChanged && !(opts && opts.force)) {
+    // Typing path: count/order unchanged — only make sure touched pages
+    // still have their footer as last child. No whole-document writes.
+    if (touched) {
+      touched.forEach(page => {
+        if (!page || !page.isConnected) return;
+        const last = page.lastElementChild;
+        if (last && last.classList.contains('page-footer-number')) return;
+        const footer = page.querySelector(':scope > .page-footer-number');
+        if (footer) page.appendChild(footer);
+        else {
+          const f = document.createElement('div');
+          f.className = 'page-footer-number';
+          f.setAttribute('contenteditable', 'false');
+          const idx = pages.indexOf(page);
+          f.textContent = `Page ${idx + 1} of ${pages.length}`;
+          page.appendChild(f);
+        }
+      });
     }
-    const _footerText = `Page ${index + 1} of ${pages.length}`;
-    if (footer.textContent !== _footerText) footer.textContent = _footerText;
+    return;
+  }
+  pages.forEach((page, index) => {
+    let footer = page.lastElementChild;
+    if (!footer || !footer.classList.contains('page-footer-number')) {
+      const footers = Array.from(page.querySelectorAll(':scope > .page-footer-number'));
+      footer = footers[0] || null;
+      footers.slice(1).forEach(f => f.remove());
+      if (!footer) {
+        footer = document.createElement('div');
+        footer.className = 'page-footer-number';
+        footer.setAttribute('contenteditable', 'false');
+      }
+      page.appendChild(footer);   // footer is always the last child
+    }
+    const text = `Page ${index + 1} of ${pages.length}`;
+    if (footer.textContent !== text) footer.textContent = text;
   });
+  _footerPageCount = pages.length;
+  _pagesStructureDirty = false;
   if (typeof fitEditorPagesToScreen === 'function') fitEditorPagesToScreen();
 }
 
@@ -3676,62 +4435,65 @@ let _editorOffsetX = 0;           // last centring offset applied
 const _EDITOR_ZOOM_MIN = 0.5;
 const _EDITOR_ZOOM_MAX = 3;
 
+let _fitRaf = 0;
 function scheduleFitEditor() {
-  clearTimeout(_fitEditorTimer);
-  _fitEditorTimer = setTimeout(() => {
+  if (_fitRaf) return;
+  _fitRaf = requestAnimationFrame(() => {
+    _fitRaf = 0;
     try { fitEditorPagesToScreen(); } catch (_) {}
-  }, 80);
+  });
 }
 
 let _lastFitSig = '';
 function fitEditorPagesToScreen() {
   if (!docContainer) return;
   _syncEditorZoomTab();
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = _getPages();
   if (!pages.length) return;
   if (!docContainer.clientWidth) return;
   const _cs = getComputedStyle(docContainer);
   const _padX = (parseFloat(_cs.paddingLeft) || 0) + (parseFloat(_cs.paddingRight) || 0);
   const containerWidth = Math.max(1, docContainer.clientWidth - _padX);
-  // Oversized pages are taller than A4: their real height must drive the
-  // slot math, and a change in it must invalidate the cached fit.
-  const _overSig = pages.map(p => p.dataset.oversized === 'true' ? (p.offsetHeight || EDITOR_A4_HEIGHT) : 0).join(',');
+  // Reads first (oversized heights), writes after — no layout thrash.
+  const pageHeights = pages.map(pg =>
+    pg.dataset.oversized === 'true' ? Math.max(EDITOR_A4_HEIGHT, pg.offsetHeight || 0)
+                                    : EDITOR_A4_HEIGHT);
+  const _overSig = pageHeights.join(',');
   const _sig = [Math.round(containerWidth / 2) * 2, pages.length, _editorUserZoom, _overSig].join('|');
-  if (_sig === _lastFitSig && pages.every(p => p.__fitSig === _sig)) return;
+  if (_sig === _lastFitSig && pages.every(pg => pg.__fitSig === _sig)) return;
   _lastFitSig = _sig;
 
   const fitScale = Math.min(1, Math.max(0.2, (containerWidth - 4) / EDITOR_A4_WIDTH));
   const scale = Math.round(fitScale * _editorUserZoom * 10000) / 10000;
   const scaledW = EDITOR_A4_WIDTH * scale;
   const offsetX = Math.max(0, Math.floor((containerWidth - scaledW) / 2));
-  const gap = 12;
-  // Ceil (not round): the slot must never be a fraction of a px smaller
-  // than the visual page, or the last sliver of an edge is clipped.
+  const gap = containerWidth < 640 ? 14 : 22;   // consistent sheet spacing
   const marginRightComp = Math.ceil(EDITOR_A4_WIDTH * (scale - 1));
+  const transform = scale === 1 ? '' : 'scale(' + scale + ')';
 
-  docContainer.style.alignItems = 'flex-start';
-  docContainer.style.overflowX = 'auto';
-  docContainer.style.overflowY = 'auto';
-  docContainer.style.width = '';
+  if (docContainer.style.alignItems !== 'flex-start') docContainer.style.alignItems = 'flex-start';
+  if (docContainer.style.overflowX !== 'auto') docContainer.style.overflowX = 'auto';
+  if (docContainer.style.overflowY !== 'auto') docContainer.style.overflowY = 'auto';
+  if (docContainer.style.width) docContainer.style.width = '';
 
-  pages.forEach(p => {
-    p.style.zoom = '';
-    p.style.boxSizing = 'border-box';
-    p.style.width = EDITOR_A4_WIDTH + 'px';
-    p.style.height = EDITOR_A4_HEIGHT + 'px';
-    p.style.minHeight = EDITOR_A4_HEIGHT + 'px';
-    p.style.maxHeight = EDITOR_A4_HEIGHT + 'px';
-    p.style.maxWidth = 'none';
-    if (p.dataset.oversized === 'true') _applyOversizedBox(p);
-    const pageH = (p.dataset.oversized === 'true' && p.offsetHeight > EDITOR_A4_HEIGHT)
-      ? p.offsetHeight : EDITOR_A4_HEIGHT;
-    p.style.transformOrigin = 'top left';
-    p.style.transform = scale === 1 ? '' : 'scale(' + scale + ')';
-    p.style.marginTop = '0';
-    p.style.marginLeft = offsetX + 'px';
-    p.style.marginRight = marginRightComp + 'px';
-    p.style.marginBottom = Math.ceil(pageH * (scale - 1) + gap) + 'px';
-    p.__fitSig = _sig;
+  pages.forEach((pg, i) => {
+    const st = pg.style;
+    const set = (prop, val) => { if (st[prop] !== val) st[prop] = val; };
+    if (st.zoom) st.zoom = '';
+    set('boxSizing', 'border-box');
+    set('width', EDITOR_A4_WIDTH + 'px');
+    set('minHeight', EDITOR_A4_HEIGHT + 'px');
+    set('maxWidth', 'none');
+    if (pg.dataset.oversized === 'true') _applyOversizedBox(pg);
+    else { set('height', EDITOR_A4_HEIGHT + 'px'); set('maxHeight', EDITOR_A4_HEIGHT + 'px'); }
+    _setIntrinsicH(pg, pageHeights[i]);
+    set('transformOrigin', 'top left');
+    set('transform', transform);
+    set('marginTop', '0px');
+    set('marginLeft', offsetX + 'px');
+    set('marginRight', marginRightComp + 'px');
+    set('marginBottom', Math.ceil(pageHeights[i] * (scale - 1) + gap) + 'px');
+    pg.__fitSig = _sig;
   });
   _editorScale = scale;
   _editorOffsetX = offsetX;
@@ -3740,38 +4502,66 @@ function fitEditorPagesToScreen() {
   _updateEditorZoomUI();
 }
 
-// Zoom around an anchor point (client coords; default = container centre)
-// so the text under the fingers/cursor stays put, then let the expanded
-// scroll area take over: every edge is reachable by normal scrolling.
+// Zoom around an anchor point (client coords; default = container centre).
+// Y (and X) anchor = page + fraction inside that page, so the exact text
+// under the fingers/cursor stays put even with gaps and oversized pages.
 function setEditorZoom(zoom, anchorClientX, anchorClientY) {
   if (!docContainer) return _editorUserZoom;
   const next = Math.min(_EDITOR_ZOOM_MAX, Math.max(_EDITOR_ZOOM_MIN,
     Math.round((parseFloat(zoom) || 1) * 1000) / 1000));
   if (next === _editorUserZoom) { _updateEditorZoomUI(); return next; }
   const rect = docContainer.getBoundingClientRect();
-  const ax = (typeof anchorClientX === 'number') ? anchorClientX - rect.left : rect.width / 2;
-  const ay = (typeof anchorClientY === 'number') ? anchorClientY - rect.top : rect.height / 2;
-  const oldScale = _editorScale || 1;
-  const oldOffsetX = _editorOffsetX || 0;
-  const contentX = docContainer.scrollLeft + ax;
-  const contentY = docContainer.scrollTop + ay;
+  const ax = (typeof anchorClientX === 'number') ? anchorClientX : rect.left + rect.width / 2;
+  const ay = (typeof anchorClientY === 'number') ? anchorClientY : rect.top + rect.height / 2;
+  // Capture anchor page + fraction before the refit (reads batched).
+  let anchorPage = null, fracX = 0.5, fracY = 0;
+  const pages = _getPages();
+  let nearest = null, nearestDist = Infinity;
+  for (const pg of pages) {
+    const r = pg.getBoundingClientRect();
+    if (ay >= r.top && ay <= r.bottom) { anchorPage = pg; nearest = r; break; }
+    const d = ay < r.top ? r.top - ay : ay - r.bottom;
+    if (d < nearestDist) { nearestDist = d; nearest = r; anchorPage = pg; }
+  }
+  if (anchorPage && nearest && nearest.height > 0) {
+    fracY = Math.min(1, Math.max(0, (ay - nearest.top) / nearest.height));
+    fracX = nearest.width > 0
+      ? Math.min(1, Math.max(0, (ax - nearest.left) / nearest.width)) : 0.5;
+  }
   _editorUserZoom = next;
   if (_editorZoomTabId) _editorZoomByTab[_editorZoomTabId] = next;
   _lastFitSig = '';
   fitEditorPagesToScreen();
-  const ratio = (_editorScale || 1) / oldScale;
-  if (ratio !== 1) {
-    // X: page visual left sits at padding-left + offsetX; keep the anchored
-    // point at the same fraction across the page. Y: page tops stack with a
-    // constant gap, so a plain ratio is a close, stable approximation.
-    const padL = parseFloat(getComputedStyle(docContainer).paddingLeft) || 0;
-    docContainer.scrollLeft = Math.max(0,
-      (contentX - padL - oldOffsetX) * ratio + padL + _editorOffsetX - ax);
-    docContainer.scrollTop = Math.max(0, contentY * ratio - ay);
+  if (anchorPage && anchorPage.isConnected) {
+    const r = anchorPage.getBoundingClientRect();
+    const dx = (r.left + fracX * r.width) - ax;
+    const dy = (r.top + fracY * r.height) - ay;
+    if (dx || dy) {
+      _setScrollInstant(docContainer,
+        Math.max(0, docContainer.scrollTop + dy),
+        Math.max(0, docContainer.scrollLeft + dx));
+    }
   }
   return _editorUserZoom;
 }
 function getEditorZoom() { return _editorUserZoom; }
+
+// Pinch/wheel bursts coalesce into one refit per frame.
+let _zoomPending = null;
+let _zoomRaf = 0;
+function _queueEditorZoom(zoom, x, y) {
+  _zoomPending = { zoom, x, y };
+  if (_zoomRaf) return;
+  _zoomRaf = requestAnimationFrame(() => {
+    _zoomRaf = 0;
+    const pending = _zoomPending;
+    _zoomPending = null;
+    if (pending) setEditorZoom(pending.zoom, pending.x, pending.y);
+  });
+}
+function _pendingZoom() {
+  return _zoomPending ? _zoomPending.zoom : _editorUserZoom;
+}
 
 // ---- Zoom controls: floating - / % / + pill (tap % = back to 100%) ----
 let _editorZoomUI = null;
@@ -3831,7 +4621,7 @@ function _bindEditorZoomGestures() {
       if (e.cancelable) e.preventDefault();
       const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
       const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-      setEditorZoom(pinch.zoom * (touchDist(e.touches) / pinch.dist), mx, my);
+      _queueEditorZoom(pinch.zoom * (touchDist(e.touches) / pinch.dist), mx, my);
     }
   }, { passive: false });
   const endTouch = e => { if (e.touches.length < 2) pinch = null; };
@@ -3842,13 +4632,17 @@ function _bindEditorZoomGestures() {
   docContainer.addEventListener('gesturestart', e => { gestureZoom = _editorUserZoom; e.preventDefault(); }, { passive: false });
   docContainer.addEventListener('gesturechange', e => {
     e.preventDefault();
-    if (e.scale) setEditorZoom(gestureZoom * e.scale, e.clientX, e.clientY);
+    if (e.scale) _queueEditorZoom(gestureZoom * e.scale, e.clientX, e.clientY);
   }, { passive: false });
   // Desktop / trackpad pinch arrives as Ctrl+wheel.
   docContainer.addEventListener('wheel', e => {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
-    setEditorZoom(_editorUserZoom * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+    // deltaMode: 0 = pixels, 1 = lines, 2 = pages — normalise to pixels.
+    const unit = e.deltaMode === 1 ? 16
+      : e.deltaMode === 2 ? (docContainer.clientHeight || 800) : 1;
+    const dy = (e.deltaY || 0) * unit;
+    _queueEditorZoom(_pendingZoom() * Math.exp(-dy * 0.0015), e.clientX, e.clientY);
   }, { passive: false });
 }
 window.setEditorZoom = setEditorZoom;
@@ -3861,13 +4655,19 @@ if (!window.__editorFitResizeBound) {
   window.addEventListener('resize', scheduleFitEditor, { passive: true });
   window.addEventListener('orientationchange', () => { setTimeout(scheduleFitEditor, 200); }, { passive: true });
   if (window.visualViewport) {
-    // A native pinch (visualViewport.scale > 1) must not trigger a refit:
-    // resizing pages under the user's fingers is what made the zoomed page
-    // jump and its bottom/sides unreachable. Our own pinch zoom (above)
-    // does not change visualViewport.scale.
+    // A native pinch (visualViewport.scale > 1) must not trigger a refit.
+    // Width change -> refit. Height shrink (software keyboard) -> keep the
+    // caret visible above the keyboard instead of refitting pages.
+    let _vvW = window.visualViewport.width;
+    let _vvH = window.visualViewport.height;
     window.visualViewport.addEventListener('resize', () => {
-      if ((window.visualViewport.scale || 1) > 1.01) return;
-      scheduleFitEditor();
+      const vv = window.visualViewport;
+      if ((vv.scale || 1) > 1.01) { _vvW = vv.width; _vvH = vv.height; return; }
+      const widthChanged = Math.abs(vv.width - _vvW) > 2;
+      const shrank = _vvH - vv.height > 80;
+      _vvW = vv.width; _vvH = vv.height;
+      if (widthChanged) scheduleFitEditor();
+      if (shrank) requestAnimationFrame(() => ensureCaretVisible());
     }, { passive: true });
   }
   document.addEventListener('visibilitychange', () => {
@@ -3882,12 +4682,10 @@ if (!window.__editorFitResizeBound) {
       const w = Math.round((entries[0] && entries[0].contentRect && entries[0].contentRect.width) || 0);
       if (w > 0 && w !== _lastObservedW) {
         _lastObservedW = w;
-        clearTimeout(_fitEditorTimer);
-        try { fitEditorPagesToScreen(); } catch (_) {}
+        scheduleFitEditor();   // rAF-coalesced
       }
     });
-    ro.observe(docContainer);
-    if (docContainer.parentElement) ro.observe(docContainer.parentElement);
+    ro.observe(docContainer);   // container only, not its parent
   }
 
   if (docContainer && typeof MutationObserver === 'function') {
@@ -3916,7 +4714,7 @@ if (!window.__editorFitResizeBound) {
 // ===== GET PAGE COUNT =====
 function getPageCount() {
   if (!docContainer) return 0;
-  return docContainer.querySelectorAll('.doc-page-canvas').length;
+  return _getPages().length;
 }
 
 // ===== UPDATE PAGE BY NUMBER =====
@@ -3931,7 +4729,7 @@ function _updateSpecificPageByNumberImpl(pageNumber, newHtml, opts) {
     return false;
   }
   if (!docContainer) return false;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = Array.from(_getPages());
   const page = pages[pageNum - 1];
   if (!page) return false;
 
@@ -3958,7 +4756,6 @@ function _updateSpecificPageByNumberImpl(pageNumber, newHtml, opts) {
     _fillBlankSolePageWithCoverPlaceholder();
     updatePageFooters();
     if (typeof forceRenderAllEquations === 'function') forceRenderAllEquations();
-    if (typeof scheduleEquationRecovery === 'function') scheduleEquationRecovery(180);
     if (_saveHist) HISTORY.saveState();
     return true;
   } catch (error) {
@@ -3976,7 +4773,7 @@ async function insertHtmlAfterPage(pageNumber, newHtml) {
 async function _insertHtmlAfterPageImpl(pageNumber, newHtml) {
   const n = Number.parseInt(pageNumber, 10);
   if (!docContainer || !Number.isInteger(n) || n < 1 || typeof newHtml !== 'string' || !newHtml.trim()) return false;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = Array.from(_getPages());
   if (n > pages.length) return false;
   const BR = '<div class="manual-page-break"></div>';
   const SPACER = '<p class="blank-page-spacer">&nbsp;</p>';
@@ -4009,7 +4806,7 @@ function updateSpecificPagesByNumber(updates) {
 function _updateSpecificPagesByNumberImpl(updates) {
   if (!Array.isArray(updates) || !updates.length) return false;
   if (!docContainer) return false;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = Array.from(_getPages());
   const prepared = [];
   const seen = new Set();
   for (const item of updates) {
@@ -4037,7 +4834,6 @@ function _updateSpecificPagesByNumberImpl(updates) {
     _fillBlankSolePageWithCoverPlaceholder();
     updatePageFooters();
     if (typeof forceRenderAllEquations === 'function') forceRenderAllEquations();
-    if (typeof scheduleEquationRecovery === 'function') scheduleEquationRecovery(180);
     HISTORY.saveState();
     return true;
   } catch (e) {
@@ -4088,7 +4884,7 @@ async function _updateSpecificSectionByHeadingImpl(targetHeading, newHtml) {
 
     const nodes = [];
     let stop = false;
-    const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+    const pages = Array.from(_getPages());
     const startPageIndex = pages.indexOf(ownerPage);
     if (startPageIndex < 0) return false;
 
@@ -4122,7 +4918,6 @@ async function _updateSpecificSectionByHeadingImpl(targetHeading, newHtml) {
     _fillBlankSolePageWithCoverPlaceholder();
     updatePageFooters();
     if (typeof forceRenderAllEquations === 'function') forceRenderAllEquations();
-    if (typeof scheduleEquationRecovery === 'function') scheduleEquationRecovery(180);
     HISTORY.saveState();
     return true;
   } catch (error) {
@@ -4134,7 +4929,7 @@ async function _updateSpecificSectionByHeadingImpl(targetHeading, newHtml) {
 // ===== PAGE OPERATIONS =====
 function getSelectedPage() {
   if (!docContainer) return null;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = Array.from(_getPages());
   if (pages.length === 0) return null;
   if (window.APP_STATE && window.APP_STATE.selectedPage && docContainer.contains(window.APP_STATE.selectedPage)) {
     return window.APP_STATE.selectedPage;
@@ -4155,7 +4950,7 @@ function getSelectedPage() {
 
 function getPageIndex(page) {
   if (!docContainer) return -1;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = Array.from(_getPages());
   return pages.indexOf(page);
 }
 
@@ -4182,7 +4977,7 @@ function addPageAfterCurrent() {
 
 function removeCurrentPage() {
   if (!docContainer) return;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = Array.from(_getPages());
   if (pages.length <= 1) {
     if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ একমাত্র পেজটা সরানো যাবে না।");
     return;
@@ -4347,7 +5142,7 @@ async function paginateDocumentProgressive() {
     if (!okGo) return;
     try { localStorage.setItem('paperly_sajao_explained_v1', '1'); } catch (_) {}
   }
-  const pagesOf = () => docContainer.querySelectorAll('.doc-page-canvas').length;
+  const pagesOf = () => _getPages().length;
   const before = pagesOf();
   const wasMax = paginateCompactLevel >= PAGINATE_COMPACT_MAX;
   _paginateProgressiveBusy = true;
@@ -4425,7 +5220,7 @@ function detectRequestedPageNumber(promptText) {
 
 function getPageRangeContext(pageNumber) {
   if (!docContainer) return null;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = Array.from(_getPages());
   const totalPages = pages.length;
   if (totalPages === 0 || pageNumber < 1 || pageNumber > totalPages) return null;
   const startIdx = Math.max(1, pageNumber - 1);
@@ -4442,7 +5237,7 @@ function getPageRangeContext(pageNumber) {
 
 function getMultiPageEditContext(pageNumbers) {
   if (!docContainer) return null;
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = Array.from(_getPages());
   const totalPages = pages.length;
   const nums = [...new Set((pageNumbers || []).map(n => parseInt(n, 10)).filter(n => n >= 1 && n <= totalPages))].sort((a, b) => a - b);
   if (!nums.length) return null;
@@ -4471,7 +5266,7 @@ function getExistingHeadings(options = {}) {
   const { unique = true } = options;
   if (!docContainer) return [];
   const headings = [];
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = Array.from(_getPages());
   pages.forEach(page => {
     page.querySelectorAll('h1, h2, h3').forEach(h => {
       const t = h.textContent.trim();
@@ -4532,8 +5327,26 @@ function _toastSelectFirst(what) {
     displayToastNotification(`আগে লেখাটা সিলেক্ট করো, তারপর ${what} চাপ দাও।`);
   }
 }
+function _restoreSavedEditorSelection() {
+  if (!_savedEditorSelectionRange) return false;
+  if (!(_savedEditorSelectionRange.startContainer.isConnected &&
+        _savedEditorSelectionRange.endContainer.isConnected)) {
+    _savedEditorSelectionRange = null;
+    return false;
+  }
+  const anchorNode = _savedEditorSelectionRange.startContainer;
+  const anchorEl = anchorNode.nodeType === 3 ? anchorNode.parentNode : anchorNode;
+  const page = anchorEl && anchorEl.closest ? anchorEl.closest('.doc-page-canvas') : null;
+  if (!page) { _savedEditorSelectionRange = null; return false; }
+  try { page.focus({ preventScroll: true }); } catch (_) { page.focus(); }
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(_savedEditorSelectionRange.cloneRange());
+  return true;
+}
 function executeEditorCommand(command, value = null) {
   const NEEDS_SELECTION = { bold: 'মোটা (B)', italic: 'বাঁকা (I)', underline: 'নিচে দাগ (U)', removeFormat: 'ফরম্যাট মুছো', fontName: 'ফন্ট', fontSize: 'লেখার আকার' };
+  if (!_editorSelectionInPage()) _restoreSavedEditorSelection();
   if (NEEDS_SELECTION[command] && !_editorSelectionInPage()) { _toastSelectFirst(NEEDS_SELECTION[command]); return; }
   document.execCommand(command, false, value);
   updateToolbarButtonStates();
@@ -4546,8 +5359,17 @@ function executeEditorCommand(command, value = null) {
   if (!toolbar) return;
   toolbar.addEventListener('mousedown', (e) => {
     const btn = e.target.closest('button');
-    if (btn) e.preventDefault();
+    if (btn) { e.preventDefault(); return; }
+    // Font/size/heading selects: remember the editor range before the
+    // select steals focus, restore it (capture phase) before onchange runs.
+    if (e.target.closest('select')) saveEditorSelectionForColorPicker();
   });
+  toolbar.addEventListener('focusin', (e) => {
+    if (e.target.closest && e.target.closest('select')) saveEditorSelectionForColorPicker();
+  });
+  toolbar.addEventListener('change', (e) => {
+    if (e.target.closest && e.target.closest('select')) _restoreSavedEditorSelection();
+  }, true);
 })();
 
 // ===== COLOR PICKER SELECTION FIX =====
@@ -4563,18 +5385,7 @@ function saveEditorSelectionForColorPicker() {
 }
 
 function applyColorCommand(command, value) {
-  if (_savedEditorSelectionRange && !(_savedEditorSelectionRange.startContainer.isConnected && _savedEditorSelectionRange.endContainer.isConnected)) {
-    _savedEditorSelectionRange = null;
-  }
-  if (_savedEditorSelectionRange) {
-    const anchorNode = _savedEditorSelectionRange.startContainer;
-    const anchorEl = anchorNode.nodeType === 3 ? anchorNode.parentNode : anchorNode;
-    const page = anchorEl && anchorEl.closest ? anchorEl.closest('.doc-page-canvas') : null;
-    if (page && typeof page.focus === 'function') page.focus();
-    const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(_savedEditorSelectionRange);
-  }
+  _restoreSavedEditorSelection();
   executeEditorCommand(command, value);
   _savedEditorSelectionRange = null;
 }
@@ -4618,25 +5429,37 @@ function decreaseSelectedFontSize() { stepSelectedFontSize(-FONT_SIZE_STEP_PX); 
 window.increaseSelectedFontSize = increaseSelectedFontSize;
 window.decreaseSelectedFontSize = decreaseSelectedFontSize;
 
+const _toolbarBtnCache = {};
 function updateToolbarButtonStates() {
   ['bold', 'italic', 'underline', 'justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull'].forEach(cmd => {
-    const btn = document.getElementById('btn-' + cmd);
+    let btn = _toolbarBtnCache[cmd];
+    if (!btn || !btn.isConnected) btn = _toolbarBtnCache[cmd] = document.getElementById('btn-' + cmd);
     let active = false;
     try { active = document.queryCommandState(cmd); } catch (_) { /* unsupported */ }
     if (btn) btn.classList.toggle('active', active);
   });
 }
+// ONE selectionchange handler for the whole editor (toolbar buttons +
+// font/size/heading sync registered by the UX pass below). Throttled to
+// ~100 ms; collapsed-caret typing only syncs on the trailing edge.
 if (docContainer) {
-  docContainer.addEventListener('keyup', updateToolbarButtonStates);
-  docContainer.addEventListener('mouseup', updateToolbarButtonStates);
-  let _toolbarRaf = 0;
+  let _selSyncTimer = null;
+  let _selSyncLast = 0;
+  const runSelSync = () => {
+    _selSyncTimer = null;
+    _selSyncLast = Date.now();
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !docContainer.contains(sel.anchorNode)) return;
+    updateToolbarButtonStates();
+    if (typeof window.__editorToolbarSync === 'function') window.__editorToolbarSync();
+  };
   document.addEventListener('selectionchange', () => {
-    if (_toolbarRaf) return;
-    _toolbarRaf = requestAnimationFrame(() => {
-      _toolbarRaf = 0;
-      const sel = window.getSelection();
-      if (sel && sel.rangeCount && docContainer.contains(sel.anchorNode)) updateToolbarButtonStates();
-    });
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !docContainer.contains(sel.anchorNode)) return;
+    const wait = Math.max(0, _selSyncLast + 100 - Date.now());
+    if (!sel.isCollapsed && wait === 0) { runSelSync(); return; }
+    if (_selSyncTimer) return;
+    _selSyncTimer = setTimeout(runSelSync, Math.max(wait, sel.isCollapsed ? 120 : 0));
   });
 }
 
@@ -4644,7 +5467,7 @@ if (docContainer) {
 function getDiagramCandidates(pageContext = null) {
   if (!docContainer) return [];
   let roots = [];
-  const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+  const pages = Array.from(_getPages());
   if (pageContext && Number.isFinite(pageContext.targetPage)) {
     const page = pages[pageContext.targetPage - 1];
     if (page) roots = Array.from(page.querySelectorAll('.fc-wrapper, .figure-pro'));
@@ -4698,7 +5521,6 @@ async function replaceExistingDiagramBlock(targetElement, newHtml) {
   updatePageFooters();
   _removeTrailingEmptyPages();
   if (typeof forceRenderAllEquations === 'function') forceRenderAllEquations();
-  if (typeof scheduleEquationRecovery === 'function') scheduleEquationRecovery(180);
   return true;
 }
 
@@ -4859,7 +5681,7 @@ function localBeautifyHTML(rawHtml) {
 function getBeautifySourceHTML() {
   if (!docContainer) return '';
   const parts = [];
-  Array.from(docContainer.querySelectorAll('.doc-page-canvas')).forEach(page => {
+  Array.from(_getPages()).forEach(page => {
     const clone = page.cloneNode(true);
     clone.querySelectorAll('.page-footer-number').forEach(f => f.remove());
     if (typeof stripEmojiFromNode === 'function') stripEmojiFromNode(clone);
@@ -5016,7 +5838,6 @@ async function beautifyDocument(options = {}) {
     if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
     if (typeof setDocumentHTMLAndPaginate === 'function') await setDocumentHTMLAndPaginate(html, false);
     if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
-    if (typeof scheduleEquationRecovery === 'function') scheduleEquationRecovery(200);
     if (typeof ProgressUI !== 'undefined' && ProgressUI.finish) ProgressUI.finish();
     setTimeout(() => { if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide(); }, 150);
     if (toastMsg && typeof displayToastNotification === 'function') displayToastNotification(toastMsg);
@@ -5221,8 +6042,7 @@ async function beautifyDocument(options = {}) {
       const polished = localBeautifyHTML(currentFullHTML) || currentFullHTML;
       if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
       if (typeof setDocumentHTMLAndPaginate === 'function') await setDocumentHTMLAndPaginate(polished, false);
-      if (typeof scheduleEquationRecovery === 'function') scheduleEquationRecovery(200);
-      if (typeof displayToastNotification === 'function') {
+        if (typeof displayToastNotification === 'function') {
         displayToastNotification('AI দিয়ে সাজানো যায়নি — তার বদলে নিজে নিজে ফরম্যাট করা হলো।');
       }
       if (typeof appendChatMessageToUI === 'function') {
@@ -5294,7 +6114,7 @@ async function handleDiagramEditOrRefine(promptText, intentPayload, pageContext,
 async function repairEquationsInNewContent(modelsUsedSet) {
   try {
     if (!docContainer) return;
-    const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+    const pages = Array.from(_getPages());
     let touched = 0;
     for (let i = 0; i < pages.length; i++) {
       const page = pages[i];
@@ -5773,7 +6593,7 @@ function applyMonochromeDocumentStyles() {
   const monochrome = document.body.classList.contains('photocopy-mode');
   docContainer.classList.toggle('monochrome-document', monochrome);
 
-  const pages = docContainer.querySelectorAll('.doc-page-canvas');
+  const pages = _getPages();
   const activeFormat = monochrome ? 'default' : getActivePDFVisualFormat();
   pages.forEach(page => {
     const prev = page.dataset.pdfFormatApplied || 'default';
@@ -5857,7 +6677,7 @@ function applyPDFVisualFormat(formatId) {
   const monochrome = !!(document.body && document.body.classList.contains('photocopy-mode'));
   if (!docContainer) return;
 
-  docContainer.querySelectorAll('.doc-page-canvas').forEach(page => {
+  _getPages().forEach(page => {
     const prev = page.dataset.pdfFormatApplied || 'default';
     const want = monochrome ? 'default' : id;
     if (prev === want && (want === 'default' || page.classList.contains('pdf-format-' + want))) return;
@@ -5874,7 +6694,7 @@ function applyPDFTextFormat(formatId) {
   const id = PDF_TEXT_FORMAT_IDS.includes(formatId) ? formatId : 'default';
   if (!docContainer) return;
 
-  docContainer.querySelectorAll('.doc-page-canvas').forEach(page => {
+  _getPages().forEach(page => {
     const prev = page.dataset.pdfTextFormatApplied || 'default';
     if (prev === id && (id === 'default' || page.classList.contains('text-format-' + id))) return;
     if (prev !== 'default') page.classList.remove('text-format-' + prev);
@@ -5998,15 +6818,20 @@ window.setPaginateCompactLevelSilently = (n) => _setPaginateCompactLevel(n);
   }
 
   // ---- Font select: Kalpurush (Bangla) + Hind Siliguri options ----
+  let _fontSelCache = null, _sizeSelCache = null;
   function fontSelect() {
+    if (_fontSelCache && _fontSelCache.isConnected) return _fontSelCache;
     const bar = toolbar(); if (!bar) return null;
-    return bar.querySelector('select[onchange*="fontName"]') ||
+    _fontSelCache = bar.querySelector('select[onchange*="fontName"]') ||
       Array.from(bar.querySelectorAll('select')).find(sel =>
-        Array.from(sel.options).some(o => /Times New Roman/i.test(o.value)));
+        Array.from(sel.options).some(o => /Times New Roman/i.test(o.value))) || null;
+    return _fontSelCache;
   }
   function sizeSelect() {
+    if (_sizeSelCache && _sizeSelCache.isConnected) return _sizeSelCache;
     const bar = toolbar(); if (!bar) return null;
-    return bar.querySelector('select[onchange*="fontSize"]');
+    _sizeSelCache = bar.querySelector('select[onchange*="fontSize"]');
+    return _sizeSelCache;
   }
   function addBanglaFontOptions() {
     const sel = fontSelect(); if (!sel || sel.dataset.uxFonts) return;
@@ -6112,11 +6937,8 @@ window.setPaginateCompactLevelSilently = (n) => _setPaginateCompactLevel(n);
       h.value = tag;
     }
   }
-  let syncRaf = 0;
-  document.addEventListener('selectionchange', () => {
-    if (syncRaf) return;
-    syncRaf = requestAnimationFrame(() => { syncRaf = 0; syncToolbarState(); });
-  });
+  // Merged into the single throttled selectionchange handler above.
+  window.__editorToolbarSync = syncToolbarState;
 
   // Page-number pill removed (Tamim, 2026-12-18) — no floating pill.
   function setupPageIndicator() {
