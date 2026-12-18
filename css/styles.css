@@ -9474,3 +9474,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   #topbar-new-fab-btn{ flex:0 0 auto; }
   #topbar .spacer{ flex:1 1 auto; min-width:0; }
 }
+
+/* Chips removed: theme from header, format/length/language from PDF setup */
+#at-command-chips{ display:none !important; }
