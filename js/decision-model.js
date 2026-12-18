@@ -9,18 +9,18 @@
 // timeout), callers fall back to the normal model / old behaviour.
 // ========================================================================
 (function () {
-  var DEFAULT_DECISION_MODEL = 'gemini-decision-2'; var _failUntil=0;
+  var DEFAULT_DECISION_MODEL = 'gemini-decision-2'; var _gateFailUntil=0; var _routeFailUntil=0;
 
   function optedOut() {
-    try { return localStorage.getItem('paperly_model_control') === 'off'; } catch (_) { return false; }
+    try { return String(localStorage.getItem('paperly_model_control')||'').trim().toLowerCase() === 'off'; } catch (_) { return false; }
   }
   function decisionModelId() {
     try {
       var cached = JSON.parse(localStorage.getItem('paperly_remote_models_cache_v1') || 'null');
-      var m = cached && cached.decision && cached.decision.enabled !== false
+      var m = cached && cached.decision && cached.decision.enabled !== false && cached.decision.enabled !== 'false'
         ? String(cached.decision.model || '').trim() : '';
       if (m) return m;
-      if (cached && cached.decision && cached.decision.enabled === false) return '';
+      if (cached && cached.decision && (cached.decision.enabled === false || cached.decision.enabled === 'false')) return '';
     } catch (_) {}
     return DEFAULT_DECISION_MODEL;
   }
@@ -29,7 +29,7 @@
     var model = decisionModelId();
     if (!model) return null;
     var base = typeof findGeminiModelConfig === 'function' ? findGeminiModelConfig() : null;
-    if (!base || !base.apiKey) return null;
+    if (!base || !String(base.apiKey||'').trim()) return null;
     var cfg = Object.assign({}, base, { modelId: model, name: 'Gemini Decision 2' });
     if (typeof normalizeAIModelApiUrl === 'function' && cfg.apiUrl) {
       var f = normalizeAIModelApiUrl(cfg.apiUrl, cfg.apiType, cfg.modelId);
@@ -42,7 +42,7 @@
   // Tries Decision 2 first; on any failure, the normal callAIAPI path.
   window.paperlyDecisionCall = async function (messages, opts) {
     opts = opts || {};
-    var cfg = Date.now()<_failUntil?null:decisionConfig();
+    var cfg = Date.now()<_gateFailUntil?null:decisionConfig();
     if (cfg && typeof callAIAPIRaw === 'function') {
       try {
         var _t = null;
@@ -58,9 +58,10 @@
             timeout
           ]);
         } finally { clearTimeout(_t); }
-        if (result && result.content) return result;
+        if (result && String(result.content||'').trim()) return result;
+        _gateFailUntil = Date.now() + 30000;
       } catch (e) {
-        _failUntil=Date.now()+120000; console.warn('[Decision2] falling back:', e && e.message);
+        _gateFailUntil=Date.now()+60000; console.warn('[Decision2] falling back:', e && e.message);
       }
     }
     return callAIAPI(messages, opts);
@@ -75,12 +76,12 @@
   // (no Gemini key, opted out, error, timeout, low confidence) = chat,
   // never creation.
   var _INTENTS = ['create_pdf', 'create_slides', 'exam', 'edit', 'add', 'convert_markdown', 'chat'];
-  function _fallback() {
+  function _fallback(reason) {
     return { intent: 'chat', explicitFormat: null, continuesClarify: false,
              hasTopic: false, examScope: null, needsClarify: false,
              clarifyQuestion: null, clarifyOptions: [], needsSetup: false,
              setupLength: null, setupLanguage: null, needsOutline: false,
-             confidence: 0, source: 'fallback' };
+             confidence: 0, source: 'fallback', reason: reason || 'unavailable', clarifyInvalid: false };
   }
 
   // Robust decision JSON parse: models sometimes wrap JSON in prose/fences,
@@ -109,9 +110,39 @@
     if (['pdf','document','note','notes','word','docx'].indexOf(t) >= 0) return 'pdf';
     return null;
   }
+  function _bool(v) { return v === true || v === 'true' || v === 1 || v === '1'; }
+  function _headTail(t, max) {
+    t = String(t || '');
+    if (t.length <= max) return t;
+    var half = Math.floor((max - 20) / 2);
+    return t.slice(0, half) + '\n…[মাঝের অংশ বাদ]…\n' + t.slice(t.length - half);
+  }
+  function _normScope(v) {
+    var t = String(v || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    if (['omr','omr_only','only_omr'].indexOf(t) >= 0) return 'omr';
+    if (['questions','questions_only','question','question_only','no_omr'].indexOf(t) >= 0) return 'questions';
+    if (['exam','full','both'].indexOf(t) >= 0) return 'exam';
+    return null;
+  }
+  function _normLength(v) {
+    var t = String(v || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    if (['short_pdf','short','brief'].indexOf(t) >= 0) return 'short_pdf';
+    if (['long_pdf','long','detailed','detail'].indexOf(t) >= 0) return 'long_pdf';
+    if (['normal','medium','balanced'].indexOf(t) >= 0) return 'normal';
+    return null;
+  }
+  function _normLang(v) {
+    var t = String(v || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    if (['english','en'].indexOf(t) >= 0) return 'english';
+    if (['bengali','bangla','bn'].indexOf(t) >= 0) return 'bengali';
+    if (['english_bengali_explain','english_bengali','en_bn','mixed'].indexOf(t) >= 0) return 'english_bengali_explain';
+    if (t === 'default') return 'default';
+    return null;
+  }
   window.paperlyDecideIntent = async function (text, context) {
     context = context || {};
-    var cfg = Date.now() < _failUntil ? null : decisionConfig();
+    var cfg = Date.now() < _routeFailUntil ? null : decisionConfig();
+    if (!cfg && decisionConfig()) return _fallback('breaker');
     if (!cfg || typeof callAIAPIRaw !== 'function' || !String(text || '').trim()) return _fallback();
     var ctxLines = [
       'Manual format toggle selected in the app: ' + (context.manualMode === 'slides' ? 'SLIDE' : 'PDF') +
@@ -125,8 +156,8 @@
     if (context.pendingClarify) {
       ctxLines.push('PENDING CLARIFY: Paperly previously asked a clarifying question for an unfinished ' +
         context.pendingClarify.intent + ' request. Original request: "' +
-        String(context.pendingClarify.originalPrompt || '').slice(0, 300) + '". Question asked: "' +
-        String(context.pendingClarify.question || '').slice(0, 300) +
+        _headTail(context.pendingClarify.originalPrompt || '', 400) + '". Question asked: "' +
+        _headTail(context.pendingClarify.question || '', 300) +
         '". Decide: does THIS message answer that question / continue that request (continuesClarify=true, intent=' +
         context.pendingClarify.intent + '), or is it a fresh message — greeting, new topic, different format, cancellation (continuesClarify=false, route it on its own)? A short answer like a class level, a number, a type name, or "হ্যাঁ/ঠিক আছে" continues. A greeting or a brand-new request does NOT continue.');
     } else {
@@ -161,7 +192,7 @@
           'ROMAN BANGLA counts the same as Bangla: banaw/baniye daw = বানাও, toiri koro = তৈরি করো, likhe daw = লিখে দাও, bujhiye daw = বুঝিয়ে দাও, kemon acho = কেমন আছো, dhonnobad = ধন্যবাদ.\n' +
           'EXAMPLES: "হাই কেমন আছো"→chat. "কি খবর তোমার"→chat. "probability কী"→chat. "সহজ করে বোঝাও"→chat. "probability নিয়ে নোট বানাও"→create_pdf. "একটা PDF বানাও"→create_pdf, hasTopic false. "probability নিয়ে স্লাইড বানাও"→create_slides, explicitFormat slides. "photosynthesis নিয়ে বানাও"→create_pdf, explicitFormat null. "probability-র MCQ প্রশ্নপত্র বানাও"→exam. "এই নোটটা আরো সহজ করো"→edit. "শেষে একটা সারাংশ যোগ করো"→add. "hi, make slides on rivers"→create_slides.\n' +
           'CONTEXT:\n' + ctxLines.join('\n') },
-        { role: 'user', content: String(text).slice(0, 1200) }
+        { role: 'user', content: _headTail(text, 1600) }
       ];
       var _timer = null;
       var timeout = new Promise(function (_, reject) {
@@ -170,49 +201,57 @@
       var result;
       try {
         result = await Promise.race([
-          callAIAPIRaw(messages, { modelConfig: cfg, forceJson: true, temperature: 0, fast: true, bypassThinkingCooldown: true }),
+          callAIAPIRaw(messages, { modelConfig: cfg, forceJson: true, temperature: 0, fast: true, bypassThinkingCooldown: true, maxTokens: 500 }),
           timeout
         ]);
       } finally { clearTimeout(_timer); }
       var json = _parseDecisionJson(result && result.content);
-      if (!json) return _fallback();
+      if (!json) { _routeFailUntil = Date.now() + 15000; return _fallback('parse'); }
       json.intent = _normIntent(json.intent);
-      if (_INTENTS.indexOf(json.intent) < 0) return _fallback();
-      var confidence = Number(json.confidence);
-      if (!isFinite(confidence)) confidence = 0;
-      if (confidence > 1 && confidence <= 100) confidence = confidence / 100;
-      confidence = Math.max(0, Math.min(1, confidence));
+      if (_INTENTS.indexOf(json.intent) < 0) return _fallback('parse');
+      var _cv = json.confidence;
+      var confidence = (typeof _cv === 'number') ? _cv
+        : (typeof _cv === 'string' && /^\s*\d+(\.\d+)?\s*%?\s*$/.test(_cv)) ? parseFloat(_cv) : NaN;
+      if (!isFinite(confidence) || confidence < 0 || confidence > 100) confidence = 0;
+      else if (confidence > 1) confidence = confidence / 100;
       // Low-confidence decision = safe chat, never creation/clarify.
-      if (confidence < 0.6) return _fallback();
-      var continues = !!(json.continuesClarify && context.pendingClarify);
-      var finalIntent = continues ? context.pendingClarify.intent : json.intent;
+      if (confidence < 0.6) return _fallback('lowconf');
+      var _pendingIntent = context.pendingClarify ? _normIntent(context.pendingClarify.intent) : null;
+      var continues = !!(_bool(json.continuesClarify) && _pendingIntent && _INTENTS.indexOf(_pendingIntent) >= 0);
+      var finalIntent = continues ? _pendingIntent : json.intent;
+      if (finalIntent === 'convert_markdown' && !context.hasMarkdown) finalIntent = 'chat';
+      if ((finalIntent === 'edit' || finalIntent === 'add') && !context.hasDocument && !context.hasDeck) finalIntent = 'chat';
       var isCreation = ['create_pdf', 'create_slides', 'exam'].indexOf(finalIntent) >= 0;
       var clarifyQuestion = (typeof json.clarifyQuestion === 'string' && json.clarifyQuestion.trim())
         ? json.clarifyQuestion.trim().slice(0, 300) : null;
       var clarifyOptions = Array.isArray(json.clarifyOptions)
         ? json.clarifyOptions.filter(function (o) { return typeof o === 'string' && o.trim(); })
             .map(function (o) { return o.trim().slice(0, 80); })
-            .filter(function (o, i, arr) { return arr.indexOf(o) === i; }).slice(0, 5)
+            .filter(function (o, i, arr) { var k=o.toLowerCase(); return arr.findIndex(function(x){return x.toLowerCase()===k;}) === i; }).slice(0, 5)
         : [];
+      var _wantsClarify = !!(isCreation && !continues && _bool(json.needsClarify));
+      var _needsClarify = !!(_wantsClarify && clarifyQuestion && clarifyOptions.length >= 2);
+      var _clarifyInvalid = !!(_wantsClarify && !_needsClarify);
       return {
         intent: finalIntent,
-        explicitFormat: _normFormat(json.explicitFormat),
+        explicitFormat: (!continues && (finalIntent==='create_pdf'||finalIntent==='create_slides')) ? _normFormat(json.explicitFormat) : null,
         continuesClarify: continues,
-        hasTopic: !!json.hasTopic,
-        needsClarify: !!(isCreation && !continues && json.needsClarify && clarifyQuestion),
-        clarifyQuestion: clarifyQuestion,
-        clarifyOptions: clarifyOptions,
-        needsSetup: !!(finalIntent === 'create_pdf' && json.needsSetup),
-        setupLength: ['short_pdf','normal','long_pdf'].indexOf(json.setupLength) >= 0 ? json.setupLength : null,
-        setupLanguage: ['default','english','bengali','english_bengali_explain'].indexOf(json.setupLanguage) >= 0 ? json.setupLanguage : null,
-        needsOutline: !!(isCreation && json.needsOutline),
-        examScope: (finalIntent === 'exam' && ['exam','questions','omr'].indexOf(json.examScope) >= 0) ? json.examScope : null,
+        hasTopic: _bool(json.hasTopic),
+        needsClarify: _needsClarify,
+        clarifyInvalid: _clarifyInvalid,
+        clarifyQuestion: _needsClarify ? clarifyQuestion : null,
+        clarifyOptions: _needsClarify ? clarifyOptions : [],
+        needsSetup: !!(finalIntent === 'create_pdf' && _bool(json.needsSetup)),
+        setupLength: finalIntent === 'create_pdf' ? _normLength(json.setupLength) : null,
+        setupLanguage: finalIntent === 'create_pdf' ? _normLang(json.setupLanguage) : null,
+        needsOutline: !!(isCreation && _bool(json.needsOutline)),
+        examScope: finalIntent === 'exam' ? _normScope(json.examScope) : null,
         confidence: confidence,
         source: 'decision'
       };
     } catch (e) {
-      _failUntil = Date.now() + 120000; console.warn('[Decision2] intent failed:', e && e.message);
-      return _fallback();
+      _routeFailUntil = Date.now() + 60000; console.warn('[Decision2] intent failed:', e && e.message);
+      return _fallback('error');
     }
   };
 })();

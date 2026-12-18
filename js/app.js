@@ -6223,7 +6223,9 @@ async function sendChatPromptToAI() {
     }
 
     const _continuesClarify = !!(_decision.continuesClarify && APP_STATE.pendingClarify);
-    if (!_continuesClarify && APP_STATE.pendingClarify) {
+    const _decisionInfraFail = _decision.source === 'fallback' &&
+      ['breaker', 'error', 'parse'].includes(_decision.reason);
+    if (!_continuesClarify && !_decisionInfraFail && APP_STATE.pendingClarify) {
       // Fresh message (greeting / new request): stored clarify never hijacks it.
       APP_STATE.pendingClarify = null;
       try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
@@ -6485,7 +6487,7 @@ async function sendChatPromptToAI() {
     // Decision model is the authority on clarify: when it decided this
     // creation request needs no clarifying question, the PDF/exam/slide
     // planner gates must not ask one anyway.
-    if (intentPayload && _decision.source === 'decision' && !_decision.needsClarify &&
+    if (intentPayload && _decision.source === 'decision' && !_decision.needsClarify && !_decision.clarifyInvalid &&
         ['create_pdf', 'create_slides', 'exam'].includes(_decision.intent)) {
       intentPayload.skipClarify = true;
     }
