@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-18",
+  "note": "Paperly admin: edit gemini.model here and push. Every user whose base URL is Gemini (generativelanguage.googleapis.com) will use this model with their OWN API key. Their key never leaves their device. Users can opt out in Settings > AI Models > Customize.",
+  "gemini": {
+    "enabled": true,
+    "model": "gemini-3.5-flash-lite",
+    "fallbackModels": ["gemini-3.1-flash-lite", "gemini-3-flash-preview"],
+    "label": "Paperly recommended Gemini model"
+  }
+}
