@@ -274,7 +274,7 @@
     #paperly-gate .pg-tabs button{flex:1;border:1px solid transparent;border-radius:10px;padding:9px 10px;font:700 14px Inter,Arial,sans-serif;background:transparent;color:inherit;cursor:pointer;opacity:.7}
     #paperly-gate .pg-tabs button.on{background:var(--glass-active-bg,linear-gradient(135deg,rgba(255,255,255,.78),rgba(255,255,255,.40))),var(--glass-active-tint,rgba(12,12,14,.10));color:var(--text-primary,#0c0c0e);border-color:var(--glass-active-border,rgba(0,0,0,.18));box-shadow:var(--glass-active-shadow,inset 0 1px 0 rgba(255,255,255,.9));opacity:1}
     #paperly-gate .pg-list{list-style:none;margin:0 0 16px;padding:0;text-align:left;font-size:13.5px;line-height:1.9;color:var(--text-secondary,#5d5d64)}
-    #paperly-gate .pg-list li::before{content:"✓ ";color:var(--text-primary,#0c0c0e);font-weight:800}
+    #paperly-gate .pg-list li::before{content:"";color:var(--text-primary,#0c0c0e);font-weight:800}
     @keyframes pgspin{to{transform:rotate(360deg)}}
   </style>
 
@@ -458,8 +458,8 @@
     </div>
     <div class="spacer"></div>
 
-    <button class="topbar-fab-btn" id="topbar-new-fab-btn" onclick="startNewProject()" aria-label="Start new document" title="New document">+</button>
-    <button class="topbar-btn btn-primary" id="paperly-download-btn" type="button" onclick="toggleExportMenu(event)" title="Download">⬇️ Download</button>
+    <button class="topbar-fab-btn" id="topbar-new-fab-btn" onclick="startNewProject()" aria-label="নতুন" title="নতুন">+</button>
+    <button class="topbar-btn btn-primary" id="paperly-download-btn" type="button" onclick="toggleExportMenu(event)" title="Download">↓ Download</button>
     <button class="topbar-btn" id="topbar-more-btn" type="button" aria-label="More options" aria-haspopup="menu" aria-expanded="false">⋮</button>
 
     <div id="topbar-actions" role="menu">
@@ -516,7 +516,7 @@
   <div id="mobile-nav-bar">
     <button class="mobile-nav-btn active" id="mob-btn-chat" onclick="setMobileView('chat')">AI Chat</button>
     <button class="mobile-nav-btn mobile-nav-more-btn" id="mob-btn-more" type="button" aria-label="More options" onclick="toggleTopbarMenu()" title="More options">⋯</button>
-    <button class="mobile-nav-btn" id="mob-btn-editor" onclick="setMobileView('editor')">Editor</button>
+    <button class="mobile-nav-btn" id="mob-btn-editor" onclick="setMobileView('editor')">লেখা</button>
   </div>
 
   <div id="main-container" class="mobile-view-chat desktop-view-chat">
@@ -529,10 +529,10 @@
           <div class="chat-empty-title">কী বানাতে চাও?</div>
           <div class="chat-empty-desc">একটা বেছে নাও, তারপর শুধু topic-টা লিখে পাঠাও। বাকিটা Paperly করে দেবে।</div>
           <div class="chat-empty-suggestions">
-            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('note')">📄 নোট / PDF</button>
-            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('slides')">🖥️ স্লাইড</button>
-            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('exam')">📝 প্রশ্নপত্র</button>
-            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('explain')">💡 সহজ করে বোঝাও</button>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('note')">নোট / PDF</button>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('slides')">স্লাইড</button>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('exam')">প্রশ্নপত্র</button>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('explain')">সহজ করে বোঝাও</button>
           </div>
           <div class="chat-empty-desc" style="margin-top:14px;font-size:.78rem;opacity:.75">নিজের মতো করেও নিচে লিখতে পারো।</div>
         </div>
@@ -560,23 +560,23 @@
 
     <div id="preview-panel">
       <div id="preview-tabs-desktop">
-        <button class="tab-btn active" id="tab-editor-btn-desktop" onclick="switchPreviewTabDesktop('editor')">Editor</button>
+        <button class="tab-btn active" id="tab-editor-btn-desktop" onclick="switchPreviewTabDesktop('editor')">লেখা</button>
       </div>
       <div id="preview-tabs">
-        <button class="tab-btn active" id="tab-editor-btn" onclick="switchPreviewTab('editor')">Editor</button>
+        <button class="tab-btn active" id="tab-editor-btn" onclick="switchPreviewTab('editor')">লেখা</button>
       </div>
 
       <div id="editor-toolbar">
         <div class="tool-group">
           <button class="tool-btn" onclick="HISTORY.undo()" title="Undo">↩</button>
           <button class="tool-btn" onclick="HISTORY.redo()" title="Redo">↪</button>
-          <button class="tool-btn" onclick="executeEditorCommand('removeFormat')">✕</button>
-          <button class="tool-btn" data-paginate-btn onclick="paginateDocumentProgressive()" title="Click again to compact and polish the layout further">Paginate</button>
+          <button class="tool-btn" onclick="executeEditorCommand('removeFormat')"></button>
+          <button class="tool-btn" data-paginate-btn onclick="paginateDocumentProgressive()" title="Click again to compact and polish the layout further">সাজাও</button>
           <button class="tool-btn" id="paginate-reset-btn" data-paginate-reset onclick="resetPaginateCompact()" title="Reset to normal spacing">↺</button>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" onclick="addPageAfterCurrent()">Add Page</button>
-          <button class="tool-btn" onclick="removeCurrentPage()">Remove Page</button>
+          <button class="tool-btn" onclick="addPageAfterCurrent()">পৃষ্ঠা যোগ</button>
+          <button class="tool-btn" onclick="removeCurrentPage()">পৃষ্ঠা বাদ</button>
         </div>
         <div class="tool-group">
           <select class="tool-select" onchange="executeEditorCommand('fontName', this.value)">
@@ -609,8 +609,8 @@
           <button class="tool-btn" id="btn-justifyFull" onclick="executeEditorCommand('justifyFull')">▤</button>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" onclick="executeEditorCommand('insertUnorderedList')">• List</button>
-          <button class="tool-btn" onclick="executeEditorCommand('insertOrderedList')">1. List</button>
+          <button class="tool-btn" onclick="executeEditorCommand('insertUnorderedList')">• তালিকা</button>
+          <button class="tool-btn" onclick="executeEditorCommand('insertOrderedList')">১. তালিকা</button>
         </div>
       </div>
 
@@ -631,8 +631,8 @@
           <div id="pdf-preview-loading" class="pdf-preview-loading" aria-live="polite" aria-busy="true">
             <div class="pdf-preview-loading-card">
               <div class="pdf-preview-spinner"></div>
-              <div class="pdf-preview-loading-title">Preparing PDF Preview</div>
-              <div id="pdf-preview-loading-status" class="pdf-preview-loading-status">Building page layout and rendering equations…</div>
+              <div class="pdf-preview-loading-title">PDF তৈরি হচ্ছে</div>
+              <div id="pdf-preview-loading-status" class="pdf-preview-loading-status">পৃষ্ঠা সাজানো হচ্ছে…</div>
             </div>
           </div>
           <iframe id="pdf-iframe" title="PDF Live Preview" loading="eager"></iframe>
@@ -986,8 +986,8 @@
       function renderItems(p) {
         const docPdf = isShown('topbar-truepdf-btn');
         const defs = [
-          { id: 'topbar-truepdf-btn', label: '⬇️ PDF Download' },
-          { id: 'export-slides-pdf-btn', label: docPdf ? '⬇️ Slide PDF Download' : '⬇️ PDF Download' },
+          { id: 'topbar-truepdf-btn', label: '↓ PDF Download' },
+          { id: 'export-slides-pdf-btn', label: docPdf ? '↓ Slide PDF Download' : '↓ PDF Download' },
           { id: 'topbar-word-btn', label: 'Word file (.docx)' },
           { id: 'export-pptx-btn', label: 'PowerPoint (.pptx)' },
           { id: 'topbar-pdf-fast-btn', gate: 'topbar-truepdf-btn', label: 'PDF (দ্রুত, print দিয়ে)' },
@@ -1042,7 +1042,6 @@
   <script src="js/document-editor.js"></script>
   <script src="js/ocr.js"></script>
   <script src="js/pdf-export.js"></script>
-  <script src="js/diagram-library.js"></script>
   <script src="js/chart-library.js"></script>
   <script src="js/illustration-library.js"></script>
   <script src="js/element-library.js"></script>

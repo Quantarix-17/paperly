@@ -1335,10 +1335,10 @@ const TAB_MANAGER = {
             <div class="chat-empty-title">কী বানাতে চাও?</div>
 <div class="chat-empty-desc">একটা বেছে নাও, তারপর শুধু topic-টা লিখে পাঠাও। বাকিটা Paperly করে দেবে।</div>
 <div class="chat-empty-suggestions">
-  <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('note')">📄 নোট / PDF</button>
-  <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('slides')">🖥️ স্লাইড</button>
-  <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('exam')">📝 প্রশ্নপত্র</button>
-  <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('explain')">💡 সহজ করে বোঝাও</button>
+  <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('note')">নোট / PDF</button>
+  <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('slides')">স্লাইড</button>
+  <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('exam')">প্রশ্নপত্র</button>
+  <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('explain')">সহজ করে বোঝাও</button>
 </div>
 <div class="chat-empty-desc" style="margin-top:14px;font-size:.78rem;opacity:.75">নিজের মতো করেও নিচে লিখতে পারো।</div>
           </div>`;

@@ -99,7 +99,7 @@
     var on = enabled() && !!controlledModelId();
     var n = geminiCount();
     card.innerHTML =
-      '<div style="font-weight:800;font-size:.98rem;margin-bottom:4px">🎛️ Paperly Model Control</div>' +
+      '<div style="font-weight:800;font-size:.98rem;margin-bottom:4px">Paperly Model Control</div>' +
       '<div style="font-size:.86rem;line-height:1.55;opacity:.85">' +
       (on
         ? 'Gemini model এখন Paperly থেকে ঠিক করা: <b>' + controlledModelId() + '</b>' +
@@ -108,7 +108,7 @@
         : 'তুমি নিজের পছন্দের model ব্যবহার করছো। চাইলে Paperly-র recommended model-এ ফিরতে পারো।') +
       '</div>' +
       '<button type="button" class="topbar-btn" style="margin-top:10px" onclick="paperlyToggleModelControl()">' +
-      (on ? '✏️ Customize — নিজের model ব্যবহার করবো' : '🎛️ Paperly model ব্যবহার করো') +
+      (on ? 'Customize — নিজের model ব্যবহার করবো' : 'Paperly model ব্যবহার করো') +
       '</button>';
   }
 
@@ -125,7 +125,7 @@
     var has = geminiCount() > 0;
     card.innerHTML =
       '<div style="font-weight:800;font-size:.98rem;margin-bottom:4px">' +
-      (has ? '🔑 Gemini API key' : '🔑 শুরু করতে শুধু API key বসাও') + '</div>' +
+      (has ? 'Gemini API key' : 'শুরু করতে শুধু API key বসাও') + '</div>' +
       '<div style="font-size:.86rem;line-height:1.55;opacity:.85">' +
       (has ? 'Key বদলাতে চাইলে নতুন key বসিয়ে Save করো।'
            : '১. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"><b>এখানে চাপ দাও</b></a> → Google account দিয়ে login করো<br>' +
@@ -138,7 +138,7 @@
       'style="flex:1;min-width:200px;padding:10px 12px;border:1.5px solid var(--glass-border,rgba(0,0,0,.15));border-radius:10px;background:var(--bg-color,transparent);color:var(--text-primary);font-size:.9rem">' +
       '<button type="button" class="topbar-btn btn-primary" onclick="paperlySaveSimpleKey(this)">Save</button></div>' +
       '<div id="paperly-simple-key-status" style="font-size:.84rem;margin-top:8px"></div>' +
-      '<button type="button" class="topbar-btn" style="margin-top:10px" onclick="paperlyShowKeyGuide()">🖼️ ছবি দেখে শেখো</button>';
+      '<button type="button" class="topbar-btn" style="margin-top:10px" onclick="paperlyShowKeyGuide()">ছবি দেখে শেখো</button>';
   }
 
   window.paperlySaveSimpleKey = async function (btn) {
@@ -164,7 +164,7 @@
     }
     if (btn) btn.disabled = false;
     if (!ok) {
-      if (status) status.innerHTML = '❌ Key-টা কাজ করলো না। ঠিকমতো copy হয়েছে কিনা দেখো।' +
+      if (status) status.innerHTML = 'Key-টা কাজ করলো না। ঠিকমতো copy হয়েছে কিনা দেখো।' +
         (message ? '<br><span style="opacity:.7">' + message.replace(/</g, '&lt;') + '</span>' : '');
       return;
     }
@@ -177,7 +177,7 @@
     AI_MODELS_STATE.activeModelId = model.id;
     saveAIModelsState();
     if (input) input.value = '';
-    if (status) status.textContent = '✅ হয়ে গেছে! এখন নোট/স্লাইড বানাতে পারো।';
+    if (status) status.textContent = 'হয়ে গেছে! এখন নোট/স্লাইড বানাতে পারো।';
     if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
     if (typeof renderAIModelsListInModal === 'function') renderAIModelsListInModal();
     apply();
@@ -232,7 +232,7 @@ window.paperlyShowKeyGuide = function () {
       (i > 0 ? '<button type="button" class="topbar-btn" id="pkg-prev">← আগের</button>' : '') +
       '<button type="button" class="topbar-btn" id="pkg-close">বন্ধ করো</button>' +
       '<button type="button" class="topbar-btn btn-primary" id="pkg-next">' +
-      (i === total - 1 ? 'বুঝেছি 🎉' : 'পরের ধাপ →') + '</button></div></div>';
+      (i === total - 1 ? 'বুঝেছি ' : 'পরের ধাপ →') + '</button></div></div>';
     var prev = wrap.querySelector('#pkg-prev');
     if (prev) prev.onclick = function () { i--; render(); };
     wrap.querySelector('#pkg-close').onclick = function () { wrap.remove(); };

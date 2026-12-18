@@ -9383,3 +9383,20 @@ button, a, [role="button"], select, summary, label,
 button:active, .tool-btn:active, .icon-btn:active, .topbar-btn:active {
   transition-duration: 0.05s !important;
 }
+
+
+/* ===== Design system: one radius, one spacing scale, one button ===== */
+:root{
+  --radius-sm:10px; --radius-md:14px; --radius-lg:20px;
+  --space-1:6px; --space-2:10px; --space-3:16px; --space-4:24px;
+}
+.topbar-btn,.tool-btn,.chat-suggestion-chip{
+  border-radius:var(--radius-sm);
+  font-weight:600;
+  letter-spacing:0;
+}
+.topbar-btn{padding:8px 14px}
+.tool-btn{padding:6px 10px}
+.chat-suggestion-chip{padding:10px 16px;border-radius:999px}
+#paperly-download-btn{font-weight:700}
+input,select,textarea{border-radius:var(--radius-sm)}

@@ -1359,7 +1359,7 @@ function openMobileTabSheet() {
     if (tabs.length > 1) {
       const close = document.createElement('button');
       close.type = 'button';
-      close.textContent = '✕';
+      close.textContent = '';
       close.style.cssText = 'width:26px; height:26px; border:none; background:transparent; color:var(--text-secondary); font-size:.9rem; cursor:pointer; border-radius:50%; flex-shrink:0;';
       close.title = 'Close tab';
       close.onclick = (e) => { e.stopPropagation(); TAB_MANAGER.deleteTab(tab.id); openMobileTabSheet(); };
@@ -1443,10 +1443,10 @@ window.paperlyStarter = paperlyStarter;
 (function () {
   var KEY = 'paperly_tour_done_v1';
   var steps = [
-    { icon: '👋', title: 'Paperly-তে স্বাগতম!', text: 'নোট, স্লাইড আর প্রশ্নপত্র বানানো এখন খুব সহজ। মাত্র ৩ ধাপ।' },
-    { icon: '🔑', title: 'ধাপ ১: API key বসাও', text: 'Settings (⋮) → AI Models-এ গিয়ে free Gemini key-টা বসিয়ে Save করো। একবারই লাগবে।' },
-    { icon: '✍️', title: 'ধাপ ২: লিখো কী চাও', text: 'নিচের box-এ সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"। @ command লাগবে না।' },
-    { icon: '⬇️', title: 'ধাপ ৩: Download করো', text: 'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস!' }
+    { icon: '', title: 'Paperly-তে স্বাগতম!', text: 'নোট, স্লাইড আর প্রশ্নপত্র বানানো এখন খুব সহজ। মাত্র ৩ ধাপ।' },
+    { icon: '', title: 'ধাপ ১: API key বসাও', text: 'Settings (⋮) → AI Models-এ গিয়ে free Gemini key-টা বসিয়ে Save করো। একবারই লাগবে।' },
+    { icon: '', title: 'ধাপ ২: লিখো কী চাও', text: 'নিচের box-এ সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"। @ command লাগবে না।' },
+    { icon: '↓', title: 'ধাপ ৩: Download করো', text: 'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস!' }
   ];
   function show(i) {
     var old = document.getElementById('paperly-tour');
@@ -1469,7 +1469,7 @@ window.paperlyStarter = paperlyStarter;
       '<div style="display:flex;gap:8px;justify-content:center;margin-top:14px">' +
       '<button type="button" class="topbar-btn" id="paperly-tour-skip">বাদ দাও</button>' +
       '<button type="button" class="topbar-btn btn-primary" id="paperly-tour-next">' +
-      (i === steps.length - 1 ? 'শুরু করি 🎉' : 'পরের ধাপ →') + '</button></div></div>';
+      (i === steps.length - 1 ? 'শুরু করি ' : 'পরের ধাপ →') + '</button></div></div>';
     document.body.appendChild(wrap);
     wrap.querySelector('#paperly-tour-next').onclick = function () { show(i + 1); };
     wrap.querySelector('#paperly-tour-skip').onclick = function () { show(steps.length); };
