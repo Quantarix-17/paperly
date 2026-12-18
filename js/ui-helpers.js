@@ -1272,7 +1272,7 @@ function setMobileView(viewName) {
   const MOBILE_VIEWS = ['chat', 'editor', 'pdf', 'slides'];
   let safeView = MOBILE_VIEWS.includes(viewName) ? viewName : 'chat';
   const deck = (typeof APP_STATE !== 'undefined') ? APP_STATE.slideDeck : null;
-  const hasDeck = !!(deck && Array.isArray(deck.slides) && deck.slides.length);
+  const hasDeck = !!(deck && Array.isArray(deck.slides) && deck.slides.length && !(typeof _isBlankSlideDeck === 'function' && _isBlankSlideDeck(deck)));
   if (safeView === 'editor' && hasDeck) safeView = 'slides';
   if (typeof APP_STATE !== 'undefined') APP_STATE.currentMobileView = safeView;
   const main = document.getElementById('main-container');

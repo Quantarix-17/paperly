@@ -40,7 +40,7 @@ function _releaseBootViewGuard() {
         const d = JSON.parse(raw);
         const tabs = Array.isArray(d.tabs) ? d.tabs : [];
         const a = tabs.find(t => t.id === d.activeId) || tabs[0];
-        view = (a && a.slideDeck && Array.isArray(a.slideDeck.slides) && a.slideDeck.slides.length) ? 'slides' : 'editor';
+        view = (a && a.slideDeck && Array.isArray(a.slideDeck.slides) && a.slideDeck.slides.length && a.slideDeck.slides.some(sl => sl && ((sl.bullets||[]).length || sl.visual || sl.visualSVG || (sl.title && !/^(শিরোনামহীন Slide|Untitled Deck|Untitled Slide|নতুন Slide)$/.test(String(sl.title).trim()))))) ? 'slides' : 'editor';
       }
     }
     if (view !== 'slides') return;
@@ -1268,6 +1268,25 @@ const TAB_MANAGER = {
     return deck;
   },
 
+  _isBlankDeck(deck) {
+    if (typeof _isBlankSlideDeck === 'function') return _isBlankSlideDeck(deck);
+    if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) return true;
+    return deck.slides.every(sl => !sl || (!(sl.bullets || []).length && !sl.visual && !sl.visualSVG &&
+      /^(|শিরোনামহীন Slide|শিরোনামহীন|Untitled Deck|Untitled Slide|Untitled|নতুন Slide)$/.test(String(sl.title || '').trim())));
+  },
+
+  // A placeholder deck is not work to restore: drop it so startup lands on
+  // chat/home instead of the blank slide screen, and clear the saved copy.
+  _sanitizeBlankDeck(tab) {
+    if (tab && tab.slideDeck && this._isBlankDeck(tab.slideDeck)) {
+      tab.slideDeck = null;
+      if (/^(শিরোনামহীন Slide|খালি Slide সেট|Untitled Deck)$/.test(String(tab.name || '').trim())) tab.name = 'শিরোনামহীন';
+      try { localStorage.setItem(BOOT_VIEW_KEY, 'editor'); } catch (_) {}
+      return true;
+    }
+    return false;
+  },
+
   _generateId() {
     return 'tab_' + (this.nextId++);
   },
@@ -1433,12 +1452,13 @@ const TAB_MANAGER = {
       }
     } catch (e) { console.warn('[TabManager] could not restore pending outline bubble:', e); }
 
-    const _tabIsSlideDeck = !!(tab.slideDeck && Array.isArray(tab.slideDeck.slides) && tab.slideDeck.slides.length);
+    const _tabIsSlideDeck = !!(tab.slideDeck && Array.isArray(tab.slideDeck.slides) && tab.slideDeck.slides.length && !this._isBlankDeck(tab.slideDeck));
     const _isMobileLayout = typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout();
     const _prevMobileView = (window.APP_STATE && window.APP_STATE.currentMobileView) || 'chat';
     if (typeof switchPreviewTab === 'function') switchPreviewTab(_tabIsSlideDeck ? 'slides' : 'editor');
     if (_isMobileLayout && typeof setMobileView === 'function') {
-      setMobileView(_prevMobileView === 'chat' ? 'chat' : 'editor');
+      const _hasReal = (typeof _tabHasGeneratedContent === 'function') ? _tabHasGeneratedContent(tab).hasContent : _tabIsSlideDeck;
+      setMobileView(!_hasReal ? 'chat' : (_prevMobileView === 'chat' ? 'chat' : 'editor'));
     }
 
     if (window.APP_STATE) window.APP_STATE.selectedPage = null;
@@ -1458,7 +1478,7 @@ const TAB_MANAGER = {
     }
     try {
       const a = this.getActive();
-      const isDeck = !!(a && a.slideDeck && Array.isArray(a.slideDeck.slides) && a.slideDeck.slides.length);
+      const isDeck = !!(a && a.slideDeck && Array.isArray(a.slideDeck.slides) && a.slideDeck.slides.length && !this._isBlankDeck(a.slideDeck));
       localStorage.setItem(BOOT_VIEW_KEY, isDeck ? 'slides' : 'editor');
     } catch (_) {}
     this._schedulePersistWrite();
@@ -1630,6 +1650,7 @@ const TAB_MANAGER = {
         pendingOutline: (t.pendingOutline && t.pendingOutline.outline) ? Object.assign({}, t.pendingOutline, { tabId: t.id, approveNow: false }) : null
       }));
 
+      this.tabs.forEach(t => this._sanitizeBlankDeck(t));
       this.activeId = data.activeId || (this.tabs[0] ? this.tabs[0].id : null);
       this.nextId = data.nextId || this.tabs.length + 1;
       return true;
@@ -1869,7 +1890,9 @@ const TAB_MANAGER = {
       }
     }
 
-    this._ensureBlankSlideTabHasDeck();
+    // Startup must land on chat/home when there is no real work: never
+    // invent a placeholder deck just because slides mode was stored.
+    if (this.getActive() && this._sanitizeBlankDeck(this.getActive())) this._persist();
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => requestAnimationFrame(_releaseBootViewGuard));
     } else {

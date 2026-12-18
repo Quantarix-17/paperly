@@ -8031,7 +8031,10 @@ window.onload = function() {
   // reasserting here; using APP_STATE.creationMode as the source of truth
   // (rather than APP_STATE.slideDeck directly) keeps this in sync with a
   // freshly-restored but still-blank Slides tab too.
-  const _restoredIsSlideDeck = APP_STATE.creationMode === 'slides';
+  const _activeTabForBoot = (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER.tabs)
+    ? TAB_MANAGER.tabs.find(t => t.id === TAB_MANAGER.activeId) : null;
+  const _bootInfo = _activeTabForBoot ? _tabHasGeneratedContent(_activeTabForBoot) : { hasContent: false, type: null };
+  const _restoredIsSlideDeck = _bootInfo.hasContent && _bootInfo.type === 'slides';
 
   if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout()) {
     // Phones land on AI Chat when the tab is still blank (that is where you

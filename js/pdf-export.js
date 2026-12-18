@@ -5415,7 +5415,8 @@ function switchPreviewTab(tabName) {
   // active tab currently holds a real slide deck, an 'editor' request is
   // treated as a 'slides' request instead.
   if (tabName === 'editor' && window.APP_STATE && window.APP_STATE.slideDeck &&
-      Array.isArray(window.APP_STATE.slideDeck.slides) && window.APP_STATE.slideDeck.slides.length) {
+      Array.isArray(window.APP_STATE.slideDeck.slides) && window.APP_STATE.slideDeck.slides.length &&
+      !(typeof _isBlankSlideDeck === 'function' && _isBlankSlideDeck(window.APP_STATE.slideDeck))) {
     tabName = 'slides';
   }
 
