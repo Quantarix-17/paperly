@@ -9477,3 +9477,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 /* Chips removed: theme from header, format/length/language from PDF setup */
 #at-command-chips{ display:none !important; }
+
+/* Settings simple: hide technical info grid */
+.ai-model-info-panel{ display:none !important; }
