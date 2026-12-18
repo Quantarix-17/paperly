@@ -2165,7 +2165,11 @@ html.dark #creation-mode-select,
   padding: 28px 22px 34px;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  /* flex-start + explicit JS centring offset: align-items:center pushes the
+     left edge of a page wider than the container (zoomed / narrow window)
+     outside the scroll origin, where it can never be scrolled to. */
+  align-items: flex-start;
+  touch-action: pan-x pan-y;
   scroll-behavior: auto;   /* WORD-NATIVE: was smooth - it lagged behind the caret */
   background: #e7e7e7;   /* WORD-NATIVE: flat neutral grey workspace instead of a tinted gradient */
 }
@@ -4432,7 +4436,8 @@ html.dark .ai-model-card.active,
   #preview-tabs { display: none !important; }
 
   input, select, textarea { font-size: 16px !important; }
-  #document-view-container, #pdf-view-container { padding: 12px 8px !important; overflow-x: hidden !important; }
+  #document-view-container { padding: 12px 8px !important; overflow-x: auto !important; } /* zoomed page sides must stay scrollable */
+  #pdf-view-container { padding: 12px 8px !important; overflow-x: hidden !important; }
   #pdf-iframe { box-shadow: var(--shadow-sm); }
   .quiz-container { column-count: 1 !important; }
 
@@ -5787,7 +5792,7 @@ html.dark .ai-model-card.active,
     max-width: 100% !important;
     padding: 8px 0 32px !important;
     margin: 0 !important;
-    overflow-x: hidden !important;
+    overflow-x: auto !important; /* was hidden: zoomed page sides were clipped/unreachable */
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
     align-items: flex-start !important;
@@ -6636,7 +6641,10 @@ html.dark .ai-model-card.active,
   /* Editor scroller: vertical pan only (diagonal drags used to nudge the page
      sideways = "shaking"), no scroll chaining, and its own compositing layer. */
   #document-view-container {
-    touch-action: pan-y pinch-zoom; overflow-x: clip !important; overscroll-behavior: contain;
+    /* pan-x too, and overflow-x:auto (was pan-y + clip): after zooming in,
+       the page sides/bottom must be reachable by scrolling. Pinch itself is
+       handled in JS (setEditorZoom) so the scroll area grows with the page. */
+    touch-action: pan-x pan-y; overflow-x: auto !important; overflow-y: auto !important; overscroll-behavior: contain;
     scroll-behavior: auto !important; -webkit-overflow-scrolling: touch;
     /* Anti-shake: the JS page fit measures this box's width, and scaling the
        pages changes the content height. With classic (non-overlay) scrollbars

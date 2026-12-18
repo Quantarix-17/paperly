@@ -2071,7 +2071,12 @@ function _flowFreeSpace(page) {
     const br = probe.getBoundingClientRect();
     probe.remove();
     const padB = parseFloat(getComputedStyle(page).paddingBottom) || 0;
-    return (pr.top + pr.height - padB) - br.top;
+    // Rects are in scaled (visual) px when the page is fit/zoom scaled;
+    // convert back to unscaled page px so pagination math stays correct
+    // at any zoom (previously free space was under-measured when scaled).
+    const s = page.offsetHeight ? (pr.height / page.offsetHeight) : 1;
+    if (!s || !isFinite(s)) return Infinity;
+    return ((pr.top + pr.height - padB * s) - br.top) / s;
   } catch (_) { return Infinity; }
 }
 
@@ -3232,8 +3237,38 @@ function updatePageFooters() {
   if (typeof fitEditorPagesToScreen === 'function') fitEditorPagesToScreen();
 }
 
-// ===== FIT EDITOR PAGES TO SCREEN =====
+// ===== FIT + ZOOM EDITOR PAGES =====
+// Root cause of "zoom korle page-er niche/pash kata pore, scroll kore dekha
+// jay na": pages were transform:scale()-d (fit-to-width on mobile) inside a
+// container with overflow-x:hidden/clip + touch-action:pan-y only, and on
+// desktop align-items:center. A transform does NOT grow the layout/scroll
+// area, overflow-x:clip made the sides unreachable, pan-y blocked sideways
+// panning after a pinch, and a centred flex item wider than its container
+// has its left edge outside the scroll origin (unreachable). Oversized
+// (taller-than-A4) pages also got margin compensation for 1123px only, so
+// their real bottom overflowed the scroll area.
+//
+// Fix: effective scale = fit-to-width scale x user zoom (pinch / Ctrl+wheel
+// / +/- buttons, 50%-300%, tap % to reset). Every page keeps its real
+// 794x1123 (or oversized) layout box and transform-origin:top left, and its
+// margins are set so the LAYOUT SLOT equals the SCALED size exactly:
+//   slot width  = offsetX + 794  + 794*(s-1)   = offsetX + 794*s
+//   slot height = pageH + pageH*(s-1) + gap    = pageH*s + gap
+// i.e. the margin box is a wrapper sized to the scaled dimensions, so
+// scrollWidth/scrollHeight always cover the whole scaled page (all four
+// edges reachable) at any zoom, on mobile and desktop, for every page.
+// The container scrolls both axes (overflow:auto, touch-action:pan-x pan-y)
+// and pages are flex-start aligned with an explicit centring offset that
+// clamps to 0 when zoomed wider than the screen — never centre-clipped.
+// At 100% on a wide screen s === 1 and no transform is applied at all, so
+// pagination/editing measurements are untouched (transform never affected
+// scrollHeight/offsetHeight anyway).
 let _fitEditorTimer = null;
+let _editorUserZoom = 1;          // 1 = fit-to-width (100%)
+let _editorScale = 1;             // last effective scale applied
+let _editorOffsetX = 0;           // last centring offset applied
+const _EDITOR_ZOOM_MIN = 0.5;
+const _EDITOR_ZOOM_MAX = 3;
 
 function scheduleFitEditor() {
   clearTimeout(_fitEditorTimer);
@@ -3245,61 +3280,32 @@ function scheduleFitEditor() {
 let _lastFitSig = '';
 function fitEditorPagesToScreen() {
   if (!docContainer) return;
-  const _pc = docContainer.querySelectorAll('.doc-page-canvas').length;
-  const _rawW = docContainer.getBoundingClientRect().width || docContainer.clientWidth || 0;
-  const _stableW = Math.round(_rawW / 4) * 4;
-  const _sig = [_stableW, _pc, window.innerWidth <= 850 ? 'm' : 'd'].join('|');
   const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
   if (!pages.length) return;
+  if (!docContainer.clientWidth) return;
+  const _cs = getComputedStyle(docContainer);
+  const _padX = (parseFloat(_cs.paddingLeft) || 0) + (parseFloat(_cs.paddingRight) || 0);
+  const containerWidth = Math.max(1, docContainer.clientWidth - _padX);
+  // Oversized pages are taller than A4: their real height must drive the
+  // slot math, and a change in it must invalidate the cached fit.
+  const _overSig = pages.map(p => p.dataset.oversized === 'true' ? (p.offsetHeight || EDITOR_A4_HEIGHT) : 0).join(',');
+  const _sig = [Math.round(containerWidth / 2) * 2, pages.length, _editorUserZoom, _overSig].join('|');
   if (_sig === _lastFitSig && pages.every(p => p.__fitSig === _sig)) return;
   _lastFitSig = _sig;
 
-  const isNarrow = window.innerWidth <= 850 || (document.documentElement.clientWidth || 0) <= 850;
-
-  if (!isNarrow) {
-    pages.forEach(p => {
-      p.style.zoom = '';
-      p.style.transform = '';
-      p.style.transformOrigin = '';
-      p.style.margin = '';
-      p.style.marginBottom = '12px';
-      p.style.marginLeft = 'auto';
-      p.style.marginRight = 'auto';
-      p.style.width = EDITOR_A4_WIDTH + 'px';
-      p.style.height = EDITOR_A4_HEIGHT + 'px';
-      p.style.maxHeight = EDITOR_A4_HEIGHT + 'px';
-      p.style.minHeight = EDITOR_A4_HEIGHT + 'px';
-      p.style.maxWidth = '';
-      p.style.marginTop = '';
-      p.style.boxSizing = '';
-      if (p.dataset.oversized === 'true') _applyOversizedBox(p);
-    });
-    docContainer.style.overflowX = '';
-    docContainer.style.width = '';
-    docContainer.style.setProperty('--editor-page-scale', '1');
-    docContainer.style.alignItems = 'center';
-    pages.forEach(p => { p.__fitSig = _sig; });
-    return;
-  }
+  const fitScale = Math.min(1, Math.max(0.2, (containerWidth - 4) / EDITOR_A4_WIDTH));
+  const scale = Math.round(fitScale * _editorUserZoom * 10000) / 10000;
+  const scaledW = EDITOR_A4_WIDTH * scale;
+  const offsetX = Math.max(0, Math.floor((containerWidth - scaledW) / 2));
+  const gap = 12;
+  // Ceil (not round): the slot must never be a fraction of a px smaller
+  // than the visual page, or the last sliver of an edge is clipped.
+  const marginRightComp = Math.ceil(EDITOR_A4_WIDTH * (scale - 1));
 
   docContainer.style.alignItems = 'flex-start';
-  docContainer.style.overflowX = 'hidden';
-  docContainer.style.width = '100%';
-
-  const _cs = getComputedStyle(docContainer);
-  const _padX = (parseFloat(_cs.paddingLeft) || 0) + (parseFloat(_cs.paddingRight) || 0);
-  if (!docContainer.clientWidth) return;
-  const containerWidth = Math.max(1, docContainer.clientWidth - _padX);
-  const available = Math.max(1, containerWidth - 4);
-  const scale = Math.round(Math.min(1, Math.max(0.2, available / EDITOR_A4_WIDTH)) * 1000) / 1000;
-
-  const scaledW = EDITOR_A4_WIDTH * scale;
-  const scaledH = EDITOR_A4_HEIGHT * scale;
-  const offsetX = Math.max(0, Math.round((containerWidth - scaledW) / 2));
-  const gap = Math.max(8, Math.round(12 * scale));
-
-  const marginRightComp = Math.round(EDITOR_A4_WIDTH * (scale - 1));
-  const marginBottomComp = Math.round(EDITOR_A4_HEIGHT * (scale - 1) + gap);
+  docContainer.style.overflowX = 'auto';
+  docContainer.style.overflowY = 'auto';
+  docContainer.style.width = '';
 
   pages.forEach(p => {
     p.style.zoom = '';
@@ -3309,17 +3315,154 @@ function fitEditorPagesToScreen() {
     p.style.minHeight = EDITOR_A4_HEIGHT + 'px';
     p.style.maxHeight = EDITOR_A4_HEIGHT + 'px';
     p.style.maxWidth = 'none';
+    if (p.dataset.oversized === 'true') _applyOversizedBox(p);
+    const pageH = (p.dataset.oversized === 'true' && p.offsetHeight > EDITOR_A4_HEIGHT)
+      ? p.offsetHeight : EDITOR_A4_HEIGHT;
     p.style.transformOrigin = 'top left';
-    p.style.transform = 'scale(' + scale + ')';
+    p.style.transform = scale === 1 ? '' : 'scale(' + scale + ')';
     p.style.marginTop = '0';
     p.style.marginLeft = offsetX + 'px';
     p.style.marginRight = marginRightComp + 'px';
-    p.style.marginBottom = marginBottomComp + 'px';
-    if (p.dataset.oversized === 'true') _applyOversizedBox(p);
+    p.style.marginBottom = Math.ceil(pageH * (scale - 1) + gap) + 'px';
+    p.__fitSig = _sig;
   });
+  _editorScale = scale;
+  _editorOffsetX = offsetX;
   docContainer.style.setProperty('--editor-page-scale', String(scale));
-  pages.forEach(p => { p.__fitSig = _sig; });
+  docContainer.style.setProperty('--editor-zoom', String(_editorUserZoom));
+  _updateEditorZoomUI();
 }
+
+// Zoom around an anchor point (client coords; default = container centre)
+// so the text under the fingers/cursor stays put, then let the expanded
+// scroll area take over: every edge is reachable by normal scrolling.
+function setEditorZoom(zoom, anchorClientX, anchorClientY) {
+  if (!docContainer) return _editorUserZoom;
+  const next = Math.min(_EDITOR_ZOOM_MAX, Math.max(_EDITOR_ZOOM_MIN,
+    Math.round((parseFloat(zoom) || 1) * 1000) / 1000));
+  if (next === _editorUserZoom) { _updateEditorZoomUI(); return next; }
+  const rect = docContainer.getBoundingClientRect();
+  const ax = (typeof anchorClientX === 'number') ? anchorClientX - rect.left : rect.width / 2;
+  const ay = (typeof anchorClientY === 'number') ? anchorClientY - rect.top : rect.height / 2;
+  const oldScale = _editorScale || 1;
+  const oldOffsetX = _editorOffsetX || 0;
+  const contentX = docContainer.scrollLeft + ax;
+  const contentY = docContainer.scrollTop + ay;
+  _editorUserZoom = next;
+  _lastFitSig = '';
+  fitEditorPagesToScreen();
+  const ratio = (_editorScale || 1) / oldScale;
+  if (ratio !== 1) {
+    // X: page visual left sits at padding-left + offsetX; keep the anchored
+    // point at the same fraction across the page. Y: page tops stack with a
+    // constant gap, so a plain ratio is a close, stable approximation.
+    const padL = parseFloat(getComputedStyle(docContainer).paddingLeft) || 0;
+    docContainer.scrollLeft = Math.max(0,
+      (contentX - padL - oldOffsetX) * ratio + padL + _editorOffsetX - ax);
+    docContainer.scrollTop = Math.max(0, contentY * ratio - ay);
+  }
+  return _editorUserZoom;
+}
+function getEditorZoom() { return _editorUserZoom; }
+
+// ---- Zoom controls: floating - / % / + pill (tap % = back to 100%) ----
+let _editorZoomUI = null;
+function _updateEditorZoomUI() {
+  if (!_editorZoomUI) return;
+  const pct = Math.round(_editorUserZoom * 100) + '%';
+  const label = _editorZoomUI.querySelector('.ez-pct');
+  if (label && label.textContent !== pct) label.textContent = pct;
+  const docVisible = docContainer && getComputedStyle(docContainer).display !== 'none';
+  _editorZoomUI.style.display = docVisible ? 'flex' : 'none';
+}
+function _buildEditorZoomUI() {
+  if (_editorZoomUI || !docContainer) return;
+  const host = document.getElementById('preview-content-area') || docContainer.parentElement;
+  if (!host) return;
+  if (!document.getElementById('editor-zoom-styles')) {
+    const st = document.createElement('style');
+    st.id = 'editor-zoom-styles';
+    st.textContent = `
+      #editor-zoom-ui{position:absolute;right:12px;bottom:12px;z-index:40;display:flex;align-items:center;gap:2px;
+        background:rgba(255,255,255,.92);border:1px solid rgba(0,0,0,.12);border-radius:999px;padding:3px;
+        box-shadow:0 4px 16px rgba(0,0,0,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+        font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+      .dark #editor-zoom-ui{background:rgba(30,30,34,.92);border-color:rgba(255,255,255,.16)}
+      #editor-zoom-ui button{border:0;background:transparent;color:inherit;cursor:pointer;border-radius:999px;
+        min-width:34px;height:34px;padding:0 8px;font-size:17px;line-height:1;display:flex;align-items:center;justify-content:center}
+      #editor-zoom-ui button:active{background:rgba(0,0,0,.08)}
+      .dark #editor-zoom-ui button:active{background:rgba(255,255,255,.12)}
+      #editor-zoom-ui .ez-pct{font-size:13px;font-weight:600;min-width:52px}`;
+    document.head.appendChild(st);
+  }
+  const ui = document.createElement('div');
+  ui.id = 'editor-zoom-ui';
+  ui.setAttribute('aria-label', 'ডকুমেন্ট জুম');
+  ui.innerHTML =
+    '<button type="button" class="ez-out" aria-label="জুম কমাও" title="জুম কমাও">−</button>' +
+    '<button type="button" class="ez-pct" aria-label="জুম রিসেট (100%)" title="100%-এ ফিরো">100%</button>' +
+    '<button type="button" class="ez-in" aria-label="জুম বাড়াও" title="জুম বাড়াও">+</button>';
+  // Keep taps on the pill from placing the caret / stealing editor focus.
+  ui.addEventListener('pointerdown', e => e.preventDefault());
+  ui.querySelector('.ez-out').addEventListener('click', () => setEditorZoom(_editorUserZoom / 1.2));
+  ui.querySelector('.ez-in').addEventListener('click', () => setEditorZoom(_editorUserZoom * 1.2));
+  ui.querySelector('.ez-pct').addEventListener('click', () => setEditorZoom(1));
+  host.appendChild(ui);
+  _editorZoomUI = ui;
+  _updateEditorZoomUI();
+  // PDF/slide views hide the document container: hide the pill with it.
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(_updateEditorZoomUI).observe(docContainer, { attributes: true, attributeFilter: ['style', 'class'] });
+  }
+}
+
+// ---- Pinch (two pointers) + Ctrl/Cmd+wheel zoom ----
+// touch-action:pan-x pan-y (CSS) gives one-finger scrolling on BOTH axes and
+// leaves two-finger pinch to us, instead of the browser visual-viewport
+// zoom that could not pan to the page bottom/sides inside this scroller.
+function _bindEditorZoomGestures() {
+  if (!docContainer || docContainer.__zoomGesturesBound) return;
+  docContainer.__zoomGesturesBound = true;
+  // Two-touch pinch via touch events (non-passive): preventDefault stops
+  // the browser taking the gesture over as visual-viewport zoom / scroll,
+  // which pointer events alone cannot guarantee. One finger is untouched,
+  // so normal pan-x/pan-y scrolling and tap-to-edit keep working.
+  let pinch = null; // {dist, zoom}
+  const touchDist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  docContainer.addEventListener('touchstart', e => {
+    if (e.touches.length === 2) {
+      pinch = { dist: Math.max(1, touchDist(e.touches)), zoom: _editorUserZoom };
+      if (e.cancelable) e.preventDefault();
+    }
+  }, { passive: false });
+  docContainer.addEventListener('touchmove', e => {
+    if (pinch && e.touches.length >= 2) {
+      if (e.cancelable) e.preventDefault();
+      const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      setEditorZoom(pinch.zoom * (touchDist(e.touches) / pinch.dist), mx, my);
+    }
+  }, { passive: false });
+  const endTouch = e => { if (e.touches.length < 2) pinch = null; };
+  docContainer.addEventListener('touchend', endTouch, { passive: true });
+  docContainer.addEventListener('touchcancel', endTouch, { passive: true });
+  // Safari gesture events (older iOS without pointer pinch).
+  let gestureZoom = 1;
+  docContainer.addEventListener('gesturestart', e => { gestureZoom = _editorUserZoom; e.preventDefault(); }, { passive: false });
+  docContainer.addEventListener('gesturechange', e => {
+    e.preventDefault();
+    if (e.scale) setEditorZoom(gestureZoom * e.scale, e.clientX, e.clientY);
+  }, { passive: false });
+  // Desktop / trackpad pinch arrives as Ctrl+wheel.
+  docContainer.addEventListener('wheel', e => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    setEditorZoom(_editorUserZoom * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+  }, { passive: false });
+}
+window.setEditorZoom = setEditorZoom;
+window.getEditorZoom = getEditorZoom;
+if (docContainer) { _buildEditorZoomUI(); _bindEditorZoomGestures(); }
 
 // ---- Attach resize and visibility observers ----
 if (!window.__editorFitResizeBound) {
@@ -3327,7 +3470,14 @@ if (!window.__editorFitResizeBound) {
   window.addEventListener('resize', scheduleFitEditor, { passive: true });
   window.addEventListener('orientationchange', () => { setTimeout(scheduleFitEditor, 200); }, { passive: true });
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', scheduleFitEditor, { passive: true });
+    // A native pinch (visualViewport.scale > 1) must not trigger a refit:
+    // resizing pages under the user's fingers is what made the zoomed page
+    // jump and its bottom/sides unreachable. Our own pinch zoom (above)
+    // does not change visualViewport.scale.
+    window.visualViewport.addEventListener('resize', () => {
+      if ((window.visualViewport.scale || 1) > 1.01) return;
+      scheduleFitEditor();
+    }, { passive: true });
   }
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
