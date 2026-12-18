@@ -1034,13 +1034,59 @@ function _dedupeChipCommands(list) {
   });
   return Array.from(groups.values());
 }
+// Copy / Copy & Refine mode chip: intent chip নয়, শুধু এই mode-টাই input-এর
+// উপরে দেখা যায় যাতে বোঝা যায় এখন পাঠালে copy হবে; × দিলে mode বন্ধ।
+function _syncCopyModeChip() {
+  let bar = document.getElementById('copy-mode-chip-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'copy-mode-chip-bar';
+    const form = document.getElementById('chat-form');
+    if (form && form.parentNode) form.parentNode.insertBefore(bar, form);
+    else return;
+  }
+  const sel = (window.APP_STATE && window.APP_STATE.selectedCommands) || [];
+  const active = sel.find(c => c.id === 'copy_refine') || sel.find(c => c.id === 'copy_text');
+  bar.innerHTML = '';
+  bar.style.display = active ? '' : 'none';
+  if (!active) return;
+  const chip = document.createElement('span');
+  chip.className = 'copy-mode-chip';
+  const label = document.createElement('span');
+  label.textContent = active.id === 'copy_refine'
+    ? 'Copy & Refine mode — file বা লেখা পাঠাও'
+    : 'Copy mode — লেখা হুবহু সাজিয়ে দেবে';
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'copy-mode-chip-remove';
+  x.textContent = '×';
+  x.setAttribute('aria-label', 'Copy mode বন্ধ করো');
+  x.title = 'Copy mode বন্ধ করো';
+  x.onclick = () => {
+    removeSelectedAtCommand(active.id);
+    const ta = document.getElementById('chat-input-textarea');
+    if (ta) {
+      if (/^copy( & refine)?$/i.test(ta.value.trim())) ta.value = '';
+      ta.placeholder = 'Paperly-কে জিজ্ঞেস করো…';
+      ta.focus();
+    }
+    if (typeof displayToastNotification === 'function') displayToastNotification('Copy mode বন্ধ হলো');
+  };
+  chip.appendChild(label);
+  chip.appendChild(x);
+  bar.appendChild(chip);
+}
+window._syncCopyModeChip = _syncCopyModeChip;
+
 function renderSelectedCommandChips() {
   try { if (window.PaperlyMenuPrefs) window.PaperlyMenuPrefs.saveCommandsSoon(); } catch (_) { /* best-effort */ }
+  try { _syncCopyModeChip(); } catch (_) { /* chip is best-effort */ }
   const wrap = document.getElementById('at-command-chips');
   if (!wrap) return;
   wrap.innerHTML = '';
   // Command/intent/theme/format chips removed from UI (theme in header,
   // format in PDF setup, intent routed by Decision model). Keep state only.
+  // একমাত্র ব্যতিক্রম উপরের Copy mode chip।
   wrap.style.display = 'none';
   return;
   const selectedCommands = window.APP_STATE?.selectedCommands || [];

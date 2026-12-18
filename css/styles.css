@@ -430,7 +430,7 @@ html.dark #creation-mode-select,
   border-color: rgba(var(--ink-rgb),0.55);
   box-shadow: 0 0 0 3px rgba(0,0,0,0.12);
 }
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   #creation-mode-bar { margin-left: 4px; gap: 4px; }
 }
 @media (max-width: 520px) {
@@ -1615,7 +1615,7 @@ html.dark #creation-mode-select,
   color: var(--text-primary);
   box-shadow: 0 2px 12px rgba(0,0,0,0.4);
 }
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   #at-command-menu-close {
     display: flex;
     align-items: center;
@@ -3350,7 +3350,7 @@ body.exam-document .cq-container {
   border-color: #000 !important;
 }
 
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   body.exam-document .quiz-container,
   body.exam-document .cq-container {
     column-count: 1 !important;
@@ -3887,7 +3887,7 @@ body:not(.exam-document) .omr-sheet-page {
 }
 
 /* ---- Mobile adjustments (consolidated) ---- */
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   .progress-card {
     width: min(94vw, 400px);
     max-height: calc(var(--mobile-vh, 100dvh) - 24px);
@@ -4363,7 +4363,7 @@ html.dark .ai-model-card.active,
 }
 
 /* ===== RESPONSIVE ===== */
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   html, body { overflow-x: hidden; width: 100%; min-width: 0 !important; }
   /* #main-container carries a hard min-width:1180px for the desktop layout
      (see base rule above). Nothing ever reset it for the mobile layout, so
@@ -4402,7 +4402,7 @@ html.dark .ai-model-card.active,
      .chat-message / #active-model-select sizing consolidated into one fluid,
      clamp()-based block — see "MOBILE FLUID SIZING" near the end of this
      file. These used to be redefined with fixed px values across 6+
-     scattered @media blocks (850/520/380px breakpoints), which is why
+     scattered @media blocks (760/520/380px breakpoints), which is why
      spacing/text jumped abruptly between phone sizes instead of scaling
      smoothly, and why in-between widths (360, 393, 412, 414, 430px — most
      real phones) never got values actually tuned for them. */
@@ -4563,7 +4563,7 @@ html.dark .ai-model-card.active,
 }
 /* FIX: these desktop-view-* rules use two ID selectors (#main-container + a
    child #id), which out-specifies the mobile-view-* rules above (1 id + 1
-   class) that are correctly scoped inside @media (max-width:850px). Because
+   class) that are correctly scoped inside @media (max-width:760px). Because
    the #main-container element keeps its "desktop-view-chat" class forever
    (nothing in the JS ever removes it — only the mobile-view-* class is
    swapped when the user taps the mobile nav), these rules used to apply
@@ -4573,13 +4573,13 @@ html.dark .ai-model-card.active,
    two full-width-desktop panels fighting for a 375px-wide screen: content
    overflows, the mobile nav tabs stop actually hiding/showing panels, the
    whole page becomes scrollable when it shouldn't be, and any desktop
-   browser window that happens to be narrower than 850px (very common on
+   browser window that happens to be narrower than 760px (very common on
    laptops that aren't maximized, or with OS display scaling) gets shown
    this same broken hybrid layout instead of a clean small-desktop or
    mobile view. Wrapping this block in the same min-width used everywhere
    else for the desktop layout makes it defer to the mobile-view-* rules
    below that width, matching how the rest of the stylesheet is scoped. */
-@media (min-width: 851px) {
+@media (min-width: 761px) {
   /* Only forcing display back on here — width/min/max/flex are left to the
      base #sidebar rule (clamp(360px, 30vw, 620px), 300–720px range) so the panel stays fluid
      and the drag-to-resize handle keeps working, instead of being pinned
@@ -4618,8 +4618,8 @@ html.dark .ai-model-card.active,
     display: flex !important;
   }
 }
-@media (max-width: 850px) { #preview-tabs-desktop { display: none !important; } }
-@media (min-width: 851px) { #preview-tabs { display: none !important; } }
+@media (max-width: 760px) { #preview-tabs-desktop { display: none !important; } }
+@media (min-width: 761px) { #preview-tabs { display: none !important; } }
 
 .ui-icon, .at-cmd-icon, .at-cmd-remove, #at-command-menu-close {
   display: inline-flex;
@@ -4636,7 +4636,7 @@ html.dark .ai-model-card.active,
 }
 
 /* ===== MOBILE PERFORMANCE + TOUCH OPTIMIZATION ===== */
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   /* --mobile-vh uses svh (the SMALLEST possible viewport, i.e. assuming the
      phone browser's own address/toolbar is visible) instead of dvh (which
      resizes as that toolbar shows/hides). Sticky bottom elements sized
@@ -4731,7 +4731,7 @@ html.dark .ai-model-card.active,
   }
 }
 
-@media (min-width: 851px) {
+@media (min-width: 761px) {
   body {
     height: 100vh !important;
     height: 100dvh !important;
@@ -5433,7 +5433,7 @@ html.dark .ai-model-card.active,
   text-align:center;
   font-size:.8rem;
 }
-@media (max-width:850px) {
+@media (max-width:760px) {
   #at-command-menu {
     max-height:min(70vh,520px);
     padding:6px;
@@ -5461,7 +5461,7 @@ html.dark .ai-model-card.active,
 .at-text-swatch.compact { font-family:Arial,sans-serif; letter-spacing:-.03em; }
 
 /* Mobile screen fit */
-@media screen and (max-width:850px) {
+@media screen and (max-width:760px) {
   html, body {
     width:100% !important;
     min-width:0 !important;
@@ -5516,15 +5516,15 @@ html.dark .ai-model-card.active,
 
 /* PDF viewer full-width fix */
 #pdf-view-container { padding-left: 0 !important; padding-right: 0 !important; }
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   #pdf-view-container { padding-top: 6px !important; padding-bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important; }
 }
-@media (min-width: 851px) {
+@media (min-width: 761px) {
   #pdf-view-container { padding-top: 14px !important; padding-bottom: 14px !important; }
 }
 
 /* Mobile UI size fix */
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   :root {
     --mobile-topbar: 56px !important;
     --mobile-tabbar: 42px !important;
@@ -5630,16 +5630,16 @@ html.dark .ai-model-card.active,
    MOBILE FLUID SIZING
    .mobile-nav-btn / #chat-history / .chat-empty-* / .chat-suggestion-chip /
    .chat-message / #active-model-select used to be redefined with fixed px
-   values across 6+ scattered @media blocks (850/520/380px), each a small
+   values across 6+ scattered @media blocks (760/520/380px), each a small
    step down from the last. That produces abrupt jumps in spacing/text size
    exactly at those three widths and nothing tuned for the phone widths in
    between (360, 393, 412, 414, 430px — where most real phones actually
    land), which is what made the panel feel patched-together rather than
    designed. clamp(min, preferred, max) scales each value continuously with
    the viewport instead, so it reads the same "cared about" way at every
-   width from a small phone up to the tablet/desktop handoff at 850px —
+   width from a small phone up to the tablet/desktop handoff at 760px —
    this is now the single source of truth for all of them. */
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   .mobile-nav-btn {
     min-height: 42px;
     padding: clamp(8px, 2.2vw, 9px) clamp(8px, 2.6vw, 10px);
@@ -5693,7 +5693,7 @@ html.dark .ai-model-card.active,
    happened to load last, not a deliberate breakpoint. This block is now
    the single source of truth for that row, mobile-first.
    ============================================================ */
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   #chat-form {
     display: flex;
     align-items: flex-end;
@@ -5742,7 +5742,7 @@ html.dark .ai-model-card.active,
   #chat-input-textarea { padding-left: 11px; padding-right: 11px; }
 }
 
-@media (min-width:851px) {
+@media (min-width:761px) {
   :root { --mobile-topbar:60px !important; --mobile-tabbar:44px !important; --mobile-vh:100dvh !important; }
   html,body { width:100% !important; max-width:none !important; height:100% !important; height:100dvh !important; overflow-x:hidden !important; overflow-y:hidden !important; }
   body { overflow-x:auto !important; overflow-y:hidden !important; }
@@ -5759,13 +5759,13 @@ html.dark .ai-model-card.active,
   #document-view-container { padding:40px 20px !important; }
   #pdf-view-container { padding:20px !important; }
   /* #chat-form / #chat-input-textarea already sized correctly by the base
-     (non-media) rules above 850px — no override needed here. */
+     (non-media) rules above 760px — no override needed here. */
 }
 
 /* ============================================================
    MOBILE EDITOR + PDF PREVIEW — full-width, no side crop
    ============================================================ */
-@media screen and (max-width: 850px) {
+@media screen and (max-width: 760px) {
   #preview-panel {
     width: 100% !important;
     min-width: 0 !important;
@@ -6420,7 +6420,7 @@ html.dark .ai-model-card.active,
   .slide-canvas-16x9 .slide-canvas-visual { flex: 1 1 auto; min-height: 16cqw; }
 }
 
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   .slide-thumbnail-rail { flex: 0 0 112px; width: 112px; padding: 8px 6px; }
   .slide-thumb { font-size: 0.68rem; padding: 6px 22px 6px 7px; }
   .slide-thumb-title { -webkit-line-clamp: 4; }
@@ -6540,7 +6540,7 @@ html.dark .ai-model-card.active,
   pointer-events: none;
 }
 
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   .slide-present-stage { padding: 16px; }
   .slide-present-arrow { width: 42px; height: 42px; font-size: 1.5rem; }
   .slide-present-arrow-left { left: 6px; }
@@ -6554,14 +6554,14 @@ html.dark .ai-model-card.active,
 .slide-canvas-title-slide::after { display: none !important; content: none !important; }
 
 /* ========================================================================
-   MOBILE OVERHAUL (final authority) — phones / small tablets (<= 850px)
+   MOBILE OVERHAUL (final authority) — phones / small tablets (<= 760px)
    Body stays a normal block (the app appends hidden off-screen measuring
    pages directly to <body>; making body a flex container let those pages
    steal all the space and collapse #main-container to 0px). Instead the
    main area gets an explicit height = visible viewport minus the bars.
    Only inner panels scroll; the page itself never does.
    ======================================================================== */
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   :root {
     --mobile-topbar: 52px !important;
     --mobile-tabbar: 38px !important;
@@ -7179,10 +7179,10 @@ body.omr-font-ready .doc-page-canvas .omr-bubble.omr-bubble.omr-bubble.omr-bubbl
 #sidebar #at-command-chips { padding: 8px 14px 2px !important; }
 #sidebar #attachment-bar { padding: 8px 14px 0 !important; }
 
-@media (min-width: 851px) {
+@media (min-width: 761px) {
   #at-command-menu { bottom: 92px; }
 }
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   #sidebar #chat-form {
     margin: 4px 8px max(10px, env(safe-area-inset-bottom, 10px)) 8px !important;
     padding: 7px !important;
@@ -7198,7 +7198,7 @@ body.omr-font-ready .doc-page-canvas .omr-bubble.omr-bubble.omr-bubble.omr-bubbl
 /* ============================================================
    MOBILE: ছোট attach / @ আইকন + টেক্সট ফিল্ডে স্ক্রলবার নেই
    ============================================================ */
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   #sidebar #chat-form #file-attach-btn,
   #sidebar #chat-form #at-command-btn {
     width: 36px !important;
@@ -7243,7 +7243,7 @@ body.omr-font-ready .doc-page-canvas .omr-bubble.omr-bubble.omr-bubble.omr-bubbl
   opacity: var(--ptr-p);
   display: none;
 }
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   #ptr-indicator { display: block; }
   /* ব্রাউজারের নিজের pull-to-refresh আর বাউন্স বন্ধ, যাতে দুবার রিলোড না হয় */
   html, body { overscroll-behavior-y: none; }
@@ -7575,7 +7575,7 @@ body.dark {
 :is(html, html.dark) #creation-mode-select option { background: var(--surface-strong); color: var(--text-primary); }
 
 /* desktop: the actions group sits inside the floating bar, so it needs no box of its own */
-@media (min-width: 851px) {
+@media (min-width: 761px) {
   :is(html, html.dark) #topbar-actions {
     background: transparent !important;
     border: 0 !important;
@@ -7827,7 +7827,7 @@ html:where(:not(.editor-page-light)).dark .doc-page-canvas:where(:not(.pdf-expor
   backdrop-filter: blur(30px) saturate(180%);
   -webkit-backdrop-filter: blur(30px) saturate(180%);
 }
-@media (min-width: 851px) { :is(html, html.dark) #at-command-menu { border-radius: 22px; } }
+@media (min-width: 761px) { :is(html, html.dark) #at-command-menu { border-radius: 22px; } }
 :is(html, html.dark) .at-command-category-row { background: transparent; }
 :is(html, html.dark) .at-command-category,
 :is(html, html.dark) .at-subscope-chip,
@@ -7991,7 +7991,7 @@ html:where(:not(.editor-page-light)).dark .doc-page-canvas:where(:not(.pdf-expor
 :is(html, html.dark) .slide-present-arrow { background: rgba(255,255,255,.14); color: #fff; backdrop-filter: var(--glass-blur-sm); -webkit-backdrop-filter: var(--glass-blur-sm); }
 
 /* ---------- 10. Mobile ---------- */
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   #main-container { padding: 0 8px 8px; }
   #topbar::before { inset: 4px 8px; border-radius: 20px; }
 
@@ -8250,7 +8250,7 @@ html:where(:not(.editor-page-light)).dark .doc-page-canvas:where(:not(.pdf-expor
 
 /* ---------- F. Mobile: system status / navigation bar follows the theme ---------- */
 html { background-color: var(--bg-color); }
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   html, body { background-color: var(--bg-color); min-height: 100%; }
 
   /* frosted strips that sit exactly under the system status bar and the
@@ -8523,7 +8523,7 @@ html:where(:not(.editor-page-light)).dark .doc-page-canvas:where(:not(.pdf-expor
     transform 0.55s cubic-bezier(0.34, 1.45, 0.64, 1), opacity 0.28s ease-out, filter 0.35s ease-out, visibility 0s linear 0s;
 }
 
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   #toast-notification {
     --toast-hidden-y: calc(100% + 140px);
     left: 14px;
@@ -9108,7 +9108,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 }
 
 /* ---------- 9. Mobile: system bars follow the flat theme ---------- */
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   body::before,
   body::after {
     background: var(--system-bar-bg);
@@ -9265,7 +9265,7 @@ html.editor-page-light .doc-page-canvas:not(.pdf-export-measure-page) {
    so nothing fades slowly while something else already switched. */
 
 /* ---------- C. Mobile: smooth scrolling ---------- */
-@media (max-width: 850px), (hover: none) and (pointer: coarse) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   /* backdrop-filter re-blurs everything behind an element on every scroll frame —
      the main cause of lag on phones. */
   *, *::before, *::after {
@@ -9299,7 +9299,7 @@ html.editor-page-light .doc-page-canvas:not(.pdf-export-measure-page) {
    mid-animation, which looked like the modal opening twice with a bounce.
    Now: the scrim appears instantly (no animation, no blur) and only the sheet slides
    up — one single, non-repeating motion. */
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   #ai-models-modal,
   #edit-page-modal,
   #page-range-modal,
@@ -9330,7 +9330,7 @@ html.editor-page-light .doc-page-canvas:not(.pdf-export-measure-page) {
    সমাধান: শিট খোলা থাকলে sidebar-এর stacking context ভেঙে দেওয়া, যাতে শিট
    ব্যাকড্রপের ওপরে বসে।
    ========================================================================== */
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   body:has(#at-command-menu.open) #sidebar,
   body:has(#at-command-menu.open) #main-container {
     z-index: auto !important;
@@ -9632,11 +9632,88 @@ body.paste-chip-modal-open { overflow: hidden; }
 .paste-chip-modal-spacer { flex: 1 1 auto; }
 .paste-chip-modal-delete { color: var(--danger-color, #f04452) !important; }
 
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   #paste-chip-bar { padding: 6px 10px 0; }
   .paste-chip { max-width: 100%; }
   .paste-chip-preview { max-width: 52vw; }
   .paste-chip-modal-overlay { padding: 10px; align-items: flex-end; }
   .paste-chip-modal-card { max-height: 94dvh; border-radius: 20px 20px 14px 14px; }
   .paste-chip-modal-textarea { height: 56dvh; font-size: 16px; /* iOS zoom ঠেকাতে */ }
+}
+
+
+/* ============================================================
+   UX pass: header / menus / chips / clarify (breakpoint একটাই: 760)
+   ============================================================ */
+/* Header: label desktop-এ, mobile-এ শুধু icon — ⋮ কখনো clip হবে না */
+#paperly-download-btn .hdr-icon, #paperly-share-btn .hdr-icon { display:inline-flex; align-items:center; }
+#paperly-download-btn:disabled { opacity:.45; cursor:not-allowed; }
+#topbar-more-btn { flex:0 0 auto; }
+#topbar-actions.open { max-height:calc(100dvh - 70px); overflow-y:auto; overscroll-behavior:contain; }
+#topbar-actions .topbar-btn:disabled, #topbar-actions .mode-toggle-btn:disabled { cursor:not-allowed; }
+@media (max-width:760px){
+  #topbar { overflow:visible; }
+  #paperly-download-btn .hdr-label, #paperly-share-btn .hdr-label { display:none !important; }
+  #paperly-download-btn, #paperly-share-btn {
+    width:40px; min-width:40px; height:40px; padding:0 !important;
+    display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;
+  }
+  #paperly-share-btn[style*="display: none"], #paperly-download-btn[style*="display: none"] { display:none !important; }
+  #topbar-more-btn { width:40px; min-width:40px; height:40px; }
+  #paperly-theme-name { display:none !important; }
+}
+/* Empty-state exam type choice */
+#starter-exam-types[hidden] { display:none !important; }
+#starter-exam-types { margin-top:10px; }
+/* Copy mode chip (একমাত্র visible mode chip) */
+#copy-mode-chip-bar { padding:8px 14px 0; flex:0 0 auto; }
+#copy-mode-chip-bar:empty { display:none; padding:0; }
+.copy-mode-chip {
+  display:inline-flex; align-items:center; gap:8px; max-width:100%;
+  padding:6px 6px 6px 12px; border-radius:999px; font-size:.82rem; font-weight:700;
+  border:1px solid var(--brand,#1d4ed8); color:var(--brand,#1d4ed8);
+  background:rgba(29,78,216,.07);
+}
+.copy-mode-chip-remove {
+  width:28px; height:28px; border:0; border-radius:50%; cursor:pointer;
+  background:transparent; color:inherit; font-size:1.05rem; line-height:1; flex:0 0 auto;
+}
+.copy-mode-chip-remove:hover { background:rgba(29,78,216,.14); }
+/* Paste chip: × বড় tap target, held badge */
+.paste-chip-remove { width:44px; height:44px; min-width:44px; font-size:1.25rem; }
+.paste-chip-held-badge {
+  align-self:flex-start; margin-top:3px; padding:1px 8px; border-radius:999px;
+  font-size:.68rem; font-weight:700; background:rgba(217,119,6,.14); color:#b45309;
+}
+.dark .paste-chip-held-badge { color:#fbbf24; }
+/* Undo toast */
+#paperly-undo-toast {
+  position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%); z-index:200010; display:flex; align-items:center; gap:14px;
+  max-width:min(92vw,440px); padding:11px 16px; border-radius:14px;
+  background:#111827; color:#fff; font-size:.9rem; box-shadow:0 12px 32px rgba(0,0,0,.3);
+}
+#paperly-undo-toast button {
+  border:0; background:transparent; color:#93c5fd; font-weight:800; cursor:pointer;
+  font-size:.9rem; padding:6px 2px; white-space:nowrap;
+}
+/* Clarify confirm + cancel */
+.clarify-confirm-bar {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap; width:100%;
+  margin-top:8px; padding:9px 11px; border-radius:12px;
+  border:1px solid var(--line,#e5e7eb); background:rgba(29,78,216,.05); font-size:.88rem; font-weight:600;
+}
+.clarify-confirm-yes { background:var(--brand,#1d4ed8) !important; color:#fff !important; border-color:var(--brand,#1d4ed8) !important; }
+.clarify-option-cancel { opacity:.75; }
+/* Editor থেকে AI-কে বলো (mobile) */
+#paperly-ask-ai-fab { display:none; }
+@media (max-width:760px){
+  #paperly-ask-ai-fab {
+    display:inline-flex; position:fixed; right:14px;
+    bottom:calc(64px + env(safe-area-inset-bottom,0px)); z-index:120;
+    padding:11px 18px; border:0; border-radius:999px; cursor:pointer;
+    background:var(--brand,#1d4ed8); color:#fff; font-weight:800; font-size:.92rem;
+    box-shadow:0 10px 26px rgba(29,78,216,.35);
+  }
+  #main-container.mobile-view-chat #paperly-ask-ai-fab { display:none; }
 }

@@ -5259,11 +5259,13 @@ function appendAddPlacementClarifyToUI(question, lastPage, bn) {
     selectedBtn.classList.add('clarify-option-selected');
   };
   const send = (answer) => {
+    const savedDraft = APP_STATE._clarifySavedDraft || '';
     _unlockChatInput();
     const inputField = document.getElementById('chat-input-textarea');
     if (inputField) inputField.value = answer;
     if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
     if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
+    _restoreClarifyDraft(savedDraft);
   };
   opts.forEach(o => {
     const btn = document.createElement('button');
@@ -5277,8 +5279,7 @@ function appendAddPlacementClarifyToUI(question, lastPage, bn) {
         });
         return;
       }
-      lockAll(btn);
-      send(o.label);
+      _clarifyConfirmSend(wrap, btn, o.label, () => { lockAll(btn); send(o.label); });
     });
     wrap.appendChild(btn);
   });
@@ -5287,13 +5288,13 @@ function appendAddPlacementClarifyToUI(question, lastPage, bn) {
   customBtn.className = 'clarify-option-btn clarify-option-custom';
   customBtn.textContent = _getLocalizedWriteOwnLabel(question);
   customBtn.addEventListener('click', () => {
-    lockAll(customBtn);
     _unlockChatInput();
     const inputField = document.getElementById('chat-input-textarea');
-    if (inputField) { inputField.value = ''; inputField.focus(); }
+    if (inputField) { inputField.focus(); }
     if (typeof displayToastNotification === 'function') displayToastNotification(_getClarifyUILanguage(question) === 'bn' ? 'কোথায় যোগ করবে তা লিখে পাঠাও (যেমন “৩ নম্বর পেজের পরে”)।' : 'কোথায় যোগ করবে তা লিখে পাঠাও (যেমন “৩ নম্বর পেজের পরে”)।');
   });
   wrap.appendChild(customBtn);
+  wrap.appendChild(_clarifyCancelButton(wrap));
   msgDiv.appendChild(wrap);
   _lockChatInputForOptions(msgDiv);
   const area = document.getElementById('chat-history');
@@ -5312,6 +5313,8 @@ function _lockChatInputForOptions(msgDiv) {
   const ta = document.getElementById('chat-input-textarea');
   if (ta) {
     if (ta.dataset.prevPlaceholder === undefined) ta.dataset.prevPlaceholder = ta.placeholder || '';
+    // Draft মুছো না: সরিয়ে রাখো, unlock হলে ফিরিয়ে দাও।
+    if (ta.value) APP_STATE._clarifySavedDraft = ta.value;
     ta.readOnly = true;
     ta.value = '';
     ta.placeholder = (_getClarifyUILanguage(APP_STATE.pendingClarify?.question || '') === 'bn') ? _CLARIFY_LOCK_PLACEHOLDER_BN : _CLARIFY_LOCK_PLACEHOLDER_EN;
@@ -5327,6 +5330,7 @@ function _unlockChatInput() {
   const ta = document.getElementById('chat-input-textarea');
   if (ta) {
     ta.readOnly = false;
+    if (!ta.value && APP_STATE._clarifySavedDraft) ta.value = APP_STATE._clarifySavedDraft;
     ta.classList.remove('clarify-locked');
     ta.style.opacity = '';
     ta.style.cursor = '';
@@ -5345,6 +5349,73 @@ function _isChatInputLockedForOptions() {
 }
 window._unlockChatInput = _unlockChatInput;
 window._isChatInputLockedForOptions = _isChatInputLockedForOptions;
+
+// Option পাঠানোর পর আগের draft box-এ ফিরিয়ে দাও (box খালি থাকলেই)।
+function _restoreClarifyDraft(draft) {
+  APP_STATE._clarifySavedDraft = '';
+  if (!draft) return;
+  setTimeout(() => {
+    const ta = document.getElementById('chat-input-textarea');
+    if (ta && !ta.value && !ta.readOnly) {
+      ta.value = draft;
+      if (typeof autoResizeTextarea === 'function') autoResizeTextarea(ta);
+    }
+  }, 700);
+}
+
+// Option-এ চাপ = আগে বেছে দেখাও, তারপর confirm-এ পাঠাও। ভুল চাপে 'বদলাও'।
+function _clarifyConfirmSend(wrap, btn, answer, doSend) {
+  wrap.querySelectorAll('.clarify-option-btn').forEach(b => b.classList.remove('clarify-option-selected'));
+  btn.classList.add('clarify-option-selected');
+  let bar = wrap.querySelector('.clarify-confirm-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.className = 'clarify-confirm-bar';
+    wrap.appendChild(bar);
+  }
+  bar.innerHTML = '';
+  const text = document.createElement('span');
+  text.textContent = 'এই উত্তরটাই পাঠাবে?';
+  const yes = document.createElement('button');
+  yes.type = 'button';
+  yes.className = 'clarify-option-btn clarify-confirm-yes';
+  yes.textContent = 'হ্যাঁ, পাঠাও';
+  yes.addEventListener('click', () => { bar.remove(); doSend(); });
+  const no = document.createElement('button');
+  no.type = 'button';
+  no.className = 'clarify-option-btn';
+  no.textContent = 'বদলাও';
+  no.addEventListener('click', () => {
+    btn.classList.remove('clarify-option-selected');
+    bar.remove();
+  });
+  bar.appendChild(text);
+  bar.appendChild(yes);
+  bar.appendChild(no);
+  yes.focus();
+}
+
+// 'বাদ দাও' — প্রশ্নটা বাতিল, draft ফিরে আসে, creation intent সরিয়ে দেওয়া হয়।
+function _clarifyCancelButton(wrap) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'clarify-option-btn clarify-option-cancel';
+  btn.textContent = 'বাদ দাও';
+  btn.addEventListener('click', () => {
+    APP_STATE.pendingClarify = null;
+    try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
+    APP_STATE.selectedCommands = (APP_STATE.selectedCommands || [])
+      .filter(c => !['create_pdf', 'create_slides', 'exam'].includes(c.id));
+    if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+    wrap.querySelectorAll('.clarify-option-btn').forEach(b => { b.disabled = true; });
+    btn.classList.add('clarify-option-selected');
+    _unlockChatInput();
+    const ta = document.getElementById('chat-input-textarea');
+    if (ta) ta.focus();
+    if (typeof displayToastNotification === 'function') displayToastNotification('বাদ দেওয়া হলো — তোমার লেখা আগের মতোই আছে');
+  });
+  return btn;
+}
 
 // Keep the language of a multi-turn creation conversation stable. The
 // first user message decides the conversation language; subsequent short
@@ -5391,12 +5462,16 @@ function appendClarifyMessageToUI(question, options) {
     btn.className = 'clarify-option-btn';
     btn.textContent = optText;
     btn.addEventListener('click', () => {
-      lockOthers(btn);
-      _unlockChatInput();
-      const inputField = document.getElementById('chat-input-textarea');
-      if (inputField) inputField.value = optText;
-      if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
-      if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
+      _clarifyConfirmSend(wrap, btn, optText, () => {
+        lockOthers(btn);
+        const savedDraft = APP_STATE._clarifySavedDraft || '';
+        _unlockChatInput();
+        const inputField = document.getElementById('chat-input-textarea');
+        if (inputField) inputField.value = optText;
+        if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
+        if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
+        _restoreClarifyDraft(savedDraft);
+      });
     });
     wrap.appendChild(btn);
   });
@@ -5406,13 +5481,14 @@ function appendClarifyMessageToUI(question, options) {
   customBtn.className = 'clarify-option-btn clarify-option-custom';
   customBtn.textContent = _getLocalizedWriteOwnLabel(question);
   customBtn.addEventListener('click', () => {
-    lockOthers(customBtn);
+    // নিজের উত্তর: draft মুছো না, option-গুলোও খোলা থাকুক (মন বদলালে চাপ দেওয়া যাবে)।
     _unlockChatInput();
     const inputField = document.getElementById('chat-input-textarea');
-    if (inputField) { inputField.value = ''; inputField.focus(); }
+    if (inputField) { inputField.focus(); }
     if (typeof displayToastNotification === 'function') displayToastNotification(_getLocalizedWriteOwnToast(question));
   });
   wrap.appendChild(customBtn);
+  wrap.appendChild(_clarifyCancelButton(wrap));
 
   msgDiv.appendChild(wrap);
   // Always lock, even when the AI gave no options (e.g. the "what topic?" question):
@@ -5446,6 +5522,18 @@ function appendCategoryClarifyMessageToUI(question, categories) {
 // The input stays UNLOCKED: typing a message while an outline is pending is
 // treated as feedback on it (see _continueSlideOutlineFlow). The button sets
 // pendingOutline.approveNow so approval is deterministic and costs no AI call.
+function _slideLayoutBanglaName(layout) {
+  const names = {
+    title: 'শিরোনাম স্লাইড', content: 'লেখা স্লাইড', section: 'অধ্যায়ের শুরু',
+    two_column: 'দুই কলাম', three_column: 'তিন কলাম', big_stat: 'বড় সংখ্যা',
+    quote: 'উক্তি', timeline: 'সময়রেখা', comparison: 'তুলনা', table: 'টেবিল',
+    cards: 'কার্ড', stats: 'পরিসংখ্যান', faq: 'প্রশ্নোত্তর', agenda: 'সূচি',
+    icon_row: 'আইকন সারি', profiles: 'পরিচিতি', visual_left: 'পাশে ছবি',
+    visual_focus: 'বড় ছবি', free: 'মুক্ত সাজ'
+  };
+  return names[String(layout || '')] || 'সাধারণ স্লাইড';
+}
+
 function appendSlideOutlineToUI(result) {
   const outline = result && result.outline;
   if (!outline || !Array.isArray(outline.slides)) return null;
@@ -5456,7 +5544,7 @@ function appendSlideOutlineToUI(result) {
   html += `<div class="clarify-question"><b>${esc(outline.deck_title || '')}</b> — ${outline.slides.length} ${isBn ? 'টি স্লাইড' : 'টি স্লাইড'}</div>`;
   html += '<ol style="margin:6px 0 8px 18px;padding:0;">' + outline.slides.map(s => {
     const pts = (s.points || []).length ? `<div style="opacity:.75;font-size:.85em;">${(s.points || []).map(esc).join(' · ')}</div>` : '';
-    return `<li style="margin:3px 0;"><b>${esc(s.title)}</b> <span style="opacity:.55;font-size:.8em;">[${esc(s.layout)}]</span>${pts}</li>`;
+    return `<li style="margin:3px 0;"><b>${esc(s.title)}</b> <span style="opacity:.55;font-size:.8em;">${esc(_slideLayoutBanglaName(s.layout))}</span>${pts}</li>`;
   }).join('') + '</ol>';
   html += `<div class="clarify-question" style="opacity:.8;font-size:.9em;">${isBn
     ? 'পরিবর্তন করতে চাইলে লেখো (যেমন "৩ নম্বর স্লাইড মুছে দাও"), অথবা নিচের বোতাম চাপো।'
@@ -5478,9 +5566,11 @@ function appendSlideOutlineToUI(result) {
     pend.approveNow = true;
     _rePinIntentCommandForClarify('create_slides');
     const inputField = document.getElementById('chat-input-textarea');
+    const savedDraft = inputField && inputField.value !== 'ডেক বানাও' ? inputField.value : '';
     if (inputField) inputField.value = 'ডেক বানাও';
     if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
     if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
+    _restoreClarifyDraft(savedDraft);
   });
   wrap.appendChild(btn);
   msgDiv.appendChild(wrap);
@@ -5665,10 +5755,13 @@ function appendPDFOutlineToUI(result) {
     _rePinIntentCommandForClarify('create_pdf');
 
     const inputField = document.getElementById('chat-input-textarea');
+    const savedDraft = inputField && inputField.value !== 'PDF তৈরি করো' ? inputField.value : '';
     if (inputField) {
       inputField.value = 'PDF তৈরি করো';
     }
+    if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
     if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
+    _restoreClarifyDraft(savedDraft);
   });
 
   wrap.appendChild(btn);
@@ -5876,14 +5969,18 @@ function appendSuggestionMessageToUI(message, suggestions) {
     btn.className = 'clarify-option-btn';
     btn.textContent = String(sg.label || sg.prompt);
     btn.addEventListener('click', () => {
-      wrap.querySelectorAll('.clarify-option-btn').forEach(b => { b.disabled = true; if (b !== btn) b.classList.add('clarify-option-disabled'); });
-      btn.classList.add('clarify-option-selected');
-      _unlockChatInput();
-      if (typeof removeSelectedAtCommand === 'function') removeSelectedAtCommand('chat');
-      const inputField = document.getElementById('chat-input-textarea');
-      if (inputField) inputField.value = String(sg.prompt || sg.label);
-      if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
-      if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
+      _clarifyConfirmSend(wrap, btn, String(sg.label || sg.prompt), () => {
+        wrap.querySelectorAll('.clarify-option-btn').forEach(b => { b.disabled = true; if (b !== btn) b.classList.add('clarify-option-disabled'); });
+        btn.classList.add('clarify-option-selected');
+        const savedDraft = APP_STATE._clarifySavedDraft || '';
+        _unlockChatInput();
+        if (typeof removeSelectedAtCommand === 'function') removeSelectedAtCommand('chat');
+        const inputField = document.getElementById('chat-input-textarea');
+        if (inputField) inputField.value = String(sg.prompt || sg.label);
+        if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
+        if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
+        _restoreClarifyDraft(savedDraft);
+      });
     });
     wrap.appendChild(btn);
   });
@@ -5892,13 +5989,12 @@ function appendSuggestionMessageToUI(message, suggestions) {
   customBtn.className = 'clarify-option-btn clarify-option-custom';
   customBtn.textContent = _getLocalizedClarifyOwnLabel(message);
   customBtn.addEventListener('click', () => {
-    wrap.querySelectorAll('.clarify-option-btn').forEach(b => { b.disabled = true; });
-    customBtn.classList.add('clarify-option-selected');
     _unlockChatInput();
     const inputField = document.getElementById('chat-input-textarea');
-    if (inputField) { inputField.value = ''; inputField.focus(); }
+    if (inputField) { inputField.focus(); }
   });
   wrap.appendChild(customBtn);
+  wrap.appendChild(_clarifyCancelButton(wrap));
   msgDiv.appendChild(wrap);
   _lockChatInputForOptions(msgDiv);
   const area = document.getElementById('chat-history');
@@ -6062,7 +6158,7 @@ async function sendChatPromptToAI() {
         (APP_STATE.pendingPDFOutline || APP_STATE.pendingExamOutline)));
     if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !(typeof _isExamLikeRequest==='function' && _isExamLikeRequest(promptText)) && promptText.length>3 && !(typeof isTopiclessCreationRequest==='function' && isTopiclessCreationRequest(promptText)) &&
         typeof paperlyPdfSetup === 'function') {
-      const _setup = await paperlyPdfSetup();
+      const _setup = await paperlyPdfSetup(promptText);
       if (_setup==='cancel') return;
       APP_STATE._pdfSetupDoneChain = true;
       if (_setup) {

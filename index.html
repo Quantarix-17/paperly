@@ -70,7 +70,7 @@
   <!-- ===== CORE FUNCTION POLYFILLS (MUST BE IN HEAD) ===== -->
   <script>
     var isMobileDeviceLayout = function() {
-        return window.innerWidth <= 850;
+        return window.innerWidth <= 760;
     };
 
     var findBrokenDiagrams = function(container) {
@@ -338,7 +338,7 @@
       padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));
       will-change:transform;
     }
-    @media (max-width:640px){
+    @media (max-width:760px){
       #ai-models-modal .ai-models-modal-card{ width:100%; max-width:100%; }
     }
     .settings-sheet-handle{
@@ -472,15 +472,15 @@
       <button type="button" data-mode="slides" onclick="paperlySetMode('slides')"
         style="border:0;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer;background:transparent;color:inherit">স্লাইড</button>
     </div>
-    <button type="button" class="topbar-btn" id="paperly-theme-btn" title="থিম" aria-label="থিম"
+    <button type="button" class="topbar-btn" id="paperly-theme-btn" title="পৃষ্ঠার থিম" aria-label="পৃষ্ঠার থিম বেছে নাও" aria-haspopup="menu"
       onclick="paperlyThemePicker()" style="display:inline-flex;align-items:center;gap:7px;padding:6px 10px">
-      <span id="paperly-theme-swatch" class="at-format-swatch default" style="width:24px;height:24px;border-radius:50%;display:inline-block;border:1px solid var(--line,#e5e7eb)"></span>
+      <span id="paperly-theme-swatch" class="at-format-swatch default" style="width:24px;height:24px;border-radius:50%;display:inline-block;border:1px solid var(--line,#e5e7eb)"></span><span id="paperly-theme-name" class="hdr-label">ডিফল্ট</span>
     </button>
     <div class="spacer"></div>
 
     <button class="topbar-fab-btn" id="topbar-new-fab-btn" onclick="startNewProject()" aria-label="নতুন" title="নতুন">+</button>
-    <button class="topbar-btn" id="paperly-share-btn" type="button" onclick="paperlyShareFile(this)" title="শেয়ার করো" style="display:none">শেয়ার করো</button>
-    <button class="topbar-btn btn-primary" id="paperly-download-btn" type="button" onclick="toggleExportMenu(event)" title="Download">↓ Download</button>
+    <button class="topbar-btn" id="paperly-share-btn" type="button" onclick="paperlyShareFile(this)" title="শেয়ার করো" aria-label="শেয়ার করো" style="display:none"><span class="hdr-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.4 10.8 6.7-4M8.4 13.2l6.7 4"/></svg></span><span class="hdr-label">শেয়ার করো</span></button>
+    <button class="topbar-btn btn-primary" id="paperly-download-btn" type="button" onclick="toggleExportMenu(event)" title="আগে ফাইল বানাও, তারপর Download করতে পারবে" aria-label="Download" disabled><span class="hdr-icon" aria-hidden="true">↓</span><span class="hdr-label">Download</span></button>
     <button class="topbar-btn" id="topbar-more-btn" type="button" aria-label="আরো অপশন" aria-haspopup="menu" aria-expanded="false">⋮</button>
 
     <div id="topbar-actions" role="menu">
@@ -489,13 +489,7 @@
         <span id="mode-toggle-label" class="mode-label">সাদা-কালো</span>
       </button>
       <button class="topbar-btn" onclick="openAIModelsModal()">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v7A2.5 2.5 0 0 1 17.5 15H11l-4.5 4v-4.6A2.5 2.5 0 0 1 4 12.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>সেটিংস
-      </button>
-      <button class="topbar-btn" onclick="startNewProject()">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3V20H6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14.5 3.5V7H18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>নতুন
-      </button>
-      <button class="topbar-btn" id="topbar-export-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu-panel" onclick="toggleExportMenu(event)">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M12 15l-4-4M12 15l4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17.5v2.5h14v-2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>ফাইল নামাও<svg class="export-caret" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>সেটিংস
       </button>
       <div id="export-legacy-buttons" hidden aria-hidden="true" style="display:none">
       <button class="topbar-btn" onclick="saveProjectFile()">
@@ -526,8 +520,8 @@
       <button class="topbar-btn" id="view-slides-btn" onclick="viewSlideDeck()" title="তৈরি স্লাইডগুলো দেখো">
         <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20.5h8M12 17v3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>স্লাইড
       </button>
-      <button class="topbar-btn" id="theme-toggle-btn" onclick="toggleDarkMode()">
-        <span id="theme-toggle-icon" class="ui-icon" aria-hidden="true"></span>থিম
+      <button class="topbar-btn" id="theme-toggle-btn" onclick="toggleDarkMode()" aria-pressed="false" title="app-এর ডার্ক মোড চালু/বন্ধ করো">
+        <span id="theme-toggle-icon" class="ui-icon" aria-hidden="true"></span><span id="theme-toggle-label">ডার্ক মোড</span>
       </button>
     </div>
   </div>
@@ -550,16 +544,26 @@
           <div class="chat-empty-title">কী বানাতে চাও?</div>
           <div class="chat-empty-desc">একটা বেছে নাও, তারপর শুধু topic-টা লিখে পাঠাও। বাকিটা Paperly করে দেবে।</div>
           <div class="chat-empty-suggestions">
-            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('note')">নোট / PDF</button>
-            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('slides')">স্লাইড</button>
-            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('exam')">প্রশ্নপত্র</button>
-            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('explain')">সহজ করে বোঝাও</button>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('note')">নোট বানাও: Probability-র Bayes theorem</button>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('slides')">স্লাইড বানাও: Photosynthesis, ৮টা স্লাইড</button>
+            <button type="button" class="chat-suggestion-chip" id="starter-exam-chip" aria-expanded="false" onclick="paperlyStarter('exam')">প্রশ্নপত্র বানাও…</button>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('explain')">সহজ করে বোঝাও: Bayes theorem কী?</button>
+          </div>
+          <div id="starter-exam-types" class="chat-empty-suggestions" hidden>
+            <span class="chat-empty-desc" style="width:100%">কোন ধরনের প্রশ্নপত্র?</span>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('exam-mcq')">MCQ প্রশ্নপত্র, উত্তরসহ</button>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('exam-creative')">সৃজনশীল প্রশ্নপত্র, উত্তরসহ</button>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('exam-mixed')">মিশ্র প্রশ্নপত্র (MCQ + সৃজনশীল)</button>
+          </div>
+          <div style="margin-top:16px">
+            <button type="button" class="topbar-btn" id="empty-history-btn" onclick="paperlyOpenHistory()">আগের কাজ</button>
           </div>
           <div class="chat-empty-desc" style="margin-top:14px;font-size:.78rem;opacity:.75">নিজের মতো করেও নিচে লিখতে পারো।</div>
         </div>
       </div>
       <div id="attachment-bar"></div>
       <div id="paste-chip-bar"></div>
+      <div id="copy-mode-chip-bar"></div>
       <div id="at-command-chips"></div>
       <div id="at-command-menu-backdrop" onclick="closeAtCommandMenu()"></div>
       <div id="at-command-menu" role="listbox" aria-label="কী করতে চাও, বেছে নাও">
@@ -644,6 +648,7 @@
       </div>
 
       <div id="preview-content-area">
+        <button type="button" id="paperly-ask-ai-fab" onclick="paperlyAskAI()">AI-কে বলো</button>
         <button class="mobile-back-to-chat-btn" id="mobile-back-to-chat-btn" type="button" onclick="setMobileView('chat')">← চ্যাট</button>
         <div id="document-view-container">
           <div class="doc-page-canvas" contenteditable="true" spellcheck="false" oninput="handleCanvasInput(event)" onkeydown="handlePageKeydown(event)">
@@ -937,7 +942,9 @@
     function fillChatSuggestion(btn) {
         const ta = document.getElementById('chat-input-textarea');
         if (!ta || !btn) return;
-        ta.value = (btn.textContent || '').replace(/^\S+\s*/, '').trim();
+        var sug = (btn.textContent || '').replace(/^\S+\s*/, '').trim();
+        // Draft মুছো না: আগের লেখা থাকলে তার পরে যোগ করো।
+        ta.value = ta.value.trim() ? (ta.value.replace(/\s+$/, '') + ' ' + sug) : sug;
         ta.focus();
         if (typeof handleChatInputChanged === 'function') {
             handleChatInputChanged(ta, null);

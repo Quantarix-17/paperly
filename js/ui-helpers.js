@@ -812,6 +812,14 @@ function applyCurrentTheme() {
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>' :
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
   }
+  // ⋮ menu-তে এটা app-এর ডার্ক মোড; পৃষ্ঠার থিম header-এর রঙের বাটনে।
+  const darkBtn = document.getElementById('theme-toggle-btn');
+  if (darkBtn) {
+    darkBtn.setAttribute('aria-pressed', finalDark ? 'true' : 'false');
+    darkBtn.title = finalDark ? 'ডার্ক মোড বন্ধ করো' : 'ডার্ক মোড চালু করো';
+  }
+  const darkLabel = document.getElementById('theme-toggle-label');
+  if (darkLabel) darkLabel.textContent = finalDark ? 'ডার্ক মোড: চালু' : 'ডার্ক মোড: বন্ধ';
 }
 
 function toggleDarkMode() {
@@ -1225,6 +1233,13 @@ function setMobileView(viewName) {
     document.querySelectorAll('.mobile-nav-btn').forEach(btn => btn.classList.remove('active'));
     const activeBtn = document.getElementById('mob-btn-' + navId);
     if (activeBtn) activeBtn.classList.add('active');
+    // Nav label mode অনুযায়ী: স্লাইড থাকলে/স্লাইড mode-এ 'স্লাইড', নইলে 'লেখা'।
+    const editorBtn = document.getElementById('mob-btn-editor');
+    if (editorBtn) {
+      const slidesMode = hasDeck || safeView === 'slides' ||
+        (typeof APP_STATE !== 'undefined' && APP_STATE.creationMode === 'slides');
+      editorBtn.textContent = slidesMode ? 'স্লাইড' : 'লেখা';
+    }
   };
   applyClass();
 
@@ -1391,25 +1406,88 @@ function _syncMobileTabFab() {
 
 
 // ===== First-screen starter chips =====
-// One tap fills the chat box with a ready-made request; the user only
-// adds the topic and presses send. Nothing is sent automatically.
+// One tap puts a full example request in the chat box; nothing is sent
+// automatically, and an existing draft is NEVER erased — the example is
+// appended after it so the user can edit/merge. 'সহজ করে বোঝাও' is a plain
+// chat explanation, not a PDF flow. প্রশ্নপত্র first offers the type choice
+// (MCQ / সৃজনশীল / মিশ্র), then prefills that wording.
 function paperlyStarter(kind) {
-  const templates = {
-    note:    { mode: 'pdf',    text: 'এই topic-এর উপর সুন্দর করে নোট বানাও: ' },
-    slides:  { mode: 'slides', text: 'এই topic-এর উপর স্লাইড বানাও: ' },
-    exam:    { mode: 'pdf',    text: 'এই topic-এর উপর MCQ প্রশ্নপত্র বানাও, উত্তরসহ: ' },
-    explain: { mode: 'pdf',    text: 'সহজ বাংলায় বুঝিয়ে দাও: ' }
+  if (kind === 'exam') {
+    var row = document.getElementById('starter-exam-types');
+    var chip = document.getElementById('starter-exam-chip');
+    if (row) {
+      row.hidden = !row.hidden;
+      if (chip) chip.setAttribute('aria-expanded', row.hidden ? 'false' : 'true');
+      if (!row.hidden) { var first = row.querySelector('button'); if (first) first.focus(); }
+    }
+    return;
+  }
+  var templates = {
+    note:           { mode: 'pdf',    text: 'Probability-র Bayes theorem-এর উপর সুন্দর করে নোট বানাও' },
+    slides:         { mode: 'slides', text: 'Photosynthesis নিয়ে ৮টা স্লাইড বানাও' },
+    'exam-mcq':     { mode: 'pdf',    text: 'MCQ প্রশ্নপত্র বানাও, উত্তরসহ — topic: ' },
+    'exam-creative':{ mode: 'pdf',    text: 'সৃজনশীল প্রশ্নপত্র বানাও, উত্তরসহ — topic: ' },
+    'exam-mixed':   { mode: 'pdf',    text: 'মিশ্র প্রশ্নপত্র বানাও (MCQ + সৃজনশীল), উত্তরসহ — topic: ' },
+    explain:        { mode: null,     text: 'সহজ বাংলায় বুঝিয়ে দাও: Bayes theorem কী?' }
   };
-  const t = templates[kind] || templates.note;
-  if (typeof setCreationMode === 'function') { try { setCreationMode(t.mode); } catch (_) {} }
-  const input = document.getElementById('chat-input-textarea');
+  var t = templates[kind] || templates.note;
+  if (t.mode && typeof setCreationMode === 'function') { try { setCreationMode(t.mode); } catch (_) {} }
+  if (kind === 'explain' && typeof attemptAddAtCommand === 'function') {
+    // Chat হিসেবেই যাক, PDF বানানোর flow-তে নয়।
+    try { attemptAddAtCommand({ id: 'chat', category: 'intent', label: 'chat', icon: 'chat' }); } catch (_) {}
+  }
+  var row2 = document.getElementById('starter-exam-types');
+  if (row2) row2.hidden = true;
+  var input = document.getElementById('chat-input-textarea');
   if (!input) return;
-  input.value = t.text;
+  var draft = input.value || '';
+  if (draft.indexOf(t.text) === -1) {
+    input.value = draft.trim() ? draft.replace(/\s+$/, '') + '\n' + t.text : t.text;
+  }
   input.focus();
   try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
   if (typeof handleChatInputChanged === 'function') handleChatInputChanged(input, null);
+  else input.dispatchEvent(new Event('input', { bubbles: true }));
+  if (typeof displayToastNotification === 'function') {
+    displayToastNotification(draft.trim()
+      ? 'তোমার লেখা রেখেই উদাহরণটা যোগ হলো — topic বদলে নিজেরটা লিখো'
+      : 'উদাহরণটা বসানো হলো — topic বদলে নিজেরটা লিখে পাঠাও');
+  }
 }
 window.paperlyStarter = paperlyStarter;
+
+// Empty-state 'আগের কাজ' — avatar-এর side panel (ইতিহাস/অ্যাকাউন্ট) খোলে।
+window.paperlyOpenHistory = function () {
+  var av = document.getElementById('paperly-avatar-btn');
+  if (av) { av.click(); return; }
+  if (typeof displayToastNotification === 'function') displayToastNotification('আগের কাজ এখনো লোড হয়নি, একটু পরে আবার চেষ্টা করো');
+};
+
+// Editor থেকে এক চাপে চ্যাটে ফিরে AI-কে বলা।
+window.paperlyAskAI = function () {
+  if (typeof setMobileView === 'function') setMobileView('chat');
+  var ta = document.getElementById('chat-input-textarea');
+  if (ta) setTimeout(function () { ta.focus(); }, 60);
+};
+
+// Undo-সহ toast (paste chip সরালে ফিরিয়ে আনার জন্য)।
+window.paperlyUndoToast = function (msg, undoFn) {
+  var old = document.getElementById('paperly-undo-toast');
+  if (old) old.remove();
+  var box = document.createElement('div');
+  box.id = 'paperly-undo-toast';
+  box.setAttribute('role', 'status');
+  var span = document.createElement('span');
+  span.textContent = msg;
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = 'ফিরিয়ে আনো';
+  btn.onclick = function () { box.remove(); if (undoFn) undoFn(); };
+  box.appendChild(span);
+  box.appendChild(btn);
+  document.body.appendChild(box);
+  setTimeout(function () { if (box.parentNode) box.remove(); }, 6000);
+};
 
 
 // ===== Simple toolbar: only Bold/Italic/List up front, rest behind আরো =====
@@ -1439,20 +1517,30 @@ window.paperlyStarter = paperlyStarter;
   else init();
 })();
 
-// ===== First-run tour: 3 steps, once =====
+// ===== First-run tour: ঠিক ৩টা card = ৩ ধাপ, একবারই, login gate-এর পরে =====
 (function () {
   var KEY = 'paperly_tour_done_v1';
   var steps = [
-    { icon: '', title: 'Paperly-তে স্বাগতম!', text: 'নোট, স্লাইড আর প্রশ্নপত্র বানানো এখন খুব সহজ। মাত্র ৩ ধাপ।' },
-    { icon: '', title: 'ধাপ ১: API key বসাও', text: 'সেটিংস (⋮) → API key-তে গিয়ে ফ্রি Gemini key-টা বসিয়ে সেভ করো। একবারই লাগবে।' },
+    { icon: '', title: 'স্বাগতম! ধাপ ১: API key বসাও', text: 'সেটিংস (⋮) → API key-তে গিয়ে ফ্রি Gemini key-টা বসিয়ে সেভ করো। একবারই লাগবে।', action: 'key আনো / ছবি দেখো' },
     { icon: '', title: 'ধাপ ২: লিখো কী চাও', text: 'নিচের ঘরে সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"। @ command লাগবে না।' },
-    { icon: '↓', title: 'ধাপ ৩: Download করো', text: 'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস!' }
+    { icon: '↓', title: 'ধাপ ৩: Download করো', text: 'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস — মাত্র এই ৩ ধাপ!' }
   ];
+  function finish() { try { localStorage.setItem(KEY, '1'); } catch (e) {} }
+  function openKeyGuide() {
+    finish();
+    var old = document.getElementById('paperly-tour');
+    if (old) old.remove();
+    if (typeof openAIModelsModal === 'function') openAIModelsModal();
+    setTimeout(function () {
+      var tab = document.querySelector('.settings-tab[data-tab="ai-models"]');
+      if (tab) tab.click();
+    }, 80);
+  }
   function show(i) {
     var old = document.getElementById('paperly-tour');
     if (old) old.remove();
-    if (i >= steps.length) { try { localStorage.setItem(KEY, '1'); } catch (e) {} return; }
-    var s = steps[i];
+    if (i >= steps.length) { finish(); return; }
+    var st = steps[i];
     var wrap = document.createElement('div');
     wrap.id = 'paperly-tour';
     wrap.style.cssText = 'position:fixed;inset:0;z-index:200000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px';
@@ -1462,30 +1550,40 @@ window.paperlyStarter = paperlyStarter;
     }).join('');
     wrap.innerHTML =
       '<div style="background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);border-radius:20px;padding:26px 24px;max-width:360px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)">' +
-      '<div style="font-size:2.6rem;line-height:1">' + s.icon + '</div>' +
-      '<div style="font-weight:800;font-size:1.15rem;margin:12px 0 6px">' + s.title + '</div>' +
-      '<div style="font-size:.94rem;line-height:1.6;opacity:.85">' + s.text + '</div>' +
+      '<div style="font-size:2.6rem;line-height:1">' + st.icon + '</div>' +
+      '<div style="font-weight:800;font-size:1.15rem;margin:12px 0 6px">' + st.title + '</div>' +
+      '<div style="font-size:.94rem;line-height:1.6;opacity:.85">' + st.text + '</div>' +
+      (st.action ? '<div style="margin-top:14px"><button type="button" class="topbar-btn" id="paperly-tour-action">' + st.action + '</button></div>' : '') +
       '<div style="margin:16px 0 4px">' + dots + '</div>' +
+      '<div style="font-size:.8rem;opacity:.6">ধাপ ' + (i + 1) + ' / ' + steps.length + '</div>' +
       '<div style="display:flex;gap:8px;justify-content:center;margin-top:14px">' +
       '<button type="button" class="topbar-btn" id="paperly-tour-skip">বাদ দাও</button>' +
       '<button type="button" class="topbar-btn btn-primary" id="paperly-tour-next">' +
-      (i === steps.length - 1 ? 'শুরু করি ' : 'পরের ধাপ →') + '</button></div></div>';
+      (i === steps.length - 1 ? 'শুরু করি' : 'পরের ধাপ →') + '</button></div></div>';
     document.body.appendChild(wrap);
     wrap.querySelector('#paperly-tour-next').onclick = function () { show(i + 1); };
     wrap.querySelector('#paperly-tour-skip').onclick = function () { show(steps.length); };
+    var act = wrap.querySelector('#paperly-tour-action');
+    if (act) act.onclick = openKeyGuide;
   }
   window.paperlyShowTour = function () { show(0); };
+  function gateOpen() {
+    var gate = document.getElementById('paperly-gate');
+    if (!gate || gate.hidden) return false;
+    if (document.documentElement.classList.contains('paperly-guest')) return false;
+    return getComputedStyle(gate).display !== 'none';
+  }
   function init() {
     var done = false;
     try { done = !!localStorage.getItem(KEY); } catch (e) {}
-    if (!done) {
-      var tries=0;
-      (function waitGate(){
-        var gate=document.querySelector('[class*=auth-gate],[id*=auth-gate],[class*=login-gate]');
-        var gateOpen=gate && gate.offsetParent!==null && getComputedStyle(gate).display!=='none';
-        if(!gateOpen || ++tries>40) show(0); else setTimeout(waitGate,500);
-      })();
-    }
+    if (done) return;
+    var tries = 0;
+    (function waitGate() {
+      // Gate খোলা থাকলে tour নয়; gate না সরলে এবার বাদ (পরের বার আবার সুযোগ)।
+      if (!gateOpen()) { show(0); return; }
+      if (++tries > 120) return;
+      setTimeout(waitGate, 500);
+    })();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
@@ -1497,6 +1595,8 @@ window.paperlyQuickCopy = function (id) {
   if (typeof attemptAddAtCommand === 'function') {
     attemptAddAtCommand({ id: id, category: 'intent', label: id, icon: id });
   }
+  // Copy mode chip-টা input-এর উপরে দেখাও (× দিয়ে বন্ধ করা যায়)।
+  if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
   var ta = document.getElementById('chat-input-textarea');
   if (ta) {
     ta.placeholder = id === 'copy_refine'
@@ -1510,16 +1610,35 @@ window.paperlyQuickCopy = function (id) {
 };
 
 // ===== PDF setup wizard: fine-tune + format, step by step, remembered =====
-window.paperlyPdfSetup = function () {
+// promptText দিলে: topic + আনুমানিক পৃষ্ঠা title-এ দেখায়, আর prompt-এর
+// শব্দ (সংক্ষেপে/বিস্তারিত/English/বাংলা) থেকে আগেই বেছে রাখে।
+// Option-এ চাপ দিলেই পরের ধাপে যায়; 'আগের পছন্দেই বানাও' এক চাপে শেষ।
+window.paperlyPdfSetup = function (promptText) {
   return new Promise(function (resolve) {
     var KEY = 'paperly_pdf_setup_v1';
     var saved = {};
-    try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+    var hasSaved = false;
+    try { var raw = localStorage.getItem(KEY); if (raw) { saved = JSON.parse(raw || '{}'); hasSaved = !!(saved.length || saved.language); } } catch (e) {}
     var choice = {
       length: saved.length || 'normal',
       language: saved.language || 'default',
       visual: (typeof getActivePDFVisualFormat==='function'&&getActivePDFVisualFormat())||saved.visual||'default'
     };
+    var prompt = String(promptText || '');
+    var low = prompt.toLowerCase();
+    // Prompt-এর নিজের শব্দই আগের পছন্দের চেয়ে বড়।
+    if (/সংক্ষেপে|ছোট করে|short|brief/.test(low)) choice.length = 'short_pdf';
+    else if (/বিস্তারিত|লম্বা|বড় করে|detailed|long|in detail/.test(low)) choice.length = 'long_pdf';
+    if (/english\s*\+\s*বাংলা|ইংরেজি.*বাংলা ব্যাখ্যা|english.*bengali explain/.test(low)) choice.language = 'english_bengali_explain';
+    else if (/\benglish\b|ইংরেজিতে|ইংরেজি ভাষায়/.test(low)) choice.language = 'english';
+    else if (/বাংলায়|বাংলা ভাষায়|\bbengali\b|\bbangla\b/.test(low)) choice.language = 'bengali';
+    var topic = prompt.replace(/\s+/g, ' ').trim();
+    if (topic.length > 64) topic = topic.slice(0, 63).trim() + '…';
+    function approxPages() {
+      return choice.length === 'short_pdf' ? 'আনুমানিক ২–৩ পৃষ্ঠা'
+        : choice.length === 'long_pdf' ? 'আনুমানিক ৮–১২ পৃষ্ঠা' : 'আনুমানিক ৪–৬ পৃষ্ঠা';
+    }
+    function esc(x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
     var steps = [
       { key: 'length', title: 'কতটা বিস্তারিত হবে?', options: [
         ['short_pdf', 'সংক্ষেপে', 'ছোট, মূল কথা'],
@@ -1540,10 +1659,15 @@ window.paperlyPdfSetup = function () {
       wrap.remove();
       resolve(choice);
     }
+    function cancel() {
+      wrap.remove();
+      if (typeof displayToastNotification === 'function') displayToastNotification('বাতিল হলো — কিছু বানানো হয়নি');
+      resolve('cancel');
+    }
     function render() {
-      var s = steps[i];
-      var opts = s.options.map(function (o) {
-        var on = choice[s.key] === o[0];
+      var st = steps[i];
+      var opts = st.options.map(function (o) {
+        var on = choice[st.key] === o[0];
         return '<button type="button" data-v="' + o[0] + '" style="display:block;width:100%;text-align:left;padding:11px 13px;margin:7px 0;border-radius:12px;cursor:pointer;' +
           'border:1.5px solid ' + (on ? 'var(--brand,#1d4ed8)' : 'var(--line,#e5e7eb)') + ';' +
           'background:' + (on ? 'rgba(29,78,216,.07)' : 'transparent') + ';color:inherit">' +
@@ -1552,17 +1676,28 @@ window.paperlyPdfSetup = function () {
       }).join('');
       wrap.innerHTML =
         '<div style="background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);border-radius:18px;padding:18px;max-width:400px;width:100%;max-height:92dvh;overflow-y:auto;box-sizing:border-box;box-shadow:0 20px 60px rgba(0,0,0,.3)">' +
+        (topic ? '<div style="font-weight:700;font-size:.98rem;line-height:1.45">' + esc(topic) + '</div>' +
+          '<div style="font-size:.82rem;opacity:.65;margin:2px 0 8px">' + approxPages() + '</div>' : '') +
+        (hasSaved && i === 0
+          ? '<button type="button" class="topbar-btn btn-primary" id="pps-saved" style="width:100%;margin-bottom:12px">আগের পছন্দেই বানাও</button>' : '') +
         '<div style="font-size:.82rem;opacity:.65">ধাপ ' + (i + 1) + ' / ' + steps.length + '</div>' +
-        '<div style="font-weight:800;font-size:1.18rem;margin:6px 0 10px">' + s.title + '</div>' + opts +
+        '<div style="font-weight:800;font-size:1.18rem;margin:6px 0 10px">' + st.title + '</div>' + opts +
         '<div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px;flex-wrap:wrap">' +
         '<button type="button" class="topbar-btn" id="pps-skip">বাদ দিয়ে শুরু করো</button>' +
         '<span>' + (i > 0 ? '<button type="button" class="topbar-btn" id="pps-prev">← আগের</button> ' : '') +
         '<button type="button" class="topbar-btn btn-primary" id="pps-next">' +
         (i === steps.length - 1 ? 'শুরু করো' : 'পরের ধাপ →') + '</button></span></div></div>';
       wrap.querySelectorAll('[data-v]').forEach(function (b) {
-        b.onclick = function () { choice[s.key] = b.dataset.v; render(); };
+        b.onclick = function () {
+          choice[st.key] = b.dataset.v;
+          // চাপ দিলেই এগিয়ে যাও — আলাদা করে 'পরের ধাপ' চাপতে হবে না।
+          if (i === steps.length - 1) finish(); else { i++; render(); }
+        };
       });
-      wrap.querySelector('#pps-skip').onclick=function(){wrap.remove();resolve(null);}; wrap.onclick=function(e){if(e.target===wrap){wrap.remove();resolve('cancel');}};
+      var savedBtn = wrap.querySelector('#pps-saved');
+      if (savedBtn) savedBtn.onclick = finish;
+      wrap.querySelector('#pps-skip').onclick = function () { wrap.remove(); resolve(null); };
+      wrap.onclick = function (e) { if (e.target === wrap) cancel(); };
       var prev = wrap.querySelector('#pps-prev');
       if (prev) prev.onclick = function () { i--; render(); };
       wrap.querySelector('#pps-next').onclick = function () {
@@ -1606,10 +1741,10 @@ window.paperlyPdfSetup = function () {
     var sw = document.getElementById('paperly-theme-swatch');
     var nm = document.getElementById('paperly-theme-name');
     if (sw) sw.className = 'at-format-swatch ' + id;
-    if (nm) {
-      var t = THEMES.filter(function (x) { return x[0] === id; })[0];
-      nm.textContent = t ? t[1] : id;
-    }
+    var t = THEMES.filter(function (x) { return x[0] === id; })[0];
+    if (nm) nm.textContent = t ? t[1] : id;
+    var btn = document.getElementById('paperly-theme-btn');
+    if (btn) btn.title = 'পৃষ্ঠার থিম: ' + (t ? t[1] : id);
   };
   window.paperlyThemePicker = function () {
     var old = document.getElementById('paperly-theme-picker');
@@ -1617,16 +1752,33 @@ window.paperlyPdfSetup = function () {
     var cur = current();
     var box = document.createElement('div');
     box.id = 'paperly-theme-picker';
-    box.style.cssText = 'position:fixed;top:58px;left:12px;z-index:100002;min-width:230px;padding:6px;' +
+    box.setAttribute('role', 'menu');
+    box.setAttribute('aria-label', 'পৃষ্ঠার থিম');
+    // Desktop: বাটনের নিচে anchored; mobile (<=760): bottom-sheet। দুটোতেই
+    // max-height + scroll, যাতে লম্বা তালিকা পর্দার বাইরে না যায়।
+    var anchor = document.getElementById('paperly-theme-btn');
+    var r = anchor ? anchor.getBoundingClientRect() : { left: 12, bottom: 52 };
+    var mobile = window.innerWidth <= 760;
+    box.style.cssText = 'position:fixed;z-index:100002;padding:6px;overflow-y:auto;overscroll-behavior:contain;' +
       'background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);border:1px solid var(--line,#e5e7eb);' +
-      'border-radius:14px;box-shadow:0 12px 32px rgba(17,24,39,.16)';
+      'box-shadow:0 12px 32px rgba(17,24,39,.16);' +
+      (mobile
+        ? 'left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:70dvh;border-radius:18px'
+        : 'top:' + Math.round(r.bottom + 6) + 'px;left:' + Math.max(8, Math.min(Math.round(r.left), window.innerWidth - 250)) +
+          'px;min-width:230px;max-width:min(92vw,300px);max-height:min(70dvh,520px);border-radius:14px');
     var bgOn = window.paperlyPageBackgroundOn();
+    var isDark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
+    function bgDesc(on) {
+      // Dark mode-এ background off মানে সাদা নয়, গাঢ় পৃষ্ঠা।
+      return on ? 'থিমের রঙিন পৃষ্ঠা' : (isDark ? 'গাঢ় পৃষ্ঠা (রঙ ছাড়া)' : 'সাদা পৃষ্ঠা');
+    }
     box.innerHTML =
+      '<div style="font-weight:800;padding:9px 11px 4px">পৃষ্ঠার থিম</div>' +
       '<label style="display:flex;align-items:center;gap:10px;padding:10px 11px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer">' +
       '<input type="checkbox" id="paperly-bg-toggle"' + (bgOn ? ' checked' : '') +
       ' style="width:18px;height:18px;accent-color:var(--brand,#1d4ed8);cursor:pointer">' +
-      '<span><b>পেছনের রঙ</b><div style="font-size:.82rem;opacity:.65">' +
-      (bgOn ? 'রঙিন পৃষ্ঠা' : 'সাদা পৃষ্ঠা') + '</div></span></label>' +
+      '<span><b>Background (পেছনের রঙ)</b><div style="font-size:.82rem;opacity:.65">' +
+      bgDesc(bgOn) + '</div></span></label>' +
       THEMES.map(function (t) {
       return '<button type="button" data-theme="' + t[0] + '" style="display:flex;align-items:center;gap:10px;width:100%;' +
         'text-align:left;padding:9px 11px;border:0;border-radius:9px;background:' +
@@ -1640,7 +1792,10 @@ window.paperlyPdfSetup = function () {
     if (bgToggle) bgToggle.onchange = function () {
       window.paperlySetPageBackground(bgToggle.checked);
       var desc = bgToggle.closest('label').querySelector('div');
-      if (desc) desc.textContent = bgToggle.checked ? 'রঙিন পৃষ্ঠা' : 'সাদা পৃষ্ঠা';
+      if (desc) desc.textContent = bgDesc(bgToggle.checked);
+      if (typeof displayToastNotification === 'function') {
+        displayToastNotification(bgToggle.checked ? 'Background চালু — রঙিন পৃষ্ঠা' : 'Background বন্ধ — ' + bgDesc(false));
+      }
     };
     box.querySelectorAll('[data-theme]').forEach(function (b) {
       b.onclick = function () {
@@ -1650,6 +1805,10 @@ window.paperlyPdfSetup = function () {
         if (window.PaperlyMenuPrefs) window.PaperlyMenuPrefs.save({ visual: id });
         box.remove();
         window.paperlySyncThemeIcon();
+        var picked = THEMES.filter(function (x) { return x[0] === id; })[0];
+        if (typeof displayToastNotification === 'function') {
+          displayToastNotification('পৃষ্ঠার থিম: ' + (picked ? picked[1] : id));
+        }
       };
     });
     setTimeout(function () {
@@ -1659,7 +1818,11 @@ window.paperlyPdfSetup = function () {
       });
     }, 0);
   };
-  function init() { window.paperlySyncThemeIcon(); setInterval(window.paperlySyncThemeIcon, 3000); }
+  function init() {
+    window.paperlySyncThemeIcon();
+    document.addEventListener('click', function () { setTimeout(window.paperlySyncThemeIcon, 60); });
+    setInterval(window.paperlySyncThemeIcon, 8000);
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
@@ -1687,7 +1850,9 @@ window.paperlyPlusMenu = function () {
     return '<button type="button" data-act="' + it[0] + '" style="display:block;width:100%;text-align:left;' +
       'padding:10px 12px;border:0;border-radius:9px;background:transparent;color:inherit;cursor:pointer">' +
       '<b>' + it[1] + '</b><div style="font-size:.82rem;opacity:.65">' + it[2] + '</div></button>';
-  }).join('');
+  }).join('') +
+    '<div style="padding:8px 12px 6px;border-top:1px solid var(--line,#e5e7eb);font-size:.78rem;line-height:1.5;opacity:.65">' +
+    'File: PDF, Word (.docx), ছবি (PNG/JPG/WebP/BMP), .txt। একসাথে কয়েকটা দেওয়া যায়; খুব বড় file হলে পড়তে সময় বেশি লাগবে।</div>';
   document.body.appendChild(box);
   box.querySelectorAll('[data-act]').forEach(function (b) {
     b.onclick = function () {
@@ -1729,21 +1894,30 @@ window.paperlySyncModeToggle = function () {
   });
 };
 (function () {
-  function init() { window.paperlySyncModeToggle(); setInterval(window.paperlySyncModeToggle, 2000); }
+  function init() {
+    window.paperlySyncModeToggle();
+    document.addEventListener('click', function () { setTimeout(window.paperlySyncModeToggle, 60); });
+    setInterval(window.paperlySyncModeToggle, 8000);
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
 
-// ===== Mobile header: PDF/Slide toggle before creating, Download after =====
+// ===== Header sync: PDF/Slide toggle, Download/Share, avatar key status =====
+// Breakpoint একটাই: 760 (CSS-এর সাথেও মিলিয়ে)। Polling-এর বদলে DOM change
+// (MutationObserver, debounce) + resize/click; ধীর fallback শুধু tab বদলের জন্য।
+// State না বদলালে DOM ছোঁয়া হয় না, তাই layout shift হয় না।
 (function () {
+  function hasDeck() {
+    try {
+      return !!(window.APP_STATE && APP_STATE.slideDeck && Array.isArray(APP_STATE.slideDeck.slides) &&
+        APP_STATE.slideDeck.slides.length &&
+        !(typeof _isBlankSlideDeck==='function'&&_isBlankSlideDeck(APP_STATE.slideDeck)));
+    } catch (e) { return false; }
+  }
   function hasFile() {
     try {
-      // 1) Slide deck (non-blank)
-      if (window.APP_STATE && APP_STATE.slideDeck && Array.isArray(APP_STATE.slideDeck.slides) &&
-          APP_STATE.slideDeck.slides.length &&
-          !(typeof _isBlankSlideDeck==='function'&&_isBlankSlideDeck(APP_STATE.slideDeck))) return true;
-      // 2) Live document DOM — generation writes here first; tab.htmlContent
-      //    only syncs on tab switch/save, so DOM is the reliable signal.
+      if (hasDeck()) return true;
       var pages=document.querySelectorAll('#document-view-container .doc-page-canvas, .doc-page-canvas:not(.pdf-export-measure-page)');
       for(var i=0;i<pages.length;i++){
         var t=(pages[i].innerText||'')
@@ -1753,7 +1927,6 @@ window.paperlySyncModeToggle = function () {
         if(t.length>40) return true;
         if(pages[i].querySelector('img,table,svg,canvas')) return true;
       }
-      // 3) Active tab state (restored/loaded documents)
       if (typeof TAB_MANAGER!=='undefined' && typeof _tabHasGeneratedContent==='function') {
         var tab=(TAB_MANAGER.tabs||[]).find(function(t){return t.id===TAB_MANAGER.activeId;});
         if(tab && _tabHasGeneratedContent(tab).hasContent) return true;
@@ -1761,25 +1934,160 @@ window.paperlySyncModeToggle = function () {
     } catch(e){}
     return false;
   }
+  function hasKey() {
+    try {
+      if (typeof getActiveAIModel === 'function') {
+        var m = getActiveAIModel();
+        return !!(m && String(m.apiKey || '').trim());
+      }
+    } catch (e) {}
+    return null; // জানা নেই — মিথ্যা status দেখিও না
+  }
+  var lastState = '';
   function sync() {
-    var mobile = window.innerWidth < 760;
+    var mobile = window.innerWidth <= 760;
     var toggle = document.getElementById('paperly-mode-toggle');
     var dl = document.getElementById('paperly-download-btn');
     if (!toggle || !dl) return;
     var made = hasFile();
+    var deck = hasDeck();
+    var key = hasKey();
+    var slidesMode = deck || (window.APP_STATE && APP_STATE.creationMode === 'slides');
+    var av0 = document.getElementById('paperly-avatar-btn');
+    var state = [mobile, made, deck, key, slidesMode, av0 ? av0.title : ''].join('|');
+    window.__paperlyHeaderMade = made;
+    if (state === lastState) return;
+    lastState = state;
     var sh = document.getElementById('paperly-share-btn');
     if (sh) sh.style.display = made ? '' : 'none';
-    if (!mobile) { toggle.style.display = 'inline-flex'; dl.style.display = ''; return; }
-    toggle.style.display = made ? 'none' : 'inline-flex';
-    dl.style.display = made ? '' : 'none';
+    if (mobile) {
+      // Mobile: ফাইল বানানোর আগে PDF/স্লাইড toggle, পরে icon-only Download।
+      toggle.style.display = made ? 'none' : 'inline-flex';
+      dl.style.display = made ? '' : 'none';
+    } else {
+      toggle.style.display = 'inline-flex';
+      dl.style.display = '';
+    }
+    // Desktop-এ ফাইল না থাকলে Download disabled + কারণ title-এ।
+    dl.disabled = !made;
+    dl.title = made ? 'Download' : 'আগে ফাইল বানাও, তারপর Download করতে পারবে';
+    dl.setAttribute('aria-disabled', made ? 'false' : 'true');
+    // ⋮ menu: যা এখন প্রযোজ্য নয় তা hide/disable।
+    var viewSlides = document.getElementById('view-slides-btn');
+    if (viewSlides) viewSlides.style.display = deck ? '' : 'none';
+    var bw = document.getElementById('mode-toggle-btn');
+    if (bw) {
+      var bwOff = !made || slidesMode;
+      bw.disabled = bwOff;
+      bw.style.opacity = bwOff ? '.45' : '';
+      bw.title = !made ? 'ফাইল বানানোর পর সাদা-কালো করা যাবে'
+        : slidesMode ? 'স্লাইডে সাদা-কালো প্রযোজ্য নয়' : 'রঙিন / সাদা-কালো বদলাও';
+    }
+    // Mobile nav label mode অনুযায়ী।
+    var editorBtn = document.getElementById('mob-btn-editor');
+    if (editorBtn) editorBtn.textContent = slidesMode ? 'স্লাইড' : 'লেখা';
+    // Avatar dot-এর মানে লেখায়: key আছে কিনা title/aria-তে।
+    var av = document.getElementById('paperly-avatar-btn');
+    if (av && key !== null) {
+      var keyText = key ? 'key ঠিক আছে' : 'key নেই — সেটিংসে key বসাও';
+      av.setAttribute('aria-label', 'অ্যাকাউন্ট ও আগের কাজ — ' + keyText);
+      if ((av.title || '').indexOf('key') === -1) av.title = (av.title || 'আগের কাজ ও অ্যাকাউন্ট') + ' · ' + keyText;
+      else av.title = av.title.replace(/key[^·]*/, keyText + ' ');
+    }
   }
-  function init() { sync(); setInterval(sync, 1500); window.addEventListener('resize', sync); }
+  window.paperlySyncHeader = sync;
+  var timer = null;
+  function soon() { clearTimeout(timer); timer = setTimeout(sync, 250); }
+  function init() {
+    sync();
+    var target = document.getElementById('document-view-container') || document.body;
+    if (window.MutationObserver && target) {
+      // ফাইল তৈরি হয়ে গেলে generation-এর প্রতিটা বদলে scan করার দরকার নেই;
+      // click/resize/ধীর fallback-ই যথেষ্ট (নতুন ফাইল/মোছা ওখানেই ধরা পড়ে)।
+      new MutationObserver(function () { if (!window.__paperlyHeaderMade) soon(); })
+        .observe(target, { childList: true, subtree: true, characterData: true });
+    }
+    window.addEventListener('resize', soon);
+    document.addEventListener('click', function () { setTimeout(sync, 350); });
+    setInterval(sync, 5000); // tab switch / key save-এর মতো বাইরের বদলের fallback
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
 
-// Login escape: if gate spinner >9s, show guest hint
-setTimeout(function(){var g=document.querySelector('[class*=auth],[id*=auth],[class*=login],[id*=login]');if(g&&/loading|sign|লোড হচ্ছে|লগইন/i.test(g.textContent||'')&&!document.getElementById('paperly-guest-escape')){var b=document.createElement('button');b.id='paperly-guest-escape';b.textContent='অতিথি হিসেবে ঢোকো';b.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:300000;padding:12px 20px;border-radius:999px;border:0;background:#1d4ed8;color:#fff;font-weight:700';b.onclick=function(){try{localStorage.setItem('paperly_mode','guest');}catch(e){}location.reload();};document.body.appendChild(b);}},9000);
+// ===== Login gate সাজানো (gate-এর মূল code paperly-cloud.js-এ) =====
+// একটাই Google বাটনের wording, অতিথি মোডের সীমা স্পষ্ট, আর gate-এই
+// app-এর ভাষা বদলানোর toggle (শুধু app-এর ভাষা, লেখার ভাষা নয়)।
+(function () {
+  function augment() {
+    var body = document.getElementById('pg-body');
+    if (!body) return;
+    var go = body.querySelector('#pg-go.pg-google span');
+    if (go && go.textContent !== 'Google দিয়ে চালিয়ে যাও') go.textContent = 'Google দিয়ে চালিয়ে যাও';
+    var note = body.querySelector('.pg-note');
+    if (note && !note.dataset.limitsDone) {
+      note.dataset.limitsDone = '1';
+      note.textContent = 'অতিথি মোডের সীমা: ব্যাকআপ নেই, সেশন ইতিহাস নেই, অন্য device-এ কিছু যাবে না। ' +
+        'API key আর কাজ শুধু এই device-এই থাকে — device বদলালে বা browser data মুছলে হারিয়ে যেতে পারে।';
+    }
+    if (body.querySelector('#pg-go') && !body.querySelector('#pg-lang-row')) {
+      var row = document.createElement('div');
+      row.id = 'pg-lang-row';
+      row.style.cssText = 'margin-top:14px;font-size:13px';
+      var lang = 'bn';
+      try { lang = (window.PaperlyI18n && PaperlyI18n.getLanguage()) || localStorage.getItem('paperly_ui_language') || 'bn'; } catch (e) {}
+      row.innerHTML =
+        '<div style="display:flex;gap:8px;justify-content:center">' +
+        '<button type="button" class="pg-btn pg-sec" data-pg-lang="bn" style="flex:0 1 130px' + (lang === 'bn' ? ';outline:2px solid currentColor' : '') + '">বাংলা</button>' +
+        '<button type="button" class="pg-btn pg-sec" data-pg-lang="en" style="flex:0 1 130px' + (lang === 'en' ? ';outline:2px solid currentColor' : '') + '">English</button></div>' +
+        '<p class="pg-note">এটা শুধু app-এর ভাষা বদলাবে — তুমি যে ভাষায় লিখবে, লেখা সেই ভাষাতেই হবে।</p>';
+      body.appendChild(row);
+      row.querySelectorAll('[data-pg-lang]').forEach(function (b) {
+        b.onclick = function () {
+          var next = b.dataset.pgLang;
+          try {
+            if (window.PaperlyI18n && PaperlyI18n.setLanguage) PaperlyI18n.setLanguage(next);
+            else localStorage.setItem('paperly_ui_language', next);
+          } catch (e) {}
+          row.remove();
+          augment();
+        };
+      });
+    }
+  }
+  function init() {
+    augment();
+    var body = document.getElementById('pg-body');
+    if (body && window.MutationObserver) {
+      new MutationObserver(function () { augment(); }).observe(body, { childList: true });
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+// Login escape: gate-এর spinner ৬ সেকেন্ডের বেশি ঘুরলে retry + অতিথি দুটোই দাও।
+setTimeout(function () {
+  var gate = document.getElementById('paperly-gate');
+  var body = document.getElementById('pg-body');
+  if (!gate || gate.hidden || !body || !body.querySelector('.pg-spin')) return;
+  if (document.documentElement.classList.contains('paperly-guest')) return;
+  if (document.getElementById('paperly-guest-escape')) return;
+  var box = document.createElement('div');
+  box.id = 'paperly-guest-escape';
+  box.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:300000;display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,340px)';
+  box.innerHTML =
+    '<div style="font-size:13px;text-align:center;opacity:.85">বেশি সময় লাগছে। আবার চেষ্টা করো, অথবা অতিথি হিসেবে ঢোকো (ব্যাকআপ/ইতিহাস থাকবে না)।</div>' +
+    '<div style="display:flex;gap:8px">' +
+    '<button type="button" id="pg-escape-retry" style="padding:12px 20px;border-radius:999px;border:1px solid rgba(128,128,128,.5);background:transparent;color:inherit;font-weight:700;cursor:pointer">আবার চেষ্টা করো</button>' +
+    '<button type="button" id="pg-escape-guest" style="padding:12px 20px;border-radius:999px;border:0;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer">অতিথি হিসেবে ঢোকো</button></div>';
+  document.body.appendChild(box);
+  box.querySelector('#pg-escape-retry').onclick = function () { location.reload(); };
+  box.querySelector('#pg-escape-guest').onclick = function () {
+    try { localStorage.setItem('paperly_mode', 'guest'); } catch (e) {}
+    location.reload();
+  };
+}, 6000);
 
 
 // Global export lock: one export at a time
@@ -1857,6 +2165,38 @@ window.paperlyShareFile = async function (btn) {
   var chips = [];        // [{ id, text }]
   var nextId = 1;
   var holdNextSend = false; // programmatic send (clarify option / retry): chip এই send-এ যাবে না, পরের manual send-এর জন্য থাকবে
+  var STORE_KEY = 'paperly_paste_draft_v1';
+
+  // Chip + draft একসাথে localStorage-এ থাকে, যাতে reload হলেও লেখা না হারায়।
+  function persist() {
+    try {
+      var ta = document.getElementById('chat-input-textarea');
+      var draft = ta ? ta.value : '';
+      if (!chips.length && !draft.trim()) { localStorage.removeItem(STORE_KEY); return; }
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        draft: draft,
+        chips: chips.map(function (c) { return c.text; })
+      }));
+    } catch (_) {}
+  }
+  function restore() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (Array.isArray(data.chips)) {
+        chips = data.chips.filter(function (t) { return typeof t === 'string' && t.trim(); })
+          .map(function (t) { return { id: nextId++, text: t }; });
+      }
+      var ta = document.getElementById('chat-input-textarea');
+      if (ta && !ta.value && typeof data.draft === 'string' && data.draft) {
+        ta.value = data.draft;
+        if (typeof autoResizeTextarea === 'function') autoResizeTextarea(ta);
+      }
+      if (chips.length) render();
+    } catch (_) {}
+  }
+  function bnNum(n) { return String(n).replace(/\d/g, function (d) { return '০১২৩৪৫৬৭৮৯'[+d]; }); }
 
   function charCount(text) { return Array.from(String(text || '')).length; }
   function lineCount(text) {
@@ -1901,7 +2241,7 @@ window.paperlyShareFile = async function (btn) {
   function render() {
     var bar = ensureBar();
     bar.textContent = '';
-    chips.forEach(function (chip) {
+    chips.forEach(function (chip, idx) {
       var el = document.createElement('div');
       el.className = 'paste-chip';
       el.setAttribute('role', 'button');
@@ -1919,8 +2259,16 @@ window.paperlyShareFile = async function (btn) {
       body.className = 'paste-chip-body';
       var title = document.createElement('span');
       title.className = 'paste-chip-title';
-      title.textContent = 'পেস্ট করা লেখা · ' + fmtNum(charCount(chip.text)) + ' অক্ষর · ' + fmtNum(lineCount(chip.text)) + ' লাইন';
+      title.textContent = (chips.length > 1 ? bnNum(idx + 1) + '. ' : '') +
+        'পেস্ট করা লেখা · ' + fmtNum(charCount(chip.text)) + ' অক্ষর · ' + fmtNum(lineCount(chip.text)) + ' লাইন' +
+        (holdNextSend ? ' · পরের বার যাবে' : '');
       body.appendChild(title);
+      if (holdNextSend) {
+        var badge = document.createElement('span');
+        badge.className = 'paste-chip-held-badge';
+        badge.textContent = 'পরের বার যাবে';
+        body.appendChild(badge);
+      }
       var preview = document.createElement('span');
       preview.className = 'paste-chip-preview';
       preview.textContent = firstPreviewLine(chip.text);
@@ -1935,8 +2283,15 @@ window.paperlyShareFile = async function (btn) {
       removeBtn.title = 'সরাও';
       removeBtn.addEventListener('click', function (e) {
         e.stopPropagation();
+        var at = chips.findIndex(function (c) { return c.id === chip.id; });
+        var removed = chip;
         removeChip(chip.id);
-        toast('পেস্ট করা লেখাটা সরানো হলো');
+        if (typeof window.paperlyUndoToast === 'function') {
+          window.paperlyUndoToast('পেস্ট করা লেখাটা সরানো হলো', function () {
+            chips.splice(Math.max(0, at), 0, removed);
+            render();
+          });
+        } else toast('পেস্ট করা লেখাটা সরানো হলো');
         var ta = document.getElementById('chat-input-textarea');
         if (ta) ta.focus();
       });
@@ -1949,6 +2304,7 @@ window.paperlyShareFile = async function (btn) {
       bar.appendChild(el);
     });
     syncCopyReady();
+    persist();
   }
 
   function addChip(text) {
@@ -2042,8 +2398,15 @@ window.paperlyShareFile = async function (btn) {
     }
     cancelBtn.addEventListener('click', function () { done(); });
     deleteBtn.addEventListener('click', function () {
+      var at = chips.findIndex(function (c) { return c.id === id; });
+      var removed = findChip(id);
       removeChip(id);
-      toast('পেস্ট করা লেখাটা সরানো হলো');
+      if (removed && typeof window.paperlyUndoToast === 'function') {
+        window.paperlyUndoToast('পেস্ট করা লেখাটা সরানো হলো', function () {
+          chips.splice(Math.max(0, at), 0, removed);
+          render();
+        });
+      } else toast('পেস্ট করা লেখাটা সরানো হলো');
       done();
     });
     saveBtn.addEventListener('click', function () {
@@ -2106,8 +2469,11 @@ window.paperlyShareFile = async function (btn) {
     if (ta && !ta.__pasteChipBound) {
       ta.__pasteChipBound = true;
       ta.addEventListener('paste', onPaste);
+      ta.addEventListener('input', persist);
     }
     ensureBar();
+    restore();
+    window.addEventListener('beforeunload', persist);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
@@ -2134,15 +2500,19 @@ window.paperlyShareFile = async function (btn) {
   window.paperlyPasteChipsHeld = function () { return holdNextSend; };
   // Programmatic send (clarify option, suggestion, outline approve, retry):
   // chip এই send-এ যাবে না, মুছবেও না — পরের manual send-এ যাবে।
-  window.paperlyHoldPasteChipsForNextSend = function () { if (chips.length) holdNextSend = true; };
+  window.paperlyHoldPasteChipsForNextSend = function () {
+    if (chips.length && !holdNextSend) { holdNextSend = true; render(); }
+  };
   // Manual send (পাঠাও বাটন / Enter): chip যাবেই।
-  window.paperlyReleasePasteChipHold = function () { holdNextSend = false; };
+  window.paperlyReleasePasteChipHold = function () {
+    if (holdNextSend) { holdNextSend = false; render(); }
+  };
   // Send সত্যিই এগিয়ে গেলে (input box খালি করার জায়গায়) ডাকো।
   // যা মুছলো তার snapshot ফেরত দেয় (Copy fail হলে ফিরিয়ে আনার জন্য);
   // hold থাকলে কিছু মোছে না, null ফেরত দেয়। Cancel/early-return-এ chip থাকে।
   window.paperlyClearPasteChipsForSend = function () {
-    if (holdNextSend) { holdNextSend = false; return null; }
-    if (!chips.length) return null;
+    if (holdNextSend) { holdNextSend = false; render(); return null; }
+    if (!chips.length) { persist(); return null; }
     var snapshot = chips.map(function (c) { return c.text; });
     chips = [];
     render();
@@ -2161,6 +2531,7 @@ window.paperlyShareFile = async function (btn) {
     holdNextSend = false;
     closeEditor();
     render();
+    try { localStorage.removeItem(STORE_KEY); } catch (_) {}
   };
 
   // Test / debug-এর জন্য

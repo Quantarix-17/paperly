@@ -240,10 +240,10 @@ function getDynamicSectionBatchSize(lengthMode, totalSections, estimatedPages = 
 
 function isMobileDeviceLayout() {
   try {
-    if (window.innerWidth <= 850 || (document.documentElement.clientWidth || 0) <= 850) return true;
-    return window.matchMedia('(max-width: 850px)').matches;
+    if (window.innerWidth <= 760 || (document.documentElement.clientWidth || 0) <= 760) return true;
+    return window.matchMedia('(max-width: 760px)').matches;
   } catch (_) {
-    return window.innerWidth <= 850;
+    return window.innerWidth <= 760;
   }
 }
 
