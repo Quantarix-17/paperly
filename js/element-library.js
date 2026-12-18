@@ -19,6 +19,11 @@ function _elEsc(s) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function _elSafeColor(v) {
+  const s = String(v || '').trim();
+  return (/^#[0-9a-fA-F]{3,8}$/.test(s) || /^[a-zA-Z]{1,24}$/.test(s) ||
+    /^(rgb|rgba|hsl|hsla)\([0-9.,%\s\/]+\)$/.test(s)) ? s : '';
+}
 function _elParseParams(paramString) {
   const out = { size: 100, x: 0, y: 0, rotate: 0, color: '', color2: '', color3: '', color4: '', color5: '', stroke: '' };
   if (!paramString || typeof paramString !== 'string') return out;
@@ -29,9 +34,12 @@ function _elParseParams(paramString) {
     const value = pair.slice(eq + 1).trim();
     if (key === 'size' || key === 'x' || key === 'y' || key === 'rotate') {
       const n = parseFloat(value);
-      out[key] = Number.isFinite(n) ? n : out[key];
+      if (Number.isFinite(n)) {
+        const lim = key === 'size' ? [1, 2000] : key === 'rotate' ? [-360, 360] : [-2000, 2000];
+        out[key] = Math.min(lim[1], Math.max(lim[0], n));
+      }
     } else if (key === 'color' || key === 'color2' || key === 'color3' || key === 'color4' || key === 'color5' || key === 'stroke') {
-      out[key] = value;
+      out[key] = _elSafeColor(value);
     }
   });
   return out;

@@ -1142,6 +1142,8 @@ const ILLUSTRATION_SCENES = {
   const OBJ = {}, OBJ_CATS = {};
   function def(cat, name, fn) { OBJ[name] = fn; (OBJ_CATS[cat] = OBJ_CATS[cat] || []).push(name); }
   const LT = ' opacity=".55"';
+  def('misc', 'arrow', t => SH(100, 50) + P('M24 78H118V44L176 100L118 156V122H24Z', t.acc));
+  def('fitness', 'water_bottle', t => SH(100, 50) + R(78, 18, 44, 22, t.b, 6) + R(66, 40, 68, 132, t.a, 16) + R(66, 86, 68, 10, t.light, 0, LT) + R(66, 126, 68, 10, t.light, 0, LT));
   const DK = ' opacity=".18"';
 
   // ----- education -----

@@ -1498,7 +1498,10 @@ const TAB_MANAGER = {
           pdfLanguageFormat: t.pdfLanguageFormat || window.APP_STATE?.pdfLanguageFormat || 'default',
           photocopyMode: !!t.photocopyMode,
           slideDeck,
-          pendingOutline
+          pendingOutline,
+          chatHistory: (Array.isArray(t.chatHistory) ? t.chatHistory : []).slice(-50)
+            .map(m => ({ role: m && m.role === 'user' ? 'user' : 'assistant',
+                         content: String((m && m.content) || '').slice(0, 8000) }))
         };
       });
 

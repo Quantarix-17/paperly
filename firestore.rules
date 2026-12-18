@@ -1,0 +1,13 @@
+rules_version = '2';
+// Paperly: each signed-in user can access ONLY their own data.
+// Deploy in Firebase Console > Firestore Database > Rules (or firebase deploy).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

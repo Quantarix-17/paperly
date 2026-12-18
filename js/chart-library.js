@@ -34,6 +34,11 @@ const CHART_DEFAULT_PALETTE = [
 // Deliberately a flat "key=value|key=value" format rather than JSON: it
 // has no characters ('"', '{', '}') that collide with being embedded
 // inside an HTML comment, so the AI can produce it reliably every time.
+function _chartSafeColor(v) {
+  const s = String(v || '').trim();
+  return (/^#[0-9a-fA-F]{3,8}$/.test(s) || /^[a-zA-Z]{1,24}$/.test(s) ||
+    /^(rgb|rgba|hsl|hsla)\([0-9.,%\s\/]+\)$/.test(s)) ? s : '';
+}
 function parseChartParamString(paramString) {
   const out = { title: '', labels: [], values: [], colors: [], unit: '' };
   if (!paramString || typeof paramString !== 'string') return out;
@@ -44,11 +49,12 @@ function parseChartParamString(paramString) {
     const value = pair.slice(eq + 1).trim();
     if (key === 'title') out.title = value;
     else if (key === 'unit') out.unit = value;
-    else if (key === 'labels') out.labels = value.split(',').map(s => s.trim()).filter(Boolean);
-    else if (key === 'colors') out.colors = value.split(',').map(s => s.trim()).filter(Boolean);
+    else if (key === 'labels') out.labels = value.split(',').map(s => s.trim());
+    else if (key === 'colors') out.colors = value.split(',').map(s => _chartSafeColor(s));
     else if (key === 'values') {
       out.values = value.split(',').map(s => {
-        const n = parseFloat(String(s).trim().replace(/[^\d.\-]/g, ''));
+        const bn = String(s).trim().replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+        const n = parseFloat(bn.replace(/[^\d.eE+\-]/g, ''));
         return Number.isFinite(n) ? n : 0;
       });
     }
@@ -57,7 +63,7 @@ function parseChartParamString(paramString) {
   // throws mid-render — missing labels get an index, extra labels are dropped.
   const n = Math.max(out.values.length, out.labels.length);
   for (let i = 0; i < n; i++) {
-    if (out.labels[i] === undefined) out.labels[i] = 'Item ' + (i + 1);
+    if (!out.labels[i]) out.labels[i] = 'Item ' + (i + 1);
     if (out.values[i] === undefined) out.values[i] = 0;
   }
   return out;

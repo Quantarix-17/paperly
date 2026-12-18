@@ -422,7 +422,7 @@ function processMathEquationsInContainer(container) {
     normalizeAIHTMLTextArtifacts(container);
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
-            if (!node.nodeValue || (node.parentElement && node.parentElement.closest('.katex-eq, .katex, script, style, textarea, input')))
+            if (!node.nodeValue || (node.parentElement && node.parentElement.closest('.katex-eq, .katex, script, style, textarea, input, pre, code')))
                 return NodeFilter.FILTER_REJECT;
             return NodeFilter.FILTER_ACCEPT;
         }

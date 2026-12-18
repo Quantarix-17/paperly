@@ -1,6 +1,6 @@
 // PaperLy — service worker (app shell offline cache).
 // Code update dile CACHE_VERSION ta bodle din (v1 -> v2), tahole purono cache muche jabe.
-const CACHE_VERSION = 'v7';
+const CACHE_VERSION = 'v8';
 const SHELL_CACHE = 'shell-' + CACHE_VERSION;
 const LIB_CACHE = 'libs-' + CACHE_VERSION;
 
@@ -12,7 +12,10 @@ const SHELL_FILES = [
   './js/document-editor.js', './js/ocr.js', './js/pdf-export.js',
   './js/diagram-library.js', './js/chart-library.js', './js/illustration-library.js',
   './js/element-library.js', './js/instruction-panel.js', './js/slide-studio.js', './js/word-export.js', './js/app.js',
-  './js/firebase-config.js', './js/paperly-vault.js', './js/paperly-cloud.js'
+  './js/firebase-config.js', './js/paperly-vault.js', './js/paperly-cloud.js',
+  './js/paperly-keyguard.js', './js/ai-quotes.js', './js/code-highlight.js',
+  './js/slide-theme.js', './js/exam-library.js', './js/skill.js',
+  './fonts/kalpurush.ttf', './fonts/NazrulOMR-Regular.ttf'
 ];
 
 // Shudhu ei CDN gulo cache hobe (library/font). AI API call kokhono cache hoy na.

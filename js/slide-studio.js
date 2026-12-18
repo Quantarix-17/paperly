@@ -3710,9 +3710,8 @@ function resolveSlideVisualSVG(visualRaw) {
     out = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${out}</svg>`;
   }
   if (!/^<svg[\s>]/i.test(out)) return null;
-  if (typeof sanitizeHTML === 'function') {
-    try { out = sanitizeHTML(out); } catch (e) { /* keep unsanitized fallback */ }
-  }
+  if (typeof sanitizeHTML !== 'function') return null; // fail closed: never render raw AI SVG
+  try { out = sanitizeHTML(out); } catch (e) { return null; }
   return /^<svg[\s>]/i.test(out.trim()) ? out.trim() : null;
 }
 
@@ -4951,8 +4950,13 @@ async function handleSlideImageFileSelected(event) {
     }
     if (_isSvgFile(file) && !svgViaCrop) {
       let raw = (await _readFileAsText(file)).trim();
-      if (typeof sanitizeHTML === 'function') {
-        try { raw = sanitizeHTML(raw); } catch (_) { /* keep unsanitized fallback */ }
+      if (typeof sanitizeHTML !== 'function') {
+        if (typeof displayToastNotification === 'function') displayToastNotification('SVG sanitizer unavailable; upload blocked.');
+        return;
+      }
+      try { raw = sanitizeHTML(raw); } catch (_) {
+        if (typeof displayToastNotification === 'function') displayToastNotification('That SVG could not be sanitized safely.');
+        return;
       }
       if (!/^<svg[\s>]/i.test(raw.trim())) {
         if (typeof displayToastNotification === 'function') displayToastNotification('That file is not a valid SVG image.');
@@ -4998,7 +5002,8 @@ function clearCurrentSlideVisual() {
 // ===== PREVIEW RENDERING =====
 function _escSlideHtml(s) {
   return String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function _buildSlideElementLayerHTML(slide, layer) {
@@ -5012,9 +5017,8 @@ function _buildSlideElementLayerHTML(slide, layer) {
       // wrapper (strip any width/height/style the AI put on the root svg
       // tag so the wrapper's % sizing wins).
       let s = e.svg;
-      if (typeof sanitizeHTML === 'function') {
-        try { s = sanitizeHTML(s); } catch (_) { /* keep original */ }
-      }
+      if (typeof sanitizeHTML !== 'function') return ''; // fail closed
+      try { s = sanitizeHTML(s); } catch (_) { return ''; }
       if (!/^<svg[\s>]/i.test(s.trim())) return '';
       svgEl = s.replace(/^<svg\b([^>]*)>/i, (m, attrs) => {
         const a = attrs.replace(/\s(?:width|height|style)\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');

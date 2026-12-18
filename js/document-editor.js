@@ -1302,6 +1302,7 @@ const HISTORY = {
     }
   }
 };
+window.HISTORY = HISTORY; // tab-manager reads window.HISTORY for per-tab undo/redo
 
 // ===== KEYBOARD SHORTCUTS =====
 document.addEventListener('keydown', (e) => {
