@@ -9400,3 +9400,33 @@ button:active, .tool-btn:active, .icon-btn:active, .topbar-btn:active {
 .chat-suggestion-chip{padding:10px 16px;border-radius:999px}
 #paperly-download-btn{font-weight:700}
 input,select,textarea{border-radius:var(--radius-sm)}
+
+
+/* ===== Professional polish: restrained colour, real hierarchy ===== */
+:root{
+  --brand:#1d4ed8;
+  --ink:#111827;
+  --ink-2:#4b5563;
+  --line:#e5e7eb;
+  --shadow-sm:0 1px 2px rgba(17,24,39,.06);
+  --shadow-md:0 4px 16px rgba(17,24,39,.08);
+}
+body{ -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+.topbar-btn,.tool-btn{ box-shadow:none; transition:background .15s ease,border-color .15s ease; }
+.topbar-btn:hover,.tool-btn:hover{ filter:none; }
+.btn-primary,#paperly-download-btn{
+  background:var(--brand); color:#fff; border:1px solid var(--brand);
+  box-shadow:var(--shadow-sm);
+}
+.btn-primary:hover,#paperly-download-btn:hover{ background:#1e40af; }
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid var(--brand); outline-offset:2px;
+}
+.chat-suggestion-chip{
+  background:transparent; border:1px solid var(--line); color:var(--ink);
+  box-shadow:none;
+}
+.chat-suggestion-chip:hover{ border-color:var(--brand); color:var(--brand); }
+#editor-toolbar{ border-bottom:1px solid var(--line); box-shadow:none; }
+.doc-page-canvas{ box-shadow:var(--shadow-md); }
+::selection{ background:rgba(29,78,216,.18); }
