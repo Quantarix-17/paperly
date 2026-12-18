@@ -1591,6 +1591,20 @@ window.paperlyPdfSetup = function () {
     try { return (typeof getActivePDFVisualFormat === 'function' ? getActivePDFVisualFormat() : 'default') || 'default'; }
     catch (e) { return 'default'; }
   }
+  // Background toggle: ON = coloured theme page, OFF = white page. Default ON
+  // (preserves the existing themed look until the user turns it off).
+  window.paperlyPageBackgroundOn = function () {
+    try { return localStorage.getItem('paperly_page_background') !== 'off'; } catch (e) { return true; }
+  };
+  window.paperlyApplyPageBackground = function () {
+    document.documentElement.classList.toggle('paperly-bg-off', !window.paperlyPageBackgroundOn());
+  };
+  window.paperlySetPageBackground = function (on) {
+    try { localStorage.setItem('paperly_page_background', on ? 'on' : 'off'); } catch (e) {}
+    window.paperlyApplyPageBackground();
+    if (typeof invalidatePDFPreviewCache === 'function') invalidatePDFPreviewCache();
+  };
+  window.paperlyApplyPageBackground();
   window.paperlySyncThemeIcon = function () {
     var id = current();
     var sw = document.getElementById('paperly-theme-swatch');
@@ -1610,7 +1624,14 @@ window.paperlyPdfSetup = function () {
     box.style.cssText = 'position:fixed;top:58px;left:12px;z-index:100002;min-width:230px;padding:6px;' +
       'background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);border:1px solid var(--line,#e5e7eb);' +
       'border-radius:14px;box-shadow:0 12px 32px rgba(17,24,39,.16)';
-    box.innerHTML = THEMES.map(function (t) {
+    var bgOn = window.paperlyPageBackgroundOn();
+    box.innerHTML =
+      '<label style="display:flex;align-items:center;gap:10px;padding:10px 11px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer">' +
+      '<input type="checkbox" id="paperly-bg-toggle"' + (bgOn ? ' checked' : '') +
+      ' style="width:18px;height:18px;accent-color:var(--brand,#1d4ed8);cursor:pointer">' +
+      '<span><b>Background</b><div style="font-size:.82rem;opacity:.65">' +
+      (bgOn ? 'রঙিন page' : 'সাদা page') + '</div></span></label>' +
+      THEMES.map(function (t) {
       return '<button type="button" data-theme="' + t[0] + '" style="display:flex;align-items:center;gap:10px;width:100%;' +
         'text-align:left;padding:9px 11px;border:0;border-radius:9px;background:' +
         (t[0] === cur ? 'rgba(29,78,216,.08)' : 'transparent') + ';color:inherit;cursor:pointer;font-weight:' +
@@ -1619,6 +1640,12 @@ window.paperlyPdfSetup = function () {
         t[1] + (t[0] === cur ? ' ✓' : '') + '</button>';
     }).join('');
     document.body.appendChild(box);
+    var bgToggle = box.querySelector('#paperly-bg-toggle');
+    if (bgToggle) bgToggle.onchange = function () {
+      window.paperlySetPageBackground(bgToggle.checked);
+      var desc = bgToggle.closest('label').querySelector('div');
+      if (desc) desc.textContent = bgToggle.checked ? 'রঙিন page' : 'সাদা page';
+    };
     box.querySelectorAll('[data-theme]').forEach(function (b) {
       b.onclick = function () {
         var id = b.dataset.theme;

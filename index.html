@@ -29,6 +29,7 @@
     ['app','auth','firestore'].forEach(function(m){var l=document.createElement('link');l.rel='modulepreload';l.href='https://www.gstatic.com/firebasejs/10.14.1/firebase-'+m+'.js';document.head.appendChild(l);});
   }}catch(e){}</script>
   <script>try{if(localStorage.getItem('paperly_theme')==='dark')document.documentElement.classList.add('dark');}catch(e){}</script>
+  <script>try{if(localStorage.getItem('paperly_page_background')==='off')document.documentElement.classList.add('paperly-bg-off');}catch(e){}</script>
   <!-- Keep the browser / status-bar colour in sync with the theme (light: #F4F7FC, dark: #16171c) -->
   <script>(function(){function s(){try{var m=document.getElementById('paperly-theme-color');if(m){var d=document.documentElement.classList.contains('dark')?'#16171c':'#F4F7FC';m.setAttribute('content',d);var n=document.querySelector('meta[name=msapplication-navbutton-color]');if(n)n.setAttribute('content',d);}}catch(e){}}s();try{new MutationObserver(s).observe(document.documentElement,{attributes:true,attributeFilter:['class']});}catch(e){}})();</script>
   <!-- Startup: show ONE loading screen only (the gate). The "Working..." progress overlay stays hidden until boot finishes. -->

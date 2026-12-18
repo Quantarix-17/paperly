@@ -3883,6 +3883,9 @@ function _pdfSharedPageCSS(opts) {
     // colour export: NO token CSS - styles.css is the only source, so editing it changes editor and export together.
     // monochrome has no editor equivalent (photocopy mode), so it keeps its token-driven heading rules.
     o.mono ? _pdfTypographyCSS(true) : '',
+    // Background toggle OFF: exported page stays white (plain dark in dark preview)
+    (!o.mono && typeof window.paperlyPageBackgroundOn === 'function' && !window.paperlyPageBackgroundOn())
+      ? `.pdf-page.doc-page-canvas[class]{background:${o.dark ? '#16171c' : '#ffffff'} !important;}` : '',
     _pdfFooterCSS(o.footerColor || '#4b5563')
   ].join('\n');
 }
