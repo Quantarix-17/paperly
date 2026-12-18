@@ -769,7 +769,7 @@
     spec.institution = answers.institution || '';
     spec.examDate = answers.examDate || '';
     spec.examSet = answers.examSet || '';
-    if (answers.createWhat) spec.createWhat = answers.createWhat;
+    if (answers.createWhat && !o.examScope) spec.createWhat = answers.createWhat; // decision examScope wins over keyword parse
 
     const hours = orig.match(/(\d+(?:\.\d+)?)\s*(?:ঘণ্টা|ঘন্টা|hours?|hrs?)/i);
     const mins  = orig.match(/(\d+)\s*(?:মিনিট|minutes?|mins?)/i);

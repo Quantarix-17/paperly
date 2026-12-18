@@ -6252,7 +6252,10 @@ async function _sendChatPromptInner() {
     if (_autoIntent === 'create_slides' && _decision.explicitFormat === 'slides' && typeof setCreationMode === 'function') setCreationMode('slides');
     if (_autoIntent === 'create_pdf' && _decision.explicitFormat === 'pdf' && typeof setCreationMode === 'function') setCreationMode('pdf');
     if (_pendingIntent === 'create_slides' && typeof setCreationMode === 'function') setCreationMode('slides');
-    const _cmdId = ['chat', 'edit', 'add'].includes(_autoIntent) ? _autoIntent : 'create_pdf';
+    const _slideChip = _manualIntentChips.find(c => c.id === 'edit_slide' || c.id === 'custom_background');
+    const _useSlideChip = !!(_slideChip && ['edit', 'add'].includes(_autoIntent));
+    const _cmdId = _useSlideChip ? _slideChip.id
+      : ['chat', 'edit', 'add'].includes(_autoIntent) ? _autoIntent : 'create_pdf';
     // Preserve a manually picked chip (with its param, e.g. edit pages)
     // when the decision agrees with it; otherwise add the decided intent.
     const _manualMatch = _manualIntentChips.find(c => c.id === _cmdId);
@@ -6277,6 +6280,7 @@ async function _sendChatPromptInner() {
       intentPayload.needsSetup = !!_decision.needsSetup;
       intentPayload.needsOutline = !!_decision.needsOutline ||
         !!(APP_STATE.pendingClarify && APP_STATE.pendingClarify.decisionNeedsOutline);
+      if (intentPayload.examDecision) intentPayload.intent = 'create_pdf';
     }
     if (!intentPayload) {
       // Decision model could not route it: treat as plain chat, never block.
@@ -6330,7 +6334,12 @@ async function _sendChatPromptInner() {
         setDecisionOption({ id: 'edit', category: 'intent', label: 'Edit করো', icon: 'edit' }, pageString);
       }
       if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
+      const _prevEditPayload = intentPayload;
       intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
+      if (intentPayload && _prevEditPayload) Object.assign(intentPayload, {
+        decision: _prevEditPayload.decision, needsClarify: _prevEditPayload.needsClarify,
+        needsSetup: _prevEditPayload.needsSetup, needsOutline: _prevEditPayload.needsOutline,
+        examDecision: _prevEditPayload.examDecision, examScope: _prevEditPayload.examScope });
       if (!intentPayload) { if (typeof displayToastNotification === 'function') displayToastNotification('Edit বেছে নেওয়ার পর কাজটা শুরু করা যায়নি।'); return; }
     }
 
@@ -6346,22 +6355,32 @@ async function _sendChatPromptInner() {
         (APP_STATE.pendingPDFOutline || APP_STATE.pendingExamOutline)));
     // Wizard-ও decision model-এর সিদ্ধান্তে: needsSetup বললেই fine-tune
     // wizard দেখাবে; না বললে decision-এর inferred length/language-ই চলবে।
-    if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !intentPayload.examDecision && !_decision.needsClarify && _decision.hasTopic &&
+    if (!_continuesClarify && _decision.source === 'decision') APP_STATE._pdfSetupDoneChain = false;
+    if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !intentPayload.examDecision && !_decision.needsClarify && (_decision.hasTopic || _decisionSetupAfterClarify) &&
         typeof paperlyPdfSetup === 'function') {
       const _setup = (_decision.needsSetup || _decisionSetupAfterClarify)
         ? await paperlyPdfSetup(promptText)
-        : { length: _decision.setupLength || 'normal', language: _decision.setupLanguage || 'default' };
+        : { length: _decision.setupLength, language: _decision.setupLanguage };
       if (_setup==='cancel') return;
       APP_STATE._pdfSetupDoneChain = true;
       if (_setup) {
-        if (_setup.length==='normal') APP_STATE.decisionOptions=(APP_STATE.decisionOptions||[]).filter(c=>c.category!=='length');
+        const _manualLength = (APP_STATE.decisionOptions||[]).some(c=>c.category==='length' && !c.autoRouted);
+        if (_setup.length==='normal' && !_manualLength) APP_STATE.decisionOptions=(APP_STATE.decisionOptions||[]).filter(c=>c.category!=='length');
         if ((_setup.length === 'long_pdf' || _setup.length === 'short_pdf') &&
             typeof setDecisionOption === 'function') {
           setDecisionOption({ id: _setup.length, category: 'length', label: _setup.length, icon: _setup.length });
         }
-        if (typeof choosePDFLanguageFormat === 'function') choosePDFLanguageFormat(_setup.language);
-        if (typeof window.setPDFLanguageFormatPreference === 'function') window.setPDFLanguageFormatPreference(_setup.language);
+        if (_setup.language) {
+          if (typeof choosePDFLanguageFormat === 'function') choosePDFLanguageFormat(_setup.language);
+          if (_setup.language !== 'default' && typeof window.setPDFLanguageFormatPreference === 'function') window.setPDFLanguageFormatPreference(_setup.language);
+        }
+        const _prevSetupPayload = intentPayload;
         intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : intentPayload;
+        if (intentPayload && _prevSetupPayload) Object.assign(intentPayload, {
+          decision: _prevSetupPayload.decision, needsClarify: _prevSetupPayload.needsClarify,
+          needsSetup: _prevSetupPayload.needsSetup, needsOutline: _prevSetupPayload.needsOutline,
+          examDecision: _prevSetupPayload.examDecision, examScope: _prevSetupPayload.examScope });
+        if (intentPayload && intentPayload.examDecision) intentPayload.intent = 'create_pdf';
       }
     }
 
@@ -6554,7 +6573,7 @@ async function _sendChatPromptInner() {
     // "remove slide 3" are replies to it, not new topic-less requests.
     const _hasPendingSlideOutline = intentPayload.intent === 'create_slides' &&
       typeof _getPendingSlideOutline === 'function' && !!_getPendingSlideOutline();
-    const _hasPendingPDFOutline = intentPayload.intent === 'create_pdf' && !!APP_STATE.pendingPDFOutline;
+    const _hasPendingPDFOutline = intentPayload.intent === 'create_pdf' && !!(APP_STATE.pendingPDFOutline || APP_STATE.pendingExamOutline);
     if (!_isPendingClarifyContinuation && !_hasAttachedFiles && !_hasPendingSlideOutline && !_hasPendingPDFOutline && (intentPayload.intent === 'create_pdf' || intentPayload.intent === 'create_slides') &&
         intentPayload.decision && !intentPayload.decision.hasTopic) {
       // A short, natural pause — this still feels like the assistant took a
@@ -7197,6 +7216,7 @@ async function _sendChatPromptInner() {
         // person asked, stays sticky across clarification + revisions, and can only
         // change when a revision explicitly says so ("প্রশ্নসহ করো").
         let examScope = (existingPending && existingPending.scope)
+          || (intentPayload && intentPayload.examScope)
           || _detectExamScope([existingPending && existingPending.originalPrompt, basePrompt, intentPayload && intentPayload._clarificationAnswer].filter(Boolean).join('\n'))
           || 'exam';
         if (isRevision) {
@@ -7361,7 +7381,7 @@ async function _sendChatPromptInner() {
           const approvedPrompt = (_approvedSrc.approvedPrompt || _approvedSrc.resolvedPrompt || _approvedSrc.originalPrompt || promptText)
             + (examResume ? `\n\n[Clarification already given — use this to resolve the request now]\nQ: ${examResume.clarifyQuestion || ''}\nA: ${_clarifyRawAnswer}` : '');
           const examLanguage = _approvedSrc.language || _getCreationConversationLanguage(intentPayload, approvedPrompt);
-          const examScope = _approvedSrc.scope || _detectExamScope(approvedPrompt) || 'exam';
+          const examScope = _approvedSrc.scope || intentPayload.examScope || _detectExamScope(approvedPrompt) || 'exam';
           // জানা উত্তর চূড়ান্তভাবে মেশাও: outline ধাপের + clarify উত্তরের।
           // এগুলো generation-এ গেলে আর কোনো প্রশ্ন করা হয় না (default বাকিটা)।
           const examAnswers = _mergeExamAnswers(
