@@ -128,8 +128,10 @@
       (has ? '🔑 Gemini API key' : '🔑 শুরু করতে শুধু API key বসাও') + '</div>' +
       '<div style="font-size:.86rem;line-height:1.55;opacity:.85">' +
       (has ? 'Key বদলাতে চাইলে নতুন key বসিয়ে Save করো।'
-           : '১. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">এখান থেকে free key নাও</a><br>' +
-             '২. নিচে key-টা বসিয়ে Save করো — বাকি সব Paperly নিজে ঠিক করে নেবে।') +
+           : '১. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"><b>এখানে চাপ দাও</b></a> → Google account দিয়ে login করো<br>' +
+             '২. <b>Create API key</b> বাটনে চাপ দাও → key-টা copy করো<br>' +
+             '৩. এই page-এ ফিরে এসে নিচে paste করে <b>Save</b> করো<br>' +
+             '<span style="opacity:.75">একবারই করতে হবে। key শুধু তোমার ফোনেই থাকবে।</span>') +
       '</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
       '<input id="paperly-simple-key-input" type="password" placeholder="তোমার Gemini API key" autocomplete="off" ' +
