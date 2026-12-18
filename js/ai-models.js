@@ -452,7 +452,7 @@ function _normalizeGeminiApiUrl(original, modelId) {
   const lower = path.toLowerCase();
   const id = String(modelId || '').trim().replace(/^models\//i, '');
   let newPath = null;
-  if (/:generatecontent$/.test(lower)) return same;
+  if (/:generatecontent$/.test(lower)) { if(id && /\/models\/[^/:]+:generatecontent$/i.test(path)){newPath=path.replace(/\/models\/[^/:]+(:generateContent)$/i,'/models/'+id+'$1'); if(newPath===path) return same;} else return same; }
   if (/:streamgeneratecontent$/.test(lower)) { newPath = path.replace(/:streamGenerateContent$/i, ':generateContent'); u.searchParams.delete('alt'); }
   else if (/\/openai(\/|$)/.test(lower)) { if (id) newPath = `/v1beta/models/${id}:generateContent`; }
   else if (/\/models\/[^/:]+$/.test(lower)) newPath = path + ':generateContent';

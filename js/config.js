@@ -147,7 +147,7 @@ const APP_CONFIG = {
   // "think" before either a tick-option question or the generation modal
   // appears. If the API call itself already took longer than this, no extra
   // wait is added (this is a floor, not an added delay on top of real work).
-  MIN_AI_THINKING_DELAY_MS: 1100,
+  MIN_AI_THINKING_DELAY_MS: 0,
   PLAN_MAX_OUTPUT_TOKENS: 1800,   // only for planning, not for document generation
   ROUTER_MAX_OUTPUT_TOKENS: 1200,
   CONTINUATION_MAX_LOOPS: 8,      // still used for truncation recovery
@@ -196,11 +196,11 @@ const EDITOR_A4_TEXT_SIZES_PT = [12, 11];
 const THINKING_POLICY = Object.freeze({
   MAX_CYCLES: 3,
   MAX_ATTEMPTS_PER_MODEL: 1,
-  MAX_LOCAL_RETRIES: 0,
+  MAX_LOCAL_RETRIES: 1,
   LOCAL_RETRY_DELAY_MS: 700
 });
 
-const THINKING_COOLDOWN_MS = 60000;
+const THINKING_COOLDOWN_MS = 15000;
 
 // ========================================================================
 // STORAGE KEYS

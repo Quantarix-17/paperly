@@ -1188,7 +1188,7 @@ async function callAIAPI(messages, opts = {}) {
   const autoSwitch = getAutoSwitchEnabled();
   const candidates = autoSwitch ? getModelFallbackCandidates(startCfg) : [startCfg];
   const models = candidates.length ? candidates : [startCfg];
-  const maxCycles = autoSwitch ? THINKING_POLICY.MAX_CYCLES : 1;
+  const maxCycles = (autoSwitch && models.length>1) ? Math.min(2,THINKING_POLICY.MAX_CYCLES||1) : 1;
   let lastErr = null;
 
   for (let cycle = 1; cycle <= maxCycles; cycle++) {
@@ -1224,7 +1224,7 @@ async function callAIAPI(messages, opts = {}) {
         const info = classifyAIError(err);
         THINKING_RUNTIME.modelFailures.set(cfg.id, { at: Date.now(), error: err, kind: info.quota || info.status === 429 ? 'quota' : 'api-error' });
         console.warn(`[@Thinking] Cycle ${cycle}/${maxCycles}: "${cfg.name}" failed:`, err);
-        if (!autoSwitch) { throw err; }
+        if (!autoSwitch || [400,401,403].includes(err&&err.status) || err?.kind==='safety' || info.quota) { throw err; }
 
         // Always move forward to the next model in sequence on failure —
         // this used to probe the PREVIOUS model and jump back to it if
@@ -1281,12 +1281,12 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
     if (typeof ProgressUI !== 'undefined' && ProgressUI.setActiveModel) ProgressUI.setActiveModel(cfg.name);
   }
 
-  const effectiveMaxTokens = undefined;
+  const effectiveMaxTokens = (typeof maxTokens==='number'&&maxTokens>0)?maxTokens:(fast?1024:16384);
 
   // --- GEMINI branch ---
   if (resolveAIModelApiType(cfg) === 'gemini') {
     const geminiUrl = cfg.apiUrl.endsWith('?key=') ? cfg.apiUrl : cfg.apiUrl + (cfg.apiUrl.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(cfg.apiKey);
-    const systemInstruction = messages.find(m => m.role === 'system')?.content || '';
+    const systemInstruction = messages.filter(m=>m.role==='system').map(m=>typeof m.content==='string'?m.content:'').join('\n\n');
     const userMessages = messages.filter(m => m.role !== 'system');
 
     function toGeminiParts(content) {
@@ -1310,7 +1310,7 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
           parts: toGeminiParts(msg.content)
         })),
         generationConfig: {
-          temperature: (typeof temperature === 'number' ? temperature : (APP_CONFIG.TEMPERATURE || 0.3)),
+          temperature: (typeof temperature === 'number' ? temperature : (APP_CONFIG.TEMPERATURE || 0.3)), maxOutputTokens: effectiveMaxTokens,
         }
       };
       if (systemInstruction) {
@@ -1320,9 +1320,10 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
       // directly and skip "thinking" so the question appears in a couple of
       // seconds instead of waiting on hidden reasoning tokens.
       if (lean) {
-        if (forceJson) b.generationConfig.responseMimeType = 'application/json';
+        if (forceJson && !withGoogleSearch) b.generationConfig.responseMimeType = 'application/json';
         b.generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
+      if (!lean && forceJson && !withGoogleSearch) b.generationConfig.responseMimeType='application/json';
       if (withGoogleSearch) {
         b.tools = [{ google_search: {} }];
       }
@@ -1352,7 +1353,7 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
 
     // Google Search grounding adds a whole extra search round-trip; a tiny
     // clarify/proceed decision never needs it, so fast calls skip it.
-    const wantsGoogleSearch = !fast && cfg.enableGoogleSearch !== false;
+    const wantsGoogleSearch = !fast && cfg.enableGoogleSearch === true && !forceJson;
     let response = await doGeminiFetch(buildGeminiBody(wantsGoogleSearch, fast));
 
     // Some Gemini models reject thinkingConfig / responseMimeType (HTTP 400).
@@ -1378,15 +1379,18 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
       let detail = '';
       try { const errJson = await response.json();
         detail = errJson.error?.message || JSON.stringify(errJson); } catch (_) { detail = await response.text(); }
-      throw new Error(`Gemini API error (${response.status}): ${detail}`);
+      const _e=new Error(`Gemini API error (${response.status}): ${detail}`); _e.status=response.status; throw _e;
     }
 
     const data = await response.json();
     if (!data.candidates || !data.candidates.length) {
-      throw new Error('Gemini returned no candidates.');
+      const _br=(data.promptFeedback&&data.promptFeedback.blockReason)||'';
+      const _e=new Error(_br?('Gemini blocked this request ('+_br+'). লেখাটা একটু বদলে আবার চেষ্টা করো।'):'Gemini returned no candidates.'); _e.kind=_br?'safety':'api'; throw _e;
     }
-    const content = data.candidates[0].content?.parts?.map(p => p.text).join('') || '';
-    const finishReason = data.candidates[0].finishReason || 'stop';
+    const content = data.candidates[0].content?.parts?.filter(p=>!p.thought).map(p => p.text||'').join('') || '';
+    const _fr=data.candidates[0].finishReason||'stop';
+    const finishReason = _fr==='MAX_TOKENS'?'length':(_fr==='STOP'?'stop':_fr);
+    if(!content && (_fr==='SAFETY'||_fr==='RECITATION')){const _e=new Error('Gemini blocked this response ('+_fr+'). লেখাটা একটু বদলে আবার চেষ্টা করো।');_e.kind='safety';throw _e;}
     const groundingMeta = data.candidates[0].groundingMetadata || null;
     return { content, finishReason, groundingMetadata: groundingMeta };
   }

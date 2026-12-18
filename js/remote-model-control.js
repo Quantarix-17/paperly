@@ -154,7 +154,7 @@
       apiKey: key,
       modelId: controlledModelId() || 'gemini-3.5-flash-lite',
       apiType: 'gemini', authType: 'auto',
-      supportsJson: true, supportsVision: true, enableGoogleSearch: true,
+      supportsJson: true, supportsVision: true, enableGoogleSearch: false,
       extraHeaders: '', extraBody: ''
     };
     var ok = true, message = '';
