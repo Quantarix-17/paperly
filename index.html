@@ -525,8 +525,15 @@
           <span class="chat-empty-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v7A2.5 2.5 0 0 1 17.5 15H11l-4.5 4v-4.6A2.5 2.5 0 0 1 4 12.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
           </span>
-          <div class="chat-empty-title">AI Chat</div>
-          <div class="chat-empty-desc">Ask the AI to create notes, generate a PDF, or edit this document. Type below to get started.</div>
+          <div class="chat-empty-title">কী বানাতে চাও?</div>
+          <div class="chat-empty-desc">একটা বেছে নাও, তারপর শুধু topic-টা লিখে পাঠাও। বাকিটা Paperly করে দেবে।</div>
+          <div class="chat-empty-suggestions">
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('note')">📄 নোট / PDF</button>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('slides')">🖥️ স্লাইড</button>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('exam')">📝 প্রশ্নপত্র</button>
+            <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('explain')">💡 সহজ করে বোঝাও</button>
+          </div>
+          <div class="chat-empty-desc" style="margin-top:14px;font-size:.78rem;opacity:.75">নিজের মতো করেও নিচে লিখতে পারো।</div>
         </div>
       </div>
       <div id="attachment-bar"></div>
@@ -543,7 +550,7 @@
           </svg>
         </label>
         <button type="button" class="icon-btn" id="at-command-btn" title="Select intent" aria-label="Select intent" onclick="toggleAtCommandMenu()">@</button>
-        <textarea id="chat-input-textarea" rows="1" placeholder="Ask AI to create..." oninput="handleChatInputChanged(this, event)" onkeydown="handleChatKeyPress(event)"></textarea>
+        <textarea id="chat-input-textarea" rows="1" placeholder="যেমন: Probability-র উপর নোট বানাও" oninput="handleChatInputChanged(this, event)" onkeydown="handleChatKeyPress(event)"></textarea>
         <button type="submit" class="icon-btn primary" id="send-message-btn" title="Send message" aria-label="Send message"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </form>
     </div>

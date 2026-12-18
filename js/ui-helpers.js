@@ -1388,3 +1388,25 @@ function _syncMobileTabFab() {
   if (hasMultipleTabs) document.body.classList.add('has-multiple-tabs');
   else document.body.classList.remove('has-multiple-tabs');
 }
+
+
+// ===== First-screen starter chips =====
+// One tap fills the chat box with a ready-made request; the user only
+// adds the topic and presses send. Nothing is sent automatically.
+function paperlyStarter(kind) {
+  const templates = {
+    note:    { mode: 'pdf',    text: 'এই topic-এর উপর সুন্দর করে নোট বানাও: ' },
+    slides:  { mode: 'slides', text: 'এই topic-এর উপর স্লাইড বানাও: ' },
+    exam:    { mode: 'pdf',    text: 'এই topic-এর উপর MCQ প্রশ্নপত্র বানাও, উত্তরসহ: ' },
+    explain: { mode: 'pdf',    text: 'সহজ বাংলায় বুঝিয়ে দাও: ' }
+  };
+  const t = templates[kind] || templates.note;
+  if (typeof setCreationMode === 'function') { try { setCreationMode(t.mode); } catch (_) {} }
+  const input = document.getElementById('chat-input-textarea');
+  if (!input) return;
+  input.value = t.text;
+  input.focus();
+  try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
+  if (typeof handleChatInputChanged === 'function') handleChatInputChanged(input, null);
+}
+window.paperlyStarter = paperlyStarter;

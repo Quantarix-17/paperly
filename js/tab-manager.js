@@ -1332,8 +1332,15 @@ const TAB_MANAGER = {
             <span class="chat-empty-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v7A2.5 2.5 0 0 1 17.5 15H11l-4.5 4v-4.6A2.5 2.5 0 0 1 4 12.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
             </span>
-            <div class="chat-empty-title">AI Chat</div>
-            <div class="chat-empty-desc">Ask the AI to create notes, generate a PDF, or edit this document. Type below to get started.</div>
+            <div class="chat-empty-title">কী বানাতে চাও?</div>
+<div class="chat-empty-desc">একটা বেছে নাও, তারপর শুধু topic-টা লিখে পাঠাও। বাকিটা Paperly করে দেবে।</div>
+<div class="chat-empty-suggestions">
+  <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('note')">📄 নোট / PDF</button>
+  <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('slides')">🖥️ স্লাইড</button>
+  <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('exam')">📝 প্রশ্নপত্র</button>
+  <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('explain')">💡 সহজ করে বোঝাও</button>
+</div>
+<div class="chat-empty-desc" style="margin-top:14px;font-size:.78rem;opacity:.75">নিজের মতো করেও নিচে লিখতে পারো।</div>
           </div>`;
       }
     }
