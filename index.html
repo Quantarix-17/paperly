@@ -479,6 +479,7 @@
     <div class="spacer"></div>
 
     <button class="topbar-fab-btn" id="topbar-new-fab-btn" onclick="startNewProject()" aria-label="নতুন" title="নতুন">+</button>
+    <button class="topbar-btn" id="paperly-share-btn" type="button" onclick="paperlyShareFile(this)" title="Share করো" style="display:none">Share করো</button>
     <button class="topbar-btn btn-primary" id="paperly-download-btn" type="button" onclick="toggleExportMenu(event)" title="Download">↓ Download</button>
     <button class="topbar-btn" id="topbar-more-btn" type="button" aria-label="More options" aria-haspopup="menu" aria-expanded="false">⋮</button>
 
@@ -1001,6 +1002,7 @@
       function renderItems(p) {
         const docPdf = isShown('topbar-truepdf-btn');
         const defs = [
+          { id: 'paperly-share-btn', label: 'Share করো (Messenger / WhatsApp)' },
           { id: 'topbar-truepdf-btn', label: '↓ PDF Download' },
           { id: 'export-slides-pdf-btn', label: docPdf ? '↓ Slide PDF Download' : '↓ PDF Download' },
           { id: 'topbar-word-btn', label: 'Word file (.docx)' },

@@ -1765,8 +1765,10 @@ window.paperlySyncModeToggle = function () {
     var toggle = document.getElementById('paperly-mode-toggle');
     var dl = document.getElementById('paperly-download-btn');
     if (!toggle || !dl) return;
-    if (!mobile) { toggle.style.display = 'inline-flex'; dl.style.display = ''; return; }
     var made = hasFile();
+    var sh = document.getElementById('paperly-share-btn');
+    if (sh) sh.style.display = made ? '' : 'none';
+    if (!mobile) { toggle.style.display = 'inline-flex'; dl.style.display = ''; return; }
     toggle.style.display = made ? 'none' : 'inline-flex';
     dl.style.display = made ? '' : 'none';
   }
@@ -1793,3 +1795,46 @@ setTimeout(function(){var g=document.querySelector('[class*=auth],[id*=auth],[cl
     })();
   });
 })();
+
+
+// ===== Share file (Messenger/WhatsApp via Web Share API) =====
+window.paperlyShareFile = async function (btn) {
+  var toast = function (m) { if (typeof displayToastNotification === 'function') displayToastNotification(m); };
+  try {
+    toast('Share-এর জন্য PDF তৈরি হচ্ছে…');
+    var captured = await new Promise(function (resolve) {
+      window.__paperlyShareCapture = resolve;
+      var isSlides = window.APP_STATE && APP_STATE.creationMode === 'slides' &&
+        APP_STATE.slideDeck && APP_STATE.slideDeck.slides && APP_STATE.slideDeck.slides.length;
+      var run = (isSlides && typeof exportSlideDeckToPdf === 'function')
+        ? exportSlideDeckToPdf(btn) : exportToHighQualityPDF(btn);
+      Promise.resolve(run).then(function () {
+        setTimeout(function () {
+          if (window.__paperlyShareCapture) { window.__paperlyShareCapture = null; resolve(null); }
+        }, 300);
+      }).catch(function () {
+        if (window.__paperlyShareCapture) { window.__paperlyShareCapture = null; resolve(null); }
+      });
+    });
+    if (!captured || !captured.blob) { toast('Share করা গেল না, Download করে পাঠাও'); return; }
+    var name = captured.filename || 'Paperly.pdf';
+    var file = new File([captured.blob], name, { type: captured.blob.type || 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: name.replace(/\.pdf$/i, ''), text: 'Paperly দিয়ে বানানো' });
+      return;
+    }
+    // Fallback: download + copy text/link
+    var url = URL.createObjectURL(captured.blob);
+    var a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 15000);
+    try { await navigator.clipboard.writeText(location.href); } catch (e) {}
+    if (navigator.share) {
+      try { await navigator.share({ title: name, text: 'Paperly দিয়ে বানানো: ' + name, url: location.href }); return; } catch (e) {}
+    }
+    toast('File download হলো, এখন Messenger/WhatsApp-এ পাঠাও');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    toast('Share করা গেল না, Download করে পাঠাও');
+  }
+};

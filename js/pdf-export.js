@@ -614,7 +614,9 @@ async function _printHTMLToPDFBlob(html) {
 }
 
 // Plain download link = browser's default download folder, no dialog.
-function _downloadBlobToDefaultFolder(blob, filename) { filename=String(filename||'Paperly').replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i,'Paperly$2').replace(/[. ]+$/,'');
+function _downloadBlobToDefaultFolder(blob, filename) {
+  if (window.__paperlyShareCapture) { var _c=window.__paperlyShareCapture; window.__paperlyShareCapture=null; _c({blob:blob,filename:filename}); return; }
+  filename=String(filename||'Paperly').replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i,'Paperly$2').replace(/[. ]+$/,'');
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = filename; a.style.display = 'none';
@@ -2620,7 +2622,8 @@ async function exportToImagePDF(btn) {
 
     if (!exportedPages) throw new Error('No pages were exported.');
     prog.set(97, 'Saving file');
-    pdf.save(getDocumentTopicName() + '.pdf');
+    if (window.__paperlyShareCapture) { var _c2=window.__paperlyShareCapture; window.__paperlyShareCapture=null; _c2({blob:pdf.output('blob'),filename:getDocumentTopicName()+'.pdf'}); }
+    else pdf.save(getDocumentTopicName() + '.pdf');
     prog.finish();
     if (typeof displayToastNotification === 'function') {
       displayToastNotification(`✅ Saved Image PDF — raster pages, no text layer — ${exportedPages} page${exportedPages === 1 ? '' : 's'}.`);
