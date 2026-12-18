@@ -1533,6 +1533,7 @@ window.paperlyPdfSetup = function () {
     ];
     var i = 0;
     var wrap = document.createElement('div');
+    wrap.id = 'paperly-pdf-setup';
     wrap.style.cssText = 'position:fixed;inset:0;z-index:200002;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box';
     function finish() {
       try { localStorage.setItem(KEY, JSON.stringify(choice)); } catch (e) {}
