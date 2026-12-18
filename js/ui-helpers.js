@@ -1511,7 +1511,7 @@ window.paperlyPdfSetup = function () {
     var choice = {
       length: saved.length || 'normal',
       language: saved.language || 'default',
-      visual: saved.visual || 'default'
+      visual: (typeof getActivePDFVisualFormat==='function'&&getActivePDFVisualFormat())||saved.visual||'default'
     };
     var steps = [
       { key: 'length', title: 'কতটা বিস্তারিত হবে?', options: [
@@ -1527,7 +1527,7 @@ window.paperlyPdfSetup = function () {
         ['default', 'সাধারণ', 'সাদা পৃষ্ঠা'],
         ['minimal', 'Minimal', 'পরিষ্কার, হালকা'],
         ['editorial', 'Editorial', 'বইয়ের মতো'],
-        ['sage', 'Sage', 'হালকা সবুজ'] ] }
+        ['sage', 'Sage', 'হালকা সবুজ'],['aurora','Aurora','Teal'],['midnight','Midnight','গাঢ় নীল'],['blueprint','Blueprint','Technical'],['rose','Rose','হালকা গোলাপি'],['ocean','Ocean','নীল'],['highcontrast','High Contrast','সাদা-কালো'] ] }
     ];
     var i = 0;
     var wrap = document.createElement('div');
@@ -1559,7 +1559,7 @@ window.paperlyPdfSetup = function () {
       wrap.querySelectorAll('[data-v]').forEach(function (b) {
         b.onclick = function () { choice[s.key] = b.dataset.v; render(); };
       });
-      wrap.querySelector('#pps-skip').onclick = finish;
+      wrap.querySelector('#pps-skip').onclick=function(){wrap.remove();resolve(null);}; wrap.onclick=function(e){if(e.target===wrap){wrap.remove();resolve('cancel');}};
       var prev = wrap.querySelector('#pps-prev');
       if (prev) prev.onclick = function () { i--; render(); };
       wrap.querySelector('#pps-next').onclick = function () {
@@ -1706,15 +1706,12 @@ window.paperlySyncModeToggle = function () {
 (function () {
   function hasFile() {
     try {
-      if (window.APP_STATE && APP_STATE.slideDeck &&
-          Array.isArray(APP_STATE.slideDeck.slides) && APP_STATE.slideDeck.slides.length &&
-          !(typeof _isBlankSlideDeck === 'function' && _isBlankSlideDeck(APP_STATE.slideDeck))) return true;
-      var pages = document.querySelectorAll('.doc-page-canvas');
-      for (var i = 0; i < pages.length; i++) {
-        var t = (pages[i].innerText || '').replace(/Created by Tamim Hossen Emon|Department of Statistics and Data Science|Session:2025-2026|Islamic University,Kushtia|Page \d+ of \d+/g, '').trim();
-        if (t.length > 40) return true;
+      if (typeof TAB_MANAGER!=='undefined' && typeof _tabHasGeneratedContent==='function') {
+        var tab=(TAB_MANAGER.tabs||[]).find(function(t){return t.id===TAB_MANAGER.activeId;});
+        if(tab) return !!_tabHasGeneratedContent(tab).hasContent;
       }
-    } catch (e) {}
+      if (window.APP_STATE && APP_STATE.slideDeck && !(typeof _isBlankSlideDeck==='function'&&_isBlankSlideDeck(APP_STATE.slideDeck))) return true;
+    } catch(e){}
     return false;
   }
   function sync() {

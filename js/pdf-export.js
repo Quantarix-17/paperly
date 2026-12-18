@@ -530,14 +530,14 @@ function _getPDFConvertConfig() {
   return { url: c.url || window.PDF_CONVERT_URL || '', timeoutMs: c.timeoutMs > 0 ? c.timeoutMs : PDF_CONVERT_DEFAULTS.timeoutMs, headers: c.headers || {} };
 }
 
-// Kalpurush is shipped with the app (fonts/Kalpurush.ttf). Embedding it in the
+// Kalpurush is shipped with the app (fonts/kalpurush.ttf). Embedding it in the
 // document means the server prints Bengali with the exact same font and does
 // not need it installed. Missing file = silently skipped.
 function _loadKalpurushBase64() {
   if (_kalpurushB64Promise) return _kalpurushB64Promise;
   _kalpurushB64Promise = (async () => {
     try {
-      const res = await fetch(window.PDF_BENGALI_FONT_URL || new URL('fonts/Kalpurush.ttf', document.baseURI).href);
+      const res = await fetch(window.PDF_BENGALI_FONT_URL || new URL('fonts/kalpurush.ttf', document.baseURI).href);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const bytes = new Uint8Array(await res.arrayBuffer());
       if (!_pdfLooksLikeFont(bytes)) throw new Error('not a font file');
@@ -1555,10 +1555,10 @@ function _vecLoadKalpurushBytes() {
   if (window.PDF_BENGALI_VECTOR === false) return Promise.resolve(null);
   if (!_vecKalBytesPromise) {
     const mk = (p) => { try { return new URL(p, document.baseURI).href; } catch (_) { return null; } };
-    // Kalpurush ONLY first. Put the file at  fonts/Kalpurush.ttf  (next to index.html)
+    // Kalpurush ONLY first. Put the file at  fonts/kalpurush.ttf  (next to index.html)
     // or set  window.PDF_BENGALI_FONT_URL = 'https://your-site/path/Kalpurush.ttf'.
-    const own = [window.PDF_BENGALI_FONT_URL, mk('fonts/Kalpurush.ttf'), mk('/fonts/Kalpurush.ttf'), mk('fonts/kalpurush.ttf'),
-      mk('Kalpurush.ttf'), mk('assets/fonts/Kalpurush.ttf'), mk('fonts/Kalpurush.woff2')].filter(Boolean);
+    const own = [window.PDF_BENGALI_FONT_URL, mk('fonts/kalpurush.ttf'), mk('/fonts/kalpurush.ttf'), mk('fonts/kalpurush.ttf'),
+      mk('Kalpurush.ttf'), mk('assets/fonts/kalpurush.ttf'), mk('fonts/kalpurush.ttf')].filter(Boolean);
     const fallback = 'https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-bengali/files/noto-sans-bengali-bengali-400-normal.woff';
     _vecKalBytesPromise = (async () => {
       const seen = new Set();
@@ -1575,7 +1575,7 @@ function _vecLoadKalpurushBytes() {
       try {   // last resort only: real shaped Bengali text, but NOT Kalpurush
         const r = await fetch(fallback); if (!r.ok) throw new Error('HTTP ' + r.status);
         const bytes = new Uint8Array(await r.arrayBuffer());
-        if (_pdfLooksLikeFont(bytes)) { window.__pdfBengaliFont = 'fallback'; console.error('[PDF] Kalpurush.ttf NOT FOUND - using a fallback Bengali font. Put fonts/Kalpurush.ttf next to index.html or set window.PDF_BENGALI_FONT_URL.'); return bytes; }
+        if (_pdfLooksLikeFont(bytes)) { window.__pdfBengaliFont = 'fallback'; console.error('[PDF] Kalpurush.ttf NOT FOUND - using a fallback Bengali font. Put fonts/kalpurush.ttf next to index.html or set window.PDF_BENGALI_FONT_URL.'); return bytes; }
       } catch (e) { console.warn('Fallback Bengali font failed:', e); }
       window.__pdfBengaliFont = 'none';
       _vecKalBytesPromise = null; return null;
@@ -1620,7 +1620,7 @@ function _pdfEnsureDocFonts() {
 }
 function _pdfWarnIfNoKalpurush() {
   if (window.__pdfBengaliFont && window.__pdfBengaliFont !== 'Kalpurush' && typeof displayToastNotification === 'function') {
-    displayToastNotification('⚠️ Kalpurush font file not found (fonts/Kalpurush.ttf). Bengali is using a fallback font.');
+    displayToastNotification('⚠️ Kalpurush font file not found (fonts/kalpurush.ttf). Bengali is using a fallback font.');
   }
 }
 

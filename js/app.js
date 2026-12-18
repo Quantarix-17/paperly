@@ -408,13 +408,14 @@ function _syncBlankActiveTabToCreationMode(mode) {
 // switched back to PDF mode again. _isBlankSlideDeck() recognizes exactly
 // that untouched placeholder shape.
 function _isBlankSlideDeck(deck) {
-  if (!deck || !Array.isArray(deck.slides) || deck.slides.length !== 1) return false;
-  const s = deck.slides[0];
-  if (!s) return true;
-  const hasBullets = Array.isArray(s.bullets) && s.bullets.length > 0;
-  const hasVisual = !!(s.visual || s.visualSVG);
-  const hasRealTitle = !!(s.title && s.title.trim() && s.title.trim() !== 'Untitled Deck');
-  return !hasBullets && !hasVisual && !hasRealTitle;
+  if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) return true;
+  return deck.slides.every(s=>{
+    if(!s) return true;
+    const t=String(s.title||'').trim();
+    if(t && t!=='Untitled Deck') return false;
+    const keys=['bullets','cards','stats','items','rows','columns','quote','text','body','subtitle','notes','visual','visualSVG','image','chart','table','icon_row','icons'];
+    return !keys.some(k=>{const v=s[k];return Array.isArray(v)?v.length>0:(v&&typeof v==='object'?Object.keys(v).length>0:!!String(v||'').trim());});
+  });
 }
 
 function _tabHasGeneratedContent(tab) {
@@ -2486,12 +2487,12 @@ async function generateTopicPlan(promptText, fileContextString, isMonochromeMode
     `Return ONLY valid JSON:\n` +
     `{"doc_title":"title","depth":"compact|standard|detailed|very_detailed","use_sections":true|false,"estimated_pages":number,"estimated_output_tokens":number,"sections":[{"title":"...","needed":true,"estimated_pages":number,"target_depth":"normal|deep|very_deep","visual":"diagram|table|example|formula|none"}],"reason":"very short reason"}\n` +
     `For sectioned DEFAULT documents use roughly ${APP_CONFIG.STEP_MODE_STANDARD_MIN_SECTIONS}-${APP_CONFIG.STEP_MODE_STANDARD_MAX_SECTIONS} meaningful sections. For LONG use at least ${_longPdfMinSections()} meaningful sections whenever the subject supports them, and more if the subject genuinely has more distinct sub-areas — do not collapse a broad/comprehensive request into a handful of generic sections. Each long section's estimated_pages should reflect how much real depth (derivations, multiple worked math examples, applications) that specific section needs — do not default every section to the same small number. For single-shot documents, sections must be [].\n` +
-    `CLARIFYING QUESTION — DEFAULT TO ASKING: asking is your default action, not planning. Before you plan, ask ONE short clarifying question with tick-style options whenever audience/level, depth or length, tone, scope, or which angle/sub-topics to cover could reasonably go more than one way — this is true for almost every request, including short or single-line topics. Only plan directly on the rare request that already pins ALL of these down explicitly enough that no other reasonable document could result; treat that as a high bar, not a low one. When genuinely unsure whether to ask, ask. Return ONLY this JSON object instead of the plan shape above: {\"action\":\"clarify\",\"question\":\"one short specific question\",\"options\":[\"short option A\",\"short option B\",\"short option C\"]} (\"options\" is 2 to 5 short concrete phrases, not full sentences; do not add a \"write my own\"/\"other\" option, the app adds one automatically). Never ask more than one question per turn. If the message already resolves the ambiguity (including a prior clarifying question's answer folded into it), plan the document directly instead.\n` +
+    `CLARIFYING QUESTION — DEFAULT TO PROCEEDING: asking is your default action, not planning. Before you plan, ask ONE short clarifying question with tick-style options whenever audience/level, depth or length, tone, scope, or which angle/sub-topics to cover could reasonably go more than one way — this is true for almost every request, including short or single-line topics. Only plan directly on the rare request that already pins ALL of these down explicitly enough that no other reasonable document could result; treat that as a high bar, not a low one. When genuinely unsure whether to ask, ask. Return ONLY this JSON object instead of the plan shape above: {\"action\":\"clarify\",\"question\":\"one short specific question\",\"options\":[\"short option A\",\"short option B\",\"short option C\"]} (\"options\" is 2 to 5 short concrete phrases, not full sentences; do not add a \"write my own\"/\"other\" option, the app adds one automatically). Never ask more than one question per turn. If the message already resolves the ambiguity (including a prior clarifying question's answer folded into it), plan the document directly instead.\n` +
     `${_languageLine(outputLanguage)}`;
 
   const _planAnswered = !!(intentPayload && intentPayload._clarificationAlreadyAnswered);
   const _planSystemPrompt = _planAnswered
-    ? systemPromptForPlan.replace(/CLARIFYING QUESTION — DEFAULT TO ASKING:[^\n]*\n/, 'The person already answered the clarifying question — do NOT ask another one; return the plan JSON now.\n')
+    ? systemPromptForPlan.replace(/CLARIFYING QUESTION — DEFAULT TO PROCEEDING:[^\n]*\n/, 'The person already answered the clarifying question — do NOT ask another one; return the plan JSON now.\n')
     : systemPromptForPlan;
   const messages = [{ role: 'system', content: _planSystemPrompt }, { role: 'user', content: await buildAIUserContent(promptText, fileContextString || '(none)') }];
   const planBudget = explicitLong ? APP_CONFIG.PLAN_MAX_OUTPUT_TOKENS : APP_CONFIG.ROUTER_MAX_OUTPUT_TOKENS;
@@ -3029,7 +3030,7 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
         const decisionSystemPrompt =
           `You are the dedicated DEFAULT PDF document generator for AI PDF Studio, currently deciding ONLY whether to ask a clarifying question before writing anything. Do NOT write any document content in this response.\\n` +
           `${_languageLine(outputLanguage)}\\n` +
-          `CLARIFYING QUESTION — DEFAULT TO ASKING: asking is your default action, not writing. Ask ONE short clarifying question with tick-style options whenever audience/level, depth or length, tone, scope, or which angle/sub-topics to cover could reasonably go more than one way — this is true for almost every request, including short or single-line topics. Only skip the question on the rare request that already pins ALL of these down explicitly enough that no other reasonable document could result; treat that as a high bar, not a low one. When genuinely unsure whether to ask, ask.\\n` +
+          `CLARIFYING QUESTION — DEFAULT TO PROCEEDING: asking is your default action, not writing. Ask ONE short clarifying question with tick-style options whenever audience/level, depth or length, tone, scope, or which angle/sub-topics to cover could reasonably go more than one way — this is true for almost every request, including short or single-line topics. Only skip the question on the rare request that already pins ALL of these down explicitly enough that no other reasonable document could result; treat that as a high bar, not a low one. When genuinely unsure whether to ask, ask.\\n` +
           `Respond with ONLY one of these two JSON objects, nothing else:\\n` +
           `1. {"action":"clarify","question":"one short specific question","options":["short option A","short option B","short option C"]} ("options" is 2 to 5 short concrete phrases, not full sentences; do not add a "write my own"/"other" option, the app adds one automatically).\\n` +
           `2. {"action":"proceed"} — only once the request is already fully specific.\\n` +
@@ -3255,7 +3256,7 @@ async function generateExplicitLengthPDFDirectMode(promptText, fileContextString
       const decisionSystemPrompt =
     `You are the dedicated ${modeLabel} PDF document generator for AI PDF Studio, currently deciding ONLY whether to ask a clarifying question before writing anything. Do NOT write any document content in this response.\n` +
     `${_languageLine(outputLanguage)}\n` +
-    `CLARIFYING QUESTION — DEFAULT TO ASKING: asking is your default action, not writing. Ask ONE short clarifying question with tick-style options whenever audience/level, depth or length, tone, scope, or which angle/sub-topics to cover could reasonably go more than one way — this is true for almost every request, including short or single-line topics. Only skip the question on the rare request that already pins ALL of these down explicitly enough that no other reasonable document could result; treat that as a high bar, not a low one. When genuinely unsure whether to ask, ask.\n` +
+    `CLARIFYING QUESTION — DEFAULT TO PROCEEDING: asking is your default action, not writing. Ask ONE short clarifying question with tick-style options whenever audience/level, depth or length, tone, scope, or which angle/sub-topics to cover could reasonably go more than one way — this is true for almost every request, including short or single-line topics. Only skip the question on the rare request that already pins ALL of these down explicitly enough that no other reasonable document could result; treat that as a high bar, not a low one. When genuinely unsure whether to ask, ask.\n` +
     `Respond with ONLY one of these two JSON objects, nothing else:\n` +
     `1. {"action":"clarify","question":"one short specific question","options":["short option A","short option B","short option C"]} ("options" is 2 to 5 short concrete phrases, not full sentences; do not add a "write my own"/"other" option, the app adds one automatically).\n` +
     `2. {"action":"proceed"} — only once the request is already fully specific.\n` +
@@ -5886,6 +5887,7 @@ async function sendChatPromptToAI() {
     let promptText = typeof parseAndStripInlineCommandTokens === 'function' ? parseAndStripInlineCommandTokens(rawInputValue).trim() : rawInputValue.trim();
     if (!promptText) promptText = APP_STATE.selectedCommands.length > 0 ? 'Apply the selected @ command settings.' : '';
 
+    APP_STATE.selectedCommands=(APP_STATE.selectedCommands||[]).filter(c=>c.category!=='intent');
     let intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
     if (!intentPayload && typeof paperlyDecideIntent === 'function') {
       // No @ command chosen: Gemini Decision 2 routes the request, so
@@ -5924,10 +5926,12 @@ async function sendChatPromptToAI() {
       if (!intentPayload) { if (typeof displayToastNotification === 'function') displayToastNotification('Failed to build intent after edit selection.'); return; }
     }
 
-    if (intentPayload && intentPayload.intent === 'create_pdf' && !APP_STATE.pendingClarify &&
+    if (intentPayload && intentPayload.intent === 'create_pdf' && !APP_STATE.pendingClarify && !APP_STATE.pendingPDFOutline && promptText.length>3 &&
         typeof paperlyPdfSetup === 'function') {
       const _setup = await paperlyPdfSetup();
+      if (_setup==='cancel') return;
       if (_setup) {
+        if (_setup.length==='normal') APP_STATE.selectedCommands=(APP_STATE.selectedCommands||[]).filter(c=>c.category!=='length');
         if ((_setup.length === 'long_pdf' || _setup.length === 'short_pdf') &&
             typeof attemptAddAtCommand === 'function') {
           attemptAddAtCommand({ id: _setup.length, category: 'length', label: _setup.length, icon: _setup.length });
@@ -7719,14 +7723,9 @@ window._updateLivePageNumberFromCurrentDocument = _updateLivePageNumberFromCurre
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 
-/* PTR-LOADER */ // Pull-to-refresh (mobile): loads pull-refresh.js next to app.js, so no index.html edit is needed.
 (function () {
   try {
-    if (window.__pullRefreshInit || document.getElementById('pull-refresh-script')) return;
-    var cs = document.currentScript, src = 'pull-refresh.js';
-    if (cs && cs.src) src = cs.src.replace(/[^\/?#]*([?#].*)?$/, '') + 'pull-refresh.js';
     var sc = document.createElement('script');
-    sc.id = 'pull-refresh-script';
     sc.src = src;
     sc.async = true;
     (document.head || document.documentElement).appendChild(sc);

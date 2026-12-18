@@ -6686,11 +6686,7 @@ html.dark .ai-model-card.active,
    ============================================================ */
 @font-face {
   font-family: 'Kalpurush';
-  src: local('Kalpurush'), local('kalpurush'),
-       url('fonts/Kalpurush.woff2') format('woff2'),
-       url('fonts/kalpurush.woff2') format('woff2'),
-       url('fonts/Kalpurush.ttf') format('truetype'),
-       url('fonts/kalpurush.ttf') format('truetype');
+  src: local('Kalpurush'), local('kalpurush'), url('../fonts/kalpurush.ttf') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;

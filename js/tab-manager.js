@@ -732,7 +732,7 @@ window.restructureSettingsPanel = function () {
 
     // 1) Remove Permissions
     Array.prototype.slice.call(tabBar.querySelectorAll('[data-tab]')).forEach(function (b) {
-      if (/permission/i.test(b.dataset.tab || '') || /^\s*permissions?\s*$/i.test(b.textContent || '')) {
+      if (false && /permission/i.test(b.dataset.tab || '') || /^\s*permissions?\s*$/i.test(b.textContent || '')) {
         const name = b.dataset.tab;
         document.querySelectorAll('.settings-tab-panel').forEach(function (p) {
           if (p.dataset.panel === name) p.remove();
@@ -878,18 +878,18 @@ function _studioEnsureTabLabel() {
       el.removeAttribute('data-i18n'); el.removeAttribute('data-i18n-key');
     });
   }
-  if ((mid.textContent || '').trim() !== 'AI Configuration') {
+  if ((mid.textContent || '').trim() !== 'API key') {
     const walker = document.createTreeWalker(mid, NodeFilter.SHOW_TEXT, null);
     let n, done = false;
     while ((n = walker.nextNode())) {
       if (!n.textContent.trim()) continue;
-      n.textContent = done ? '' : 'AI Configuration';
+      n.textContent = done ? '' : 'API key';
       done = true;
     }
-    if (!done) mid.textContent = 'AI Configuration';
+    if (!done) mid.textContent = 'API key';
   }
-  mid.setAttribute('aria-label', 'AI Configuration');
-  mid.title = 'AI Configuration';
+  mid.setAttribute('aria-label', 'API key');
+  mid.title = 'API key';
 }
 
 // Moves "+ Add new AI model" into the Model list toolbar (far right, same row
