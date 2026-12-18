@@ -1826,11 +1826,30 @@ window.paperlyPdfSetup = function (promptText) {
     if (typeof invalidatePDFPreviewCache === 'function') invalidatePDFPreviewCache(); if (typeof _refreshPdfPreviewIfVisible === 'function') _refreshPdfPreviewIfVisible();
   };
   window.paperlyApplyPageBackground();
+  // Inline swatch colours: cached/old CSS থাকলেও header ও picker-এ রঙ দেখাবে।
+  var SWATCH_BG = {
+    default: 'linear-gradient(135deg,#1d4ed8,#60a5fa)',
+    aurora: 'linear-gradient(135deg,#14b8a6,#06b6d4)',
+    editorial: 'linear-gradient(135deg,#c2410c,#d97706)',
+    midnight: 'linear-gradient(135deg,#6366f1,#a855f7)',
+    blueprint: 'linear-gradient(135deg,#0284c7,#f97316)',
+    sage: 'linear-gradient(135deg,#65a30d,#a3b18a)',
+    minimal: 'linear-gradient(135deg,#f8fafc 0 55%,#111827 55% 100%)',
+    rose: 'linear-gradient(135deg,#e11d48,#db2777)',
+    ocean: 'linear-gradient(135deg,#0284c7,#06b6d4)',
+    highcontrast: 'linear-gradient(135deg,#000000 0 55%,#facc15 55% 100%)'
+  };
+  function swatchBg(id) { return SWATCH_BG[id] || SWATCH_BG.default; }
   window.paperlySyncThemeIcon = function () {
     var id = current();
     var sw = document.getElementById('paperly-theme-swatch');
     var nm = document.getElementById('paperly-theme-name');
-    if (sw) sw.className = 'at-format-swatch ' + id;
+    if (sw) {
+      sw.className = 'at-format-swatch ' + id;
+      sw.style.background = swatchBg(id);
+      sw.style.border = '1px solid rgba(127,140,160,.55)';
+      sw.style.boxShadow = 'inset 0 0 0 1px rgba(255,255,255,.25),0 1px 3px rgba(0,0,0,.25)';
+    }
     var t = THEMES.filter(function (x) { return x[0] === id; })[0];
     if (nm) nm.textContent = t ? t[1] : id;
     var btn = document.getElementById('paperly-theme-btn');
@@ -1874,7 +1893,7 @@ window.paperlyPdfSetup = function (promptText) {
         'text-align:left;padding:9px 11px;border:0;border-radius:9px;background:' +
         (t[0] === cur ? 'rgba(29,78,216,.08)' : 'transparent') + ';color:inherit;cursor:pointer;font-weight:' +
         (t[0] === cur ? '700' : '500') + '">' +
-        '<span class="at-format-swatch ' + t[0] + '" style="width:22px;height:22px;border-radius:6px;display:inline-block;border:1px solid var(--line,#e5e7eb)"></span>' +
+        '<span class="at-format-swatch ' + t[0] + '" style="width:22px;height:22px;border-radius:6px;display:inline-block;flex:0 0 auto;background:' + swatchBg(t[0]) + ';border:1px solid rgba(127,140,160,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 1px 3px rgba(0,0,0,.25)"></span>' +
         t[1] + (t[0] === cur ? ' ✓' : '') + '</button>';
     }).join('');
     document.body.appendChild(box);
