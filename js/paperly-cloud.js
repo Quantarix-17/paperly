@@ -79,33 +79,77 @@ html.dark #paperly-modal .pm-card{background:#111827;color:#f1f5f9}
 #paperly-modal .pm-x{border:0;background:transparent;color:inherit;font-size:22px;cursor:pointer;line-height:1}
 #paperly-modal .pm-body{padding:14px 18px 18px;overflow:auto;font-size:14px;line-height:1.6}
 #paperly-modal .pm-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
-#paperly-modal .pm-b,#paperly-drawer .pd-b{border:0;border-radius:11px;padding:9px 13px;font:600 13.5px Inter,Arial,sans-serif;cursor:pointer;background:rgba(148,163,184,.2);color:inherit}
-#paperly-modal .pm-b.pri,#paperly-drawer .pd-b.pri{background:#4f7df3;color:#fff}
-#paperly-modal .pm-b.danger,#paperly-drawer .pd-b.danger{background:rgba(239,68,68,.14);color:#ef4444}
-#paperly-drawer{position:fixed;inset:0;z-index:2147481200;display:none}
+#paperly-modal .pm-b{border:0;border-radius:11px;padding:9px 13px;font:600 13.5px Inter,Arial,sans-serif;cursor:pointer;background:rgba(148,163,184,.2);color:inherit}
+#paperly-modal .pm-b.pri{background:#1d4ed8;color:#fff}
+#paperly-modal .pm-b.danger{background:rgba(239,68,68,.14);color:#ef4444}
+#paperly-drawer{position:fixed;inset:0;z-index:2147481200;display:none;--pd-bg:#fff;--pd-ink:#0f172a;--pd-muted:#64748b;--pd-line:#e2e8f0;--pd-soft:#f8fafc;--pd-brand:#1d4ed8;--pd-brand-soft:#eff6ff;--pd-danger:#dc2626}
+html.dark #paperly-drawer{--pd-bg:#111827;--pd-ink:#f1f5f9;--pd-muted:#94a3b8;--pd-line:#263145;--pd-soft:#16202f;--pd-brand-soft:rgba(59,110,246,.16)}
 #paperly-drawer.show{display:block}
 #paperly-drawer .pd-scrim{position:absolute;inset:0;background:rgba(15,23,42,.45);animation:pdfade .2s}
-#paperly-drawer .pd-panel{position:absolute;left:0;top:0;bottom:0;width:min(380px,92vw);display:flex;flex-direction:column;gap:10px;background:#fff;color:#0f172a;
- box-shadow:8px 0 40px rgba(0,0,0,.3);padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px));animation:pdslide .22s ease;font-family:Inter,"Hind Siliguri",Arial,sans-serif}
-html.dark #paperly-drawer .pd-panel{background:#111827;color:#f1f5f9}
-#paperly-drawer .pd-head{display:flex;align-items:center;gap:10px}
-#paperly-drawer .pd-av{width:42px;height:42px;border-radius:50%;overflow:hidden;background:#4f7df3;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+#paperly-drawer .pd-panel{position:absolute;left:0;top:0;bottom:0;width:min(372px,94vw);box-sizing:border-box;display:flex;flex-direction:column;gap:14px;background:var(--pd-bg);color:var(--pd-ink);border-right:1px solid var(--pd-line);
+ box-shadow:12px 0 44px rgba(15,23,42,.18);padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(14px + env(safe-area-inset-bottom,0px));animation:pdslide .22s ease;font-family:Inter,"Hind Siliguri",system-ui,Arial,sans-serif}
+#paperly-drawer button{font-family:inherit}
+#paperly-drawer .pd-ic{width:19px;height:19px;flex:none;display:block}
+#paperly-drawer .pd-head{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--pd-line)}
+#paperly-drawer .pd-av{width:46px;height:46px;border-radius:50%;overflow:hidden;background:var(--pd-brand);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;flex:none}
 #paperly-drawer .pd-av img{width:100%;height:100%;object-fit:cover}
-#paperly-drawer .pd-who{flex:1;min-width:0}#paperly-drawer .pd-who b,#paperly-drawer .pd-who small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#paperly-drawer .pd-who small{opacity:.65;font-size:12.5px}
-#paperly-drawer .pd-x{border:0;background:transparent;color:inherit;font-size:24px;cursor:pointer;line-height:1}
-#paperly-drawer .pd-stat{font-size:12.5px;opacity:.8}
-#paperly-drawer .pd-inst{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left}#paperly-drawer .pd-inst small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:500;font-size:12px;opacity:.65;line-height:1.4}
-#paperly-drawer .pd-btns{display:flex;gap:8px}#paperly-drawer .pd-btns .pd-b{flex:1}
-#paperly-drawer .pd-search{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:11px;border:1px solid rgba(148,163,184,.4);background:transparent;color:inherit;font:500 14px Inter,Arial,sans-serif}
-#paperly-drawer .pd-list{flex:1;overflow:auto;margin:0 -4px;padding:0 4px}
-#paperly-drawer .pd-day{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.55;margin:12px 4px 4px}
-#paperly-drawer .pd-row{display:flex;align-items:center;gap:8px;padding:9px 8px;border-radius:12px;cursor:pointer}
-#paperly-drawer .pd-row:hover{background:rgba(79,125,243,.1)}#paperly-drawer .pd-row.cur{background:rgba(79,125,243,.16)}
-#paperly-drawer .pd-t{flex:1;min-width:0}#paperly-drawer .pd-t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
-#paperly-drawer .pd-t small{opacity:.6;font-size:12px}
-#paperly-drawer .pd-del{border:0;background:transparent;color:inherit;opacity:.45;cursor:pointer;font-size:15px;padding:6px}#paperly-drawer .pd-del:hover{opacity:1;color:#ef4444}
-#paperly-drawer .pd-empty{padding:26px 10px;text-align:center;opacity:.65;font-size:13.5px;line-height:1.6}
+#paperly-drawer .pd-av .pd-ic{width:24px;height:24px}
+#paperly-drawer .pd-who{flex:1;min-width:0}
+#paperly-drawer .pd-who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:700;line-height:1.35}
+#paperly-drawer .pd-who small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:var(--pd-muted);line-height:1.4}
+#paperly-drawer .pd-x{width:34px;height:34px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid var(--pd-line);border-radius:10px;background:transparent;color:var(--pd-muted);cursor:pointer}
+#paperly-drawer .pd-x:hover{color:var(--pd-ink);background:var(--pd-soft)}
+#paperly-drawer .pd-x .pd-ic{width:16px;height:16px}
+#paperly-drawer .pd-new{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:13px;background:var(--pd-brand);color:#fff;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 6px 16px rgba(29,78,216,.22)}
+#paperly-drawer .pd-new:hover{background:#1e40af}
+#paperly-drawer .pd-new:active{transform:scale(.99)}
+#paperly-drawer .pd-card{border:1px solid var(--pd-line);border-radius:16px;background:var(--pd-bg);overflow:hidden;flex:none}
+#paperly-drawer .pd-item{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:12px 14px;background:transparent;border:0;color:inherit;text-align:left}
+#paperly-drawer .pd-item + .pd-item{border-top:1px solid var(--pd-line)}
+#paperly-drawer button.pd-item{cursor:pointer}
+#paperly-drawer button.pd-item:hover{background:var(--pd-soft)}
+#paperly-drawer .pd-tile{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:11px;background:var(--pd-brand-soft);color:var(--pd-brand)}
+#paperly-drawer .pd-tile.grey{background:var(--pd-soft);color:var(--pd-muted)}
+#paperly-drawer .pd-it{flex:1;min-width:0}
+#paperly-drawer .pd-it b{display:block;font-size:14px;font-weight:650;line-height:1.4}
+#paperly-drawer .pd-it small{display:block;font-size:12px;color:var(--pd-muted);line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#paperly-drawer .pd-inst small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}
+#paperly-drawer .pd-chev{color:var(--pd-muted);flex:none;display:flex}
+#paperly-drawer .pd-chev .pd-ic{width:16px;height:16px}
+#paperly-drawer .pd-pill{flex:none;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--pd-brand-soft);color:var(--pd-brand);font-size:12px;font-weight:700}
+#paperly-drawer .pd-pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+#paperly-drawer .pd-pill.busy i{animation:pdPulse 1.1s ease-in-out infinite}
+#paperly-drawer .pd-pill.err{background:rgba(220,38,38,.1);color:var(--pd-danger)}
+#paperly-drawer .pd-pill.off{background:var(--pd-soft);color:var(--pd-muted)}
+@keyframes pdPulse{50%{opacity:.3}}
+#paperly-drawer .pd-hist-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:2px 2px -4px}
+#paperly-drawer .pd-hist-head b{font-size:13px;font-weight:700}
+#paperly-drawer .pd-hist-head small{font-size:12px;color:var(--pd-muted)}
+#paperly-drawer .pd-search-wrap{position:relative;flex:none}
+#paperly-drawer .pd-search-wrap .pd-ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--pd-muted);pointer-events:none}
+#paperly-drawer .pd-search{width:100%;box-sizing:border-box;padding:11px 12px 11px 38px;border-radius:12px;border:1px solid var(--pd-line);background:var(--pd-soft);color:inherit;font:500 14px Inter,"Hind Siliguri",Arial,sans-serif;outline:none}
+#paperly-drawer .pd-search:focus{border-color:var(--pd-brand);background:var(--pd-bg);box-shadow:0 0 0 3px rgba(29,78,216,.14)}
+#paperly-drawer .pd-list{flex:1;min-height:0;overflow:auto;margin:0 -4px;padding:2px 4px 6px;scrollbar-width:thin}
+#paperly-drawer .pd-day{font-size:12px;font-weight:700;color:var(--pd-muted);margin:14px 4px 7px}
+#paperly-drawer .pd-day:first-child{margin-top:2px}
+#paperly-drawer .pd-row{display:flex;align-items:center;gap:11px;padding:10px 8px 10px 10px;border:1px solid transparent;border-radius:14px;cursor:pointer;margin-bottom:4px}
+#paperly-drawer .pd-row:hover{background:var(--pd-soft);border-color:var(--pd-line)}
+#paperly-drawer .pd-row:focus-visible{outline:2px solid var(--pd-brand);outline-offset:1px}
+#paperly-drawer .pd-row.cur{background:var(--pd-brand-soft);border-color:rgba(29,78,216,.25)}
+#paperly-drawer .pd-t{flex:1;min-width:0}
+#paperly-drawer .pd-t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:650;line-height:1.4}
+#paperly-drawer .pd-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--pd-muted);line-height:1.45}
+#paperly-drawer .pd-cur{flex:none;padding:3px 8px;border-radius:999px;background:var(--pd-brand);color:#fff;font-size:11px;font-weight:700}
+#paperly-drawer .pd-del{width:32px;height:32px;flex:none;display:flex;align-items:center;justify-content:center;border:0;border-radius:9px;background:transparent;color:var(--pd-muted);cursor:pointer}
+#paperly-drawer .pd-del .pd-ic{width:16px;height:16px}
+#paperly-drawer .pd-del:hover{background:rgba(220,38,38,.1);color:var(--pd-danger)}
+#paperly-drawer .pd-empty{padding:28px 16px;text-align:center;color:var(--pd-muted);font-size:13.5px;line-height:1.65;border:1px dashed var(--pd-line);border-radius:14px}
+#paperly-drawer .pd-foot{flex:none;border-top:1px solid var(--pd-line);padding-top:10px}
+#paperly-drawer .pd-out{width:100%;min-height:42px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;background:transparent;color:var(--pd-danger);font-size:14px;font-weight:650;cursor:pointer}
+#paperly-drawer .pd-out:hover{background:rgba(220,38,38,.07)}
+#paperly-drawer .pd-login{width:100%;min-height:46px;border:1.5px solid var(--pd-brand);border-radius:13px;background:transparent;color:var(--pd-brand);font-size:14.5px;font-weight:700;cursor:pointer}
+#paperly-drawer .pd-login:hover{background:var(--pd-brand-soft)}
+@media (prefers-reduced-motion:reduce){#paperly-drawer .pd-panel,#paperly-drawer .pd-scrim{animation:none}}
 #paperly-gate .pg-or{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font-size:12px;opacity:.55}
 #paperly-gate .pg-or::before,#paperly-gate .pg-or::after{content:"";flex:1;height:1px;background:rgba(148,163,184,.5)}
 #paperly-gate .pg-guest{background:rgba(148,163,184,.18);color:inherit}
@@ -776,25 +820,48 @@ function mountAvatar() {
 }
 function ago(t) { if (!t) return 'কখনো না'; const s = Math.round((Date.now() - t) / 1000); return s < 10 ? 'এইমাত্র' : s < 60 ? s + ' সেকেন্ড আগে' : s < 3600 ? Math.round(s / 60) + ' মিনিট আগে' : new Date(t).toLocaleString('bn-BD'); }
 function statusText() {
-  if (G.guest) return '📴 অতিথি মোড — পুরোপুরি offline, কিছুই ব্যাকআপ হচ্ছে না';
+  if (G.guest) return 'অতিথি মোড — offline, কিছুই ব্যাকআপ হচ্ছে না';
   if (!G.user) return 'সেটআপ মোড — লগইন করা হয়নি';
   if (G.status === 'busy') return 'ব্যাকআপ হচ্ছে…';
-  if (G.status === 'err') return '⚠️ ' + (G.err || 'ব্যাকআপে সমস্যা') + ' — নিজে থেকেই আবার চেষ্টা করছে';
-  return '☁️ নিজে থেকে ব্যাকআপ চালু • ' + ago(G.lastAt);
+  if (G.status === 'err') return (G.err || 'ব্যাকআপে সমস্যা') + ' — আবার চেষ্টা করছে';
+  return 'নিজে থেকে ব্যাকআপ হয় · শেষ: ' + ago(G.lastAt);
 }
+// Clean line icons for the drawer (no emoji). Stroke follows currentColor.
+const pdIc = paths => `<svg class="pd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const PD_ICON = {
+  x: pdIc('<path d="M6 6l12 12M18 6L6 18"/>'),
+  plus: pdIc('<path d="M12 5v14M5 12h14"/>'),
+  cloud: pdIc('<path d="M7 18h9.5a4 4 0 0 0 .9-7.9A6 6 0 0 0 5.7 12 3.6 3.6 0 0 0 7 18z"/>'),
+  backupNow: pdIc('<path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/>'),
+  note: pdIc('<path d="M6 3.5h9l3 3V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20z"/><path d="M14.5 3.5V7H18M9 12h6M9 15.5h4"/>'),
+  lock: pdIc('<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
+  search: pdIc('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'),
+  doc: pdIc('<path d="M6 3.5h9l3 3V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20z"/><path d="M14.5 3.5V7H18"/>'),
+  slide: pdIc('<rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M12 16.5V20M8.5 20h7M8 12.5l2.5-2.5 2 2 3.5-3.5"/>'),
+  trash: pdIc('<path d="M4.5 6.5h15M9.5 6V4.5A.5.5 0 0 1 10 4h4a.5.5 0 0 1 .5.5V6M6.5 6.5l.8 12A1.5 1.5 0 0 0 8.8 20h6.4a1.5 1.5 0 0 0 1.5-1.5l.8-12M10 10.5v6M14 10.5v6"/>'),
+  chev: pdIc('<path d="M9.5 5.5L16 12l-6.5 6.5"/>'),
+  out: pdIc('<path d="M14.5 4.5h3A1.5 1.5 0 0 1 19 6v12a1.5 1.5 0 0 1-1.5 1.5h-3M10 8l-4 4 4 4M6.5 12H15"/>'),
+  user: pdIc('<circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20c1.3-3.7 4-5.4 7.2-5.4s5.9 1.7 7.2 5.4"/>')
+};
 function ensureDrawer() {
   let d = $('#paperly-drawer'); if (d) return d;
   d = document.createElement('div'); d.id = 'paperly-drawer';
   d.innerHTML = `<div class="pd-scrim"></div><aside class="pd-panel" role="dialog" aria-label="অ্যাকাউন্ট আর ইতিহাস">
-    <div class="pd-head"><div class="pd-av" id="pd-av"></div><div class="pd-who"><b id="pd-name"></b><small id="pd-mail"></small></div><button class="pd-x" aria-label="বন্ধ করো">×</button></div>
-    <div class="pd-stat" id="pd-stat"></div>
-    <div class="pd-btns"><button class="pd-b pri" id="pd-new">＋ নতুন সেশন</button><button class="pd-b" id="pd-backup">☁️ এখনই ব্যাকআপ নাও</button></div>
-    <button class="pd-b pd-inst" id="pd-inst" type="button"><span>📝 নির্দেশনা</span><small id="pd-inst-sub"></small></button>
-    <button class="pd-b" id="pd-legacy" style="display:none">🔓 পুরোনো passphrase ব্যাকআপ ফিরিয়ে আনো</button>
-    <input class="pd-search" id="pd-search" type="search" placeholder="ইতিহাসে খুঁজো…">
+    <div class="pd-head"><div class="pd-av" id="pd-av"></div><div class="pd-who"><b id="pd-name"></b><small id="pd-mail"></small></div><button class="pd-x" aria-label="বন্ধ করো">${PD_ICON.x}</button></div>
+    <button class="pd-new" id="pd-new" type="button">${PD_ICON.plus}<span>নতুন সেশন</span></button>
+    <div class="pd-card">
+      <div class="pd-item"><span class="pd-tile">${PD_ICON.cloud}</span><div class="pd-it"><b>ব্যাকআপ</b><small id="pd-stat"></small></div><span class="pd-pill" id="pd-pill"><i></i><span id="pd-pill-t"></span></span></div>
+      <button class="pd-item" id="pd-backup" type="button"><span class="pd-tile grey">${PD_ICON.backupNow}</span><div class="pd-it"><b>এখনই ব্যাকআপ নাও</b></div><span class="pd-chev">${PD_ICON.chev}</span></button>
+      <button class="pd-item pd-inst" id="pd-inst" type="button"><span class="pd-tile grey">${PD_ICON.note}</span><div class="pd-it"><b>নির্দেশনা</b><small id="pd-inst-sub"></small></div><span class="pd-chev">${PD_ICON.chev}</span></button>
+      <button class="pd-item" id="pd-legacy" type="button" style="display:none"><span class="pd-tile grey">${PD_ICON.lock}</span><div class="pd-it"><b>পুরোনো passphrase ব্যাকআপ</b><small>ফিরিয়ে আনো</small></div><span class="pd-chev">${PD_ICON.chev}</span></button>
+    </div>
+    <div class="pd-hist-head" id="pd-hist-head"><b>আগের কাজ</b><small id="pd-count"></small></div>
+    <div class="pd-search-wrap" id="pd-search-wrap">${PD_ICON.search}<input class="pd-search" id="pd-search" type="search" placeholder="ইতিহাসে খুঁজো…" aria-label="ইতিহাসে খুঁজো"></div>
     <div class="pd-list" id="pd-list"></div>
-    <button class="pd-b pri" id="pd-login" style="display:none">Google দিয়ে লগইন করো (না করলেও চলবে)</button>
-    <button class="pd-b danger" id="pd-out">লগআউট করো</button></aside>`;
+    <div class="pd-foot">
+      <button class="pd-login" id="pd-login" type="button" style="display:none">Google দিয়ে লগইন করো</button>
+      <button class="pd-out" id="pd-out" type="button">${PD_ICON.out}<span>লগআউট করো</span></button>
+    </div></aside>`;
   document.body.appendChild(d);
   $('.pd-scrim', d).onclick = $('.pd-x', d).onclick = closeDrawer;
   $('#pd-new', d).onclick = () => { closeDrawer(); if (typeof window.startNewProject === 'function') window.startNewProject(); };
@@ -816,26 +883,30 @@ function renderInstructionSub() {
 }
 function renderDrawerHead() {
   const d = $('#paperly-drawer'); if (!d) return;
-  $('#pd-av', d).innerHTML = G.guest ? '👤' : faceHtml(G.user);
+  $('#pd-av', d).innerHTML = G.guest ? PD_ICON.user : faceHtml(G.user);
   $('#pd-name', d).textContent = G.guest ? 'অতিথি' : (G.user ? (G.user.displayName || 'অ্যাকাউন্ট') : 'লগইন করা হয়নি');
-  $('#pd-mail', d).textContent = G.guest ? 'Offline • শুধু এই device-এ' : (G.user ? (G.user.email || '') : '');
+  $('#pd-mail', d).textContent = G.guest ? 'Offline · শুধু এই device-এ' : (G.user ? (G.user.email || '') : '');
   $('#pd-stat', d).textContent = statusText();
+  const pill = $('#pd-pill', d), state = (G.guest || !G.user) ? 'off' : G.status === 'busy' ? 'busy' : G.status === 'err' ? 'err' : 'ok';
+  pill.className = 'pd-pill' + (state === 'ok' ? '' : ' ' + state);
+  $('#pd-pill-t', d).textContent = state === 'ok' ? 'চালু' : state === 'busy' ? 'হচ্ছে' : state === 'err' ? 'সমস্যা' : 'বন্ধ';
   renderInstructionSub();
   $('#pd-backup', d).style.display = G.user ? '' : 'none';
   $('#pd-out', d).style.display = G.user ? '' : 'none';
   $('#pd-login', d).style.display = G.guest ? '' : 'none';
+  $('.pd-foot', d).style.display = (G.user || G.guest) ? '' : 'none';
   $('#pd-legacy', d).style.display = (G.user && G.legacyPending) ? '' : 'none';
 }
 async function openDrawer() {
   const d = ensureDrawer(); d.classList.add('show'); renderDrawerHead();
   const list = $('#pd-list', d);
   if (G.guest) {
-    $('#pd-search', d).style.display = 'none';
+    $('#pd-search-wrap', d).style.display = 'none'; $('#pd-hist-head', d).style.display = 'none';
     list.innerHTML = '<div class="pd-empty">অতিথি মোড পুরোপুরি offline, তাই সেশন ইতিহাসে রাখা হয় না।<br>নিজে থেকে ব্যাকআপ আর ইতিহাস পেতে যেকোনো সময় Google দিয়ে লগইন করো — তোমার API key আর এখনকার কাজ তোমার সাথেই যাবে।</div>';
     return;
   }
-  if (!G.user) { $('#pd-search', d).style.display = 'none'; list.innerHTML = '<div class="pd-empty">সেটআপ মোডে লগইন চালু নেই।</div>'; return; }
-  $('#pd-search', d).style.display = '';
+  if (!G.user) { $('#pd-search-wrap', d).style.display = 'none'; $('#pd-hist-head', d).style.display = 'none'; list.innerHTML = '<div class="pd-empty">সেটআপ মোডে লগইন চালু নেই।</div>'; return; }
+  $('#pd-search-wrap', d).style.display = ''; $('#pd-hist-head', d).style.display = '';
   if (!G.ready) { list.innerHTML = '<div class="pd-empty">তোমার ব্যাকআপ সেটআপ করছি…</div>'; return; }
   if (G.index) renderList(); else list.innerHTML = '<div class="pd-empty">ইতিহাস আনছি…</div>';
   try { G.index = await T(serial(() => takePre('index', loadIndex)), 20000); renderList(); }
@@ -846,19 +917,24 @@ function closeDrawer() { const d = $('#paperly-drawer'); if (d) d.classList.remo
 const currentCid = () => { const tm = window.TAB_MANAGER; const a = tm && tm.getActive && tm.getActive(); return a && a.__cid; };
 function dayLabel(t) {
   const d = new Date(t), n = new Date(), y = new Date(Date.now() - 864e5);
-  return d.toDateString() === n.toDateString() ? 'আজ' : d.toDateString() === y.toDateString() ? 'গতকাল' : d.toLocaleDateString('bn-BD', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toDateString() === n.toDateString() ? 'আজ' : d.toDateString() === y.toDateString() ? 'গতকাল' : 'আগের';
 }
 function renderList() {
   const d = $('#paperly-drawer'); if (!d) return;
   const list = $('#pd-list', d), q = ($('#pd-search', d).value || '').trim().toLowerCase(), cur = currentCid();
   const rows = (G.index || []).filter(e => !q || String(e.title).toLowerCase().includes(q));
+  const cnt = $('#pd-count', d); if (cnt) cnt.textContent = rows.length ? rows.length + 'টা সেশন' : '';
   if (!rows.length) { list.innerHTML = `<div class="pd-empty">${q ? 'মিলে এমন কোনো সেশন নেই।' : 'এখনো কোনো সেশন নেই। তুমি যা বানাবে সব নিজে থেকেই এখানে থাকবে।'}</div>`; return; }
   let last = '';
   list.innerHTML = rows.map(e => {
     const lab = dayLabel(e.updatedAt), head = lab !== last ? `<div class="pd-day">${esc(lab)}</div>` : ''; last = lab;
-    return `${head}<div class="pd-row ${e.id === cur ? 'cur' : ''}" data-id="${esc(e.id)}"><span>${e.kind === 'slides' ? '🖼️' : '💬'}</span>
-      <div class="pd-t"><b>${esc(e.title)}</b><small>${e.id === cur ? 'এখনকার সেশন · ' : ''}${esc(new Date(e.updatedAt).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' }))} · ${e.chats || 0}টা মেসেজ</small></div>
-      <button class="pd-del" data-del title="ক্লাউড থেকে মুছে ফেলো" aria-label="মুছে ফেলো">🗑</button></div>`;
+    const when = (lab === 'আগের' ? new Date(e.updatedAt).toLocaleDateString('bn-BD', { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' : '') +
+      new Date(e.updatedAt).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+    return `${head}<div class="pd-row ${e.id === cur ? 'cur' : ''}" data-id="${esc(e.id)}" role="button" tabindex="0" aria-label="${esc(e.title)} খোলো">
+      <span class="pd-tile ${e.id === cur ? '' : 'grey'}">${e.kind === 'slides' ? PD_ICON.slide : PD_ICON.doc}</span>
+      <div class="pd-t"><b>${esc(e.title)}</b><small>${e.kind === 'slides' ? 'Slide · ' : ''}${esc(when)} · ${e.chats || 0}টা মেসেজ</small></div>
+      ${e.id === cur ? '<span class="pd-cur">এখনকার</span>' : ''}
+      <button class="pd-del" data-del type="button" title="ক্লাউড থেকে মুছে ফেলো" aria-label="মুছে ফেলো">${PD_ICON.trash}</button></div>`;
   }).join('');
   list.querySelectorAll('.pd-row').forEach(row => {
     const id = row.dataset.id;
@@ -866,11 +942,12 @@ function renderList() {
       if (ev.target.closest('[data-del]')) return;
       if (id === cur) return closeDrawer();
       row.style.opacity = '.5';
-      try { await openEntry(id); closeDrawer(); } catch (e) { row.style.opacity = ''; toast('⚠️ খোলা যায়নি (' + (e.message || 'সমস্যা') + ')'); }
+      try { await openEntry(id); closeDrawer(); } catch (e) { row.style.opacity = ''; toast('খোলা যায়নি (' + (e.message || 'সমস্যা') + ')'); }
     };
+    row.onkeydown = ev => { if ((ev.key === 'Enter' || ev.key === ' ') && !ev.target.closest('[data-del]')) { ev.preventDefault(); row.onclick(ev); } };
     row.querySelector('[data-del]').onclick = async () => {
       if (!confirm('এই সেশনটা তোমার ক্লাউড ইতিহাস থেকে মুছে ফেলবে? এটা আর ফেরানো যাবে না।')) return;
-      try { await deleteEntry(id); renderList(); } catch (e) { toast('⚠️ মোছা যায়নি'); }
+      try { await deleteEntry(id); renderList(); } catch (e) { toast('মোছা যায়নি'); }
     };
   });
 }
@@ -903,7 +980,7 @@ async function signOutFlow() {
   closeDrawer();
   if (G.ready) await Promise.race([runBackup(false), new Promise(r => setTimeout(r, 10000))]);
   const ok = G.status === 'ok';
-  const pick = await askChoice('লগআউট করবে?', (ok ? '' : '⚠️ তোমার সবশেষ বদলগুলো ব্যাকআপ করা যায়নি। ') +
+  const pick = await askChoice('লগআউট করবে?', (ok ? '' : 'তোমার সবশেষ বদলগুলো ব্যাকআপ করা যায়নি। ') +
     'লগআউট করলে এই device থেকে API key, ইতিহাস আর সেটিংস সরে যাবে। তোমার ক্লাউড ব্যাকআপ নিরাপদে থাকবে আর আবার লগইন করলেই ফিরে আসবে।',
     [{ label: 'লগআউট করো', value: true, cls: 'danger' }, { label: 'বাদ দাও', value: false }]);
   if (!pick) return;
