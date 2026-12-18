@@ -2568,6 +2568,15 @@ html.dark #creation-mode-select,
   height: auto;
   object-fit: contain;
 }
+/* A standalone image is a block: no inline baseline/descender gap under it,
+   and height stays auto (JS strips fixed inline heights) so it can never
+   distort. Cropped banners (object-fit:cover) keep their box via inline style. */
+.doc-page-canvas p > img:only-child,
+.doc-page-canvas div > img:only-child {
+  display: block;
+  margin-inline: auto;
+}
+.doc-page-canvas img { vertical-align: middle; }
 .doc-page-canvas svg {
   max-width: 100%;
   max-height: 991px;
@@ -10223,7 +10232,6 @@ body.paste-chip-modal-open { overflow: hidden; }
 #document-view-container{
   background:#e8eaed;
   padding:26px 18px 52px;
-  scroll-behavior:smooth;
   scroll-padding-top:18px;
   scroll-padding-bottom:96px;
 }

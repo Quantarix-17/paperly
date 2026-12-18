@@ -149,6 +149,10 @@ function _pageContentBottom(page) {
       if (b > bottom) bottom = b;
     }
     if (bottom > 0) return bottom;
+    // No in-flow content (blank / footer-only page): the content bottom is
+    // the top margin. The scrollHeight fallback below reported 1065 for an
+    // empty page, marking every blank cover oversized.
+    return (typeof PDF_LAYOUT !== 'undefined' && PDF_LAYOUT.padTop) || 58;
   } catch (_) { /* fall through */ }
   const z2 = parseFloat(page.style && page.style.zoom) || 1;
   return Math.max(0, (page.scrollHeight || 0) / z2 - ((typeof PDF_LAYOUT !== 'undefined' && PDF_LAYOUT.padBottom) || 58));
@@ -1044,7 +1048,51 @@ function _applyOneFigureLayout(fig, contentW) {
     if (hasRatio) m.style.setProperty('height', 'auto');
   });
 }
+// Images: a fixed inline height next to a (max-)width distorts the picture
+// and reserves the wrong box, so pagination measured one height and the
+// loaded image showed another (huge gaps / overflow). Unless the author
+// explicitly cropped with object-fit, height is always auto and the
+// aspect ratio is pinned from the attributes/natural size BEFORE measuring,
+// so an unloaded image already occupies its final box.
+function _normalizeImages(root) {
+  if (!root || typeof root.querySelectorAll !== 'function') return;
+  root.querySelectorAll('img').forEach(img => {
+    try {
+      const fit = (img.style.getPropertyValue('object-fit') || '').trim().toLowerCase();
+      const cropped = fit === 'cover' || fit === 'fill';
+      const aw = parseFloat(img.getAttribute('width')) || 0;
+      const ah = parseFloat(img.getAttribute('height')) || 0;
+      if (!cropped) {
+        if (img.style.getPropertyValue('height')) img.style.removeProperty('height');
+        img.style.setProperty('height', 'auto');
+        img.style.setProperty('max-width', '100%');
+        if (aw > 0 && ah > 0 && !img.style.getPropertyValue('aspect-ratio')) {
+          img.style.setProperty('aspect-ratio', aw + ' / ' + ah);
+        } else if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          if (!aw) img.setAttribute('width', String(img.naturalWidth));
+          if (!ah) img.setAttribute('height', String(img.naturalHeight));
+          if (!img.style.getPropertyValue('aspect-ratio')) {
+            img.style.setProperty('aspect-ratio', img.naturalWidth + ' / ' + img.naturalHeight);
+          }
+        }
+      }
+      if (!img.getAttribute('decoding')) img.setAttribute('decoding', 'async');
+    } catch (_) { /* one bad img never blocks pagination */ }
+  });
+  // Saved blank covers from older versions carry min-height:900px;height:100%,
+  // which ends below the bottom margin and marks the page oversized.
+  root.querySelectorAll('[data-blank-cover]').forEach(c => {
+    try {
+      c.style.setProperty('min-height', '0');
+      c.style.setProperty('height', 'calc(100% - 16px)');
+      c.style.setProperty('max-height', 'calc(100% - 16px)');
+    } catch (_) {}
+  });
+}
+window.normalizeEditorImages = _normalizeImages;
+
 function _applyFigureLayout(root) {
+  _normalizeImages(root);
   if (!FIG.ENABLED || !root || typeof root.querySelectorAll !== 'function') return;
   let contentW = 700;
   try { contentW = EDITOR_A4_WIDTH - (PDF_LAYOUT.padLeft + PDF_LAYOUT.padRight); } catch (_) {}
@@ -1376,8 +1424,10 @@ function _fillBlankSolePageWithCoverPlaceholder() {
   const paras = lines.map((l, i) =>
     `<p style="font-size:${i === 0 ? 14 : 13}pt;margin:${i === lines.length - 1 ? '0' : '0 0 10px'};">${_escHtml(l)}</p>`).join('');
   page.innerHTML = `
-    <div data-blank-cover="1" style="min-height:900px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:'Times New Roman',Georgia,serif;color:#111827;">${paras}</div>`;
-  if (typeof updatePageFooters === 'function') updatePageFooters();
+    <div data-blank-cover="1" style="min-height:0;height:calc(100% - 16px);max-height:calc(100% - 16px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:'Times New Roman',Georgia,serif;color:#111827;">${paras}</div>`;
+  // innerHTML above wiped any footer; force one back (the touched-only
+  // fast path in updatePageFooters would otherwise leave the cover bare).
+  if (typeof updatePageFooters === 'function') updatePageFooters({ force: true });
 }
 
 function _removeEmptyEditorPages(candidates) {
@@ -2096,55 +2146,92 @@ function _isWholeBlockNodeForPagination(node) {
   return ['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE', 'PRE', 'DIV', 'TABLE', 'UL', 'OL', 'FIGURE'].includes(tag);
 }
 
+// A wrapper may be flattened ONLY when it carries no presentation at all:
+// no class, no id, no data-* hook and no inline style. Anything else —
+// flex/grid/columns, cover padding/min-height, text-align, margins, a
+// designed class, a font-size — is layout the author chose, and flattening
+// it silently destroyed covers, two-column rows and styled sections.
+// Preserved wrappers still paginate: _appendPossiblyOversizedNode and the
+// flow engine split their children across pages, cloning the wrapper.
+function _isPlainWrapperDiv(node) {
+  if (!node || node.nodeType !== Node.ELEMENT_NODE || node.tagName !== 'DIV') return false;
+  if ((node.getAttribute('class') || '').trim()) return false;
+  if (node.id) return false;
+  if ((node.getAttribute('style') || '').trim()) return false;
+  for (const a of node.attributes) {
+    if (a.name.startsWith('data-') && a.name !== 'data-split-cont') return false;
+    if (a.name === 'align' || a.name === 'dir' || a.name === 'lang') return false;
+  }
+  return true;
+}
+
+// Explicit page breaks the author asked for (Word/print semantics).
+// break-inside/page-break-inside:avoid is NOT a break; only before/after
+// with page/always/left/right (or the manual-page-break class) counts.
+function _nodeBreakBefore(node) {
+  if (!node || node.nodeType !== Node.ELEMENT_NODE || !node.style) return false;
+  const v = (node.style.getPropertyValue('break-before') ||
+             node.style.getPropertyValue('page-break-before') || '').trim().toLowerCase();
+  return /^(page|always|left|right|recto|verso)$/.test(v);
+}
+function _nodeBreakAfter(node) {
+  if (!node || node.nodeType !== Node.ELEMENT_NODE || !node.style) return false;
+  const v = (node.style.getPropertyValue('break-after') ||
+             node.style.getPropertyValue('page-break-after') || '').trim().toLowerCase();
+  return /^(page|always|left|right|recto|verso)$/.test(v);
+}
+function _isManualBreakNode(node) {
+  return !!(node && node.nodeType === Node.ELEMENT_NODE && node.classList &&
+    node.classList.contains('manual-page-break'));
+}
+
 function flattenContentTopLevelNodes(tempSource) {
   _mergeSplitBlocks(tempSource);
   const topLevelNodes = [];
   const inlineWrapperTags = new Set(['SPAN', 'STRONG', 'B', 'EM', 'I', 'U', 'A', 'SMALL', 'SUB', 'SUP', 'CODE']);
-  const blockOnlyTags = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'TABLE', 'BLOCKQUOTE', 'PRE', 'CODE', 'DIV']);
+  const blockOnlyTags = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'TABLE', 'BLOCKQUOTE', 'PRE', 'CODE', 'DIV',
+    'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'FIGURE', 'HR']);
 
-  Array.from(tempSource.childNodes).forEach(node => {
+  const pushNode = (node) => {
     if (node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) return;
-
-    if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'DIV' &&
-      !node.className.includes('block-') &&
-      !node.className.includes('fc-') &&
-      !node.className.includes('toc-') &&
-      !node.className.includes('quiz-') &&
-      !node.className.includes('cq-') &&
-      !node.className.includes('exam-') &&
-      !node.className.includes('figure-') &&
-      !node.className.includes('omr-') &&
-      !node.hasAttribute('data-blank-cover') &&
-      !/background|border|box-shadow/i.test(node.getAttribute('style') || '') &&
-      !node.className.includes('manual-page-break')) {
-
+    if (_isPlainWrapperDiv(node)) {
       const childNodes = Array.from(node.childNodes).filter(child => {
         if (child.nodeType === Node.TEXT_NODE) return child.textContent.trim().length > 0;
-        if (child.nodeType === Node.ELEMENT_NODE) return true;
-        return false;
+        return child.nodeType === Node.ELEMENT_NODE;
       });
-
       const childEls = childNodes.filter(child => child.nodeType === Node.ELEMENT_NODE);
-      const onlyInlineChildren = childEls.length > 0 && childEls.every(child => inlineWrapperTags.has(child.tagName));
       const hasBlockChild = childEls.some(child => blockOnlyTags.has(child.tagName));
-
-      if (onlyInlineChildren || !hasBlockChild) {
-        topLevelNodes.push(node);
+      if (hasBlockChild) {
+        // Recurse: nested plain wrappers flatten too, styled ones survive.
+        childNodes.forEach(pushNode);
         return;
       }
-
-      childNodes.forEach(child => topLevelNodes.push(child));
-      return;
     }
-
-    if (node.nodeType === Node.ELEMENT_NODE && inlineWrapperTags.has(node.tagName)) {
-      topLevelNodes.push(node);
-      return;
-    }
-
     topLevelNodes.push(node);
+  };
+  Array.from(tempSource.childNodes).forEach(pushNode);
+
+  // Honour break-before / break-after by inserting the same manual-break
+  // marker the rest of the engine already respects (hard page, fill never
+  // pulls across it). Skip when a marker is already adjacent so a
+  // save -> reload round-trip never doubles the break into a blank page.
+  const out = [];
+  const marker = () => {
+    const d = document.createElement('div');
+    d.className = 'manual-page-break';
+    return d;
+  };
+  topLevelNodes.forEach((node, i) => {
+    if (i > 0 && _nodeBreakBefore(node) && !_isManualBreakNode(out[out.length - 1])) {
+      out.push(marker());
+    }
+    out.push(node);
+    const next = topLevelNodes[i + 1];
+    if (next && _nodeBreakAfter(node) && !_isManualBreakNode(next)) {
+      out.push(marker());
+    }
   });
-  return topLevelNodes;
+  return out;
 }
 
 let _paginateQueue = Promise.resolve();
