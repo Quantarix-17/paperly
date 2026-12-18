@@ -95,6 +95,7 @@
       card.style.cssText = 'border:1.5px solid var(--glass-border,rgba(0,0,0,.12));border-radius:14px;padding:14px 16px;margin:0 0 14px;background:rgba(79,125,243,.06)';
       list.parentNode.insertBefore(card, list);
     }
+    renderSimpleKeyCard(list);
     var on = enabled() && !!controlledModelId();
     var n = geminiCount();
     card.innerHTML =
@@ -110,6 +111,74 @@
       (on ? '✏️ Customize — নিজের model ব্যবহার করবো' : '🎛️ Paperly model ব্যবহার করো') +
       '</button>';
   }
+
+  // ===== Simple API key setup: one box, everything else automatic =====
+  function renderSimpleKeyCard(list) {
+    var card = document.getElementById('paperly-simple-key-card');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'paperly-simple-key-card';
+      card.style.cssText = 'border:1.5px solid var(--glass-border,rgba(0,0,0,.12));border-radius:14px;padding:14px 16px;margin:0 0 14px';
+      var ctl = document.getElementById('paperly-model-control-card');
+      list.parentNode.insertBefore(card, ctl || list);
+    }
+    var has = geminiCount() > 0;
+    card.innerHTML =
+      '<div style="font-weight:800;font-size:.98rem;margin-bottom:4px">' +
+      (has ? '🔑 Gemini API key' : '🔑 শুরু করতে শুধু API key বসাও') + '</div>' +
+      '<div style="font-size:.86rem;line-height:1.55;opacity:.85">' +
+      (has ? 'Key বদলাতে চাইলে নতুন key বসিয়ে Save করো।'
+           : '১. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">এখান থেকে free key নাও</a><br>' +
+             '২. নিচে key-টা বসিয়ে Save করো — বাকি সব Paperly নিজে ঠিক করে নেবে।') +
+      '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
+      '<input id="paperly-simple-key-input" type="password" placeholder="তোমার Gemini API key" autocomplete="off" ' +
+      'style="flex:1;min-width:200px;padding:10px 12px;border:1.5px solid var(--glass-border,rgba(0,0,0,.15));border-radius:10px;background:var(--bg-color,transparent);color:var(--text-primary);font-size:.9rem">' +
+      '<button type="button" class="topbar-btn btn-primary" onclick="paperlySaveSimpleKey(this)">Save</button></div>' +
+      '<div id="paperly-simple-key-status" style="font-size:.84rem;margin-top:8px"></div>';
+  }
+
+  window.paperlySaveSimpleKey = async function (btn) {
+    var input = document.getElementById('paperly-simple-key-input');
+    var status = document.getElementById('paperly-simple-key-status');
+    var key = input ? input.value.trim() : '';
+    if (!key) { if (status) status.textContent = 'আগে key-টা বসাও।'; return; }
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = 'Check করছি…';
+    var form = {
+      name: 'Gemini (Paperly)',
+      apiUrl: 'https://generativelanguage.googleapis.com/v1beta',
+      apiKey: key,
+      modelId: controlledModelId() || 'gemini-3.5-flash-lite',
+      apiType: 'gemini', authType: 'auto',
+      supportsJson: true, supportsVision: true, enableGoogleSearch: true,
+      extraHeaders: '', extraBody: ''
+    };
+    var ok = true, message = '';
+    if (typeof testAIModelConnection === 'function') {
+      try { var r = await testAIModelConnection(form); ok = !!(r && r.ok); message = (r && r.message) || ''; }
+      catch (e) { ok = false; message = e && e.message || ''; }
+    }
+    if (btn) btn.disabled = false;
+    if (!ok) {
+      if (status) status.innerHTML = '❌ Key-টা কাজ করলো না। ঠিকমতো copy হয়েছে কিনা দেখো।' +
+        (message ? '<br><span style="opacity:.7">' + message.replace(/</g, '&lt;') + '</span>' : '');
+      return;
+    }
+    // Replace any existing Paperly-managed Gemini entry, keep others.
+    AI_MODELS_STATE.models = (AI_MODELS_STATE.models || []).filter(function (m) {
+      return !(isGeminiModel(m) && m.name === 'Gemini (Paperly)');
+    });
+    var model = Object.assign({ id: generateModelId(), status: 'ok', statusMessage: message, lastTestedAt: Date.now() }, form);
+    AI_MODELS_STATE.models.unshift(model);
+    AI_MODELS_STATE.activeModelId = model.id;
+    saveAIModelsState();
+    if (input) input.value = '';
+    if (status) status.textContent = '✅ হয়ে গেছে! এখন নোট/স্লাইড বানাতে পারো।';
+    if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
+    if (typeof renderAIModelsListInModal === 'function') renderAIModelsListInModal();
+    apply();
+  };
 
   window.paperlyToggleModelControl = function () {
     try { localStorage.setItem(OPT_OUT_KEY, enabled() ? 'off' : 'on'); } catch (_) {}
