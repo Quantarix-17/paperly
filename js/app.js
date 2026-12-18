@@ -2302,10 +2302,6 @@ function _detectExamScope(text, opts = {}) {
   if (hasOmr) return (asksQuestions || _EXAM_WORDS_RE.test(t)) ? 'exam' : 'omr';
   return asksQuestions || _EXAM_WORDS_RE.test(t) ? 'exam' : null;
 }
-function _isExamLikeRequest(text) {
-  if (typeof isExamRequest === 'function' && isExamRequest(text)) return true;
-  return _detectExamScope(text) === 'omr';
-}
 function _examScopeText(scope, isBn) {
   if (scope === 'omr') {
     return isBn ? {
@@ -2380,44 +2376,6 @@ function _isTypedOutlineApproval(text) {
   return tokens.some(w => AFFIRM.has(w)) && tokens.every(w => AFFIRM.has(w) || FILLER.has(w));
 }
 window._isTypedOutlineApproval = _isTypedOutlineApproval;
-
-// Detects a bare "@Create PDF" / "@Create Slides" command with NO actual
-// subject in it at all — e.g. "create a pdf", "একটা পিডিএফ বানাও",
-// "make me a document" — as opposed to a request that already names a
-// topic ("create a pdf on the French Revolution"). This is deliberately a
-// simple, deterministic, non-AI check: asking "what topic?" for a request
-// that has no topic must never depend on the model happening to notice —
-// it has to be guaranteed every single time. It only screens out requests
-// with literally nothing left after stripping command/filler words; any
-// remaining real word is trusted to the normal AI clarifying-question flow
-// (which handles audience/depth/tone/scope-level ambiguity instead).
-const _TOPICLESS_FILLER_WORDS = new Set([
-  // English command / filler words
-  'create','make','generate','write','build','draft','prepare','give','need','want','please','pls','plz',
-  'a','an','the','me','my','for','of','to','on','in','about','regarding','re','new','one','some','any',
-  'pdf','pdfs','document','documents','doc','docs','note','notes','report','reports','file','files',
-  'deck','decks','slide','slides','presentation','presentations','ppt','pptx',
-  'can','you','could','would','i','now','quickly','asap','start','please','apply','selected','command','settings',
-  'up','out','down','with','and','or','banaw','banao','baniye','banate','daw','dao','ekta','ekti','kore','likhe','likho','amar','jonno','prosnopotro','omr','mcq',
-  // Bangla command / filler words
-  'তৈরি','তৈরী','বানাও','বানান','বানিয়ে','বানানো','করো','কর','করে','দাও','দিন','দে','লেখ','লিখ','লিখো','লিখে',
-  'একটা','একটি','একটু','পিডিএফ','ডকুমেন্ট','ডক','নোট','নোটস','রিপোর্ট','স্লাইড','স্লাইডস','প্রেজেন্টেশন',
-  'আমাকে','আমার','জন্য','নিয়ে','সম্পর্কে','প্লিজ','এখন','নতুন','প্লিজ',
-  // particles / politeness / auxiliaries — never a topic on their own
-  'তো','না','কি','কী','হুম','আচ্ছা','ঠিক','আছে','হবে','হয়','যাবে','পারো','পারবে','পারবেন','চাই','লাগবে','দরকার','একটু','শুধু','শুধুমাত্র','কেবল','ধন্যবাদ','ভাই','আপু','স্যার','হ্যালো','হাই','ওকে','জি','হ্যাঁ','প্রশ্নপত্র','পরীক্ষা','পরীক্ষার','প্রশ্ন','exam','question','questions','paper','just','only','kindly','thanks','thank','hello','hi','ok','okay','hmm','accha','thik','ache','hobe','chai','lagbe','shudhu','ekto','ektu','parbe','paro','tahole','tahle','ar','r','ebong','o','theke','diye','kore','holo','hoyeche'
-]);
-function isTopiclessCreationRequest(rawText) {
-  const text = (rawText || '').toString().toLowerCase();
-  if (!text.trim()) return true;
-  const cleaned = text.replace(/[.!?,:;()"'`]+/g, ' ');
-  const tokens = cleaned.split(/\s+/).filter(Boolean);
-  const meaningfulTokens = tokens.filter(tok => {
-    const stripped = tok.replace(/[^a-z\u0980-\u09FF0-9]/g, '');
-    if (stripped.length < 2) return false;
-    return !_TOPICLESS_FILLER_WORDS.has(stripped);
-  });
-  return meaningfulTokens.length === 0;
-}
 
 // ===== DOCUMENT GENERATION FUNCTIONS =====
 let intentPayloadForGeneration = null;
@@ -5245,11 +5203,9 @@ window._clearPendingClarify = _clearPendingClarify;
 // with no timestamp, expired, another tab/new project) is discarded.
 function _validatePendingClarify(pc) {
   if (!pc || typeof pc !== 'object' || !pc.intent || !pc.originalPrompt) return null;
-  // A clarify born from a greeting / signal-free message was a mis-route;
-  // never let stored state resurrect it.
-  if (typeof paperlyIsSmallTalk === 'function' && paperlyIsSmallTalk(pc.originalPrompt)) return null;
-  if (typeof paperlyHasCreationSignal === 'function' && !paperlyHasCreationSignal(pc.originalPrompt) &&
-      !(pc.qaHistory && pc.qaHistory.length)) return null;
+  // (Routing is AI-decision only now: whether a stored clarify continues
+  // or is a stale hijack is decided by the decision model per message,
+  // not by keyword checks here.)
   if (!pc.createdAt || (Date.now() - pc.createdAt) > _PENDING_CLARIFY_TTL_MS) return null;
   const activeTabId = (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER) ? TAB_MANAGER.activeId : null;
   if (pc.tabId && activeTabId && pc.tabId !== activeTabId) return null;
@@ -5258,8 +5214,6 @@ function _validatePendingClarify(pc) {
 }
 window._validatePendingClarify = _validatePendingClarify;
 function _setPendingClarifyState(intentId, originalPrompt, question, language = null, extra = null) {
-  // Clarify only for a confirmed creation request.
-  if (typeof paperlyIsSmallTalk === 'function' && paperlyIsSmallTalk(originalPrompt)) { _clearPendingClarify(); return; }
   const existing = _validatePendingClarify(APP_STATE.pendingClarify);
   const qaHistory = (extra && Array.isArray(extra.qaHistory)) ? extra.qaHistory
     : (existing && existing.intent === intentId) ? existing.qaHistory : [];
@@ -6223,114 +6177,88 @@ async function sendChatPromptToAI() {
     let promptText = typeof parseAndStripInlineCommandTokens === 'function' ? parseAndStripInlineCommandTokens(rawInputValue).trim() : rawInputValue.trim();
     if (!promptText) promptText = APP_STATE.selectedCommands.length > 0 ? 'নির্বাচিত @ command-এর সেটিংস প্রয়োগ করো।' : '';
 
-    // FAST-PATH CHAT (routing redesign): greeting/small talk/question is
-    // decided locally FIRST. No stored state — pending clarify, manual
-    // chip, toggle, starter — may override it into creation/clarify.
-    const _fastLocal = typeof paperlyLocalIntent === 'function' ? paperlyLocalIntent(promptText) : null;
-    const _fastChat = _fastLocal === 'chat';
-    if (_fastChat) {
-      APP_STATE.pendingClarify = null;
-      try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
-      APP_STATE.selectedCommands = (APP_STATE.selectedCommands || []).filter(c => c.category !== 'intent');
-      APP_STATE.selectedCommands.push({ id: 'chat', category: 'intent', label: 'chat', icon: 'chat', param: null, implicit: false, autoRouted: true });
-    }
-
-    // "md থেকে PDF বানাও": convert the attached Markdown file directly,
-    // no AI call needed. Only when a .md is attached (or clearly asked).
-    const _mdAsk = /(\bmd\b|markdown|মার্কডাউন)/i.test(promptText) &&
-      /(pdf|পিডিএফ|বানাও|বানিয়ে|তৈরি|convert|কনভার্ট)/i.test(promptText);
-    if (_mdAsk && typeof paperlyMarkdownToDocument === 'function') {
-      const _mdEntries = Object.values(APP_STATE.attachedFiles || {})
-        .filter(f => f && (f.kind === 'markdown' || (typeof paperlyIsMarkdownFile === 'function' && paperlyIsMarkdownFile(f.name))))
-        .map(f => ({ name: f.name, content: f.markdownContent || f.content || '' }))
-        .filter(f => f.content);
-      if (_mdEntries.length) {
-        appendChatMessageToUI('user', promptText);
-        inputField.value = '';
-        if (typeof autoResizeTextarea === 'function') autoResizeTextarea(inputField);
-        if (await paperlyMarkdownToDocument(_mdEntries)) {
-          appendChatMessageToUI('ai', 'Markdown ফাইল থেকে ডকুমেন্ট তৈরি করে দিলাম। PDF পেতে উপরের Download বাটন চাপো, চাইলে Share-ও করতে পারো।');
-        }
-        return;
-      }
-      appendChatMessageToUI('user', promptText);
-      inputField.value = '';
-      appendChatMessageToUI('ai', 'আগে + বাটন চেপে .md ফাইলটা যোগ করো, তারপর আমি সেটা থেকে PDF বানিয়ে দেব।');
-      return;
-    }
-
-    // Pending clarify continuation: the follow-up IS the topic/answer for
-    // the original creation request — never re-route it as fresh chat.
+    // AI-DECISION ROUTING ONLY (2026-12-18): no keyword heuristics.
+    // gemini-decision-2 reads the message + context (toggle, pending
+    // clarify, existing content, attachments, manual chip) and decides
+    // chat / create_pdf / create_slides / exam / edit / add /
+    // convert_markdown. Decision unavailable = safe chat fallback.
+    const _manualMode = APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf';
     if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
     APP_STATE.pendingClarify = _validatePendingClarify(APP_STATE.pendingClarify);
     if (!APP_STATE.pendingClarify) { try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {} }
-    // A stale pending clarify must NEVER hijack a fresh message. It was
-    // created by an earlier (possibly mis-routed) request and persisted in
-    // localStorage, so without this guard every later message — a greeting,
-    // or a PDF request with PDF selected — was treated as the clarify
-    // answer and dragged back into the old slide flow, flipping the toggle.
-    if (APP_STATE.pendingClarify) {
-      const _pcIntent = APP_STATE.pendingClarify.intent;
-      const _modeNow = APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf';
-      const _explicitNow = typeof paperlyExplicitFormat === 'function' ? paperlyExplicitFormat(promptText) : null;
-      const _isGreeting = typeof paperlyIsSmallTalk === 'function' && paperlyIsSmallTalk(promptText);
-      const _formatClash = (_pcIntent === 'create_slides' && _modeNow === 'pdf' && _explicitNow !== 'slides')
-        || (_pcIntent === 'create_pdf' && _modeNow === 'slides' && _explicitNow !== 'pdf');
-      if (_isGreeting || _formatClash) {
-        APP_STATE.pendingClarify = null;
-        try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
-      }
+    const _manualIntentChips = (APP_STATE.selectedCommands || [])
+      .filter(c => c.category === 'intent' && !c.autoRouted);
+    const _mdEntries = Object.values(APP_STATE.attachedFiles || {})
+      .filter(f => f && (f.kind === 'markdown' || (typeof paperlyIsMarkdownFile === 'function' && paperlyIsMarkdownFile(f.name))))
+      .map(f => ({ name: f.name, content: f.markdownContent || f.content || '' }))
+      .filter(f => f.content);
+    const _activeTabInfo = (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER && typeof _tabHasGeneratedContent === 'function')
+      ? _tabHasGeneratedContent((TAB_MANAGER.tabs || []).find(t => t.id === TAB_MANAGER.activeId))
+      : { hasContent: false, type: null };
+    let _decision = { intent: 'chat', explicitFormat: null, continuesClarify: false, hasTopic: false, examScope: null, source: 'fallback' };
+    if (typeof paperlyDecideIntent === 'function') {
+      _decision = await paperlyDecideIntent(promptText, {
+        manualMode: _manualMode,
+        pendingClarify: APP_STATE.pendingClarify
+          ? { intent: APP_STATE.pendingClarify.intent, originalPrompt: APP_STATE.pendingClarify.originalPrompt, question: APP_STATE.pendingClarify.question }
+          : null,
+        manualChip: _manualIntentChips.map(c => c.id).join(', ') || null,
+        hasMarkdown: _mdEntries.length > 0,
+        hasDocument: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'pdf'),
+        hasDeck: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'slides')
+      });
     }
-    const _pendingIntent = _fastChat ? null : (APP_STATE.pendingClarify && APP_STATE.pendingClarify.intent);
-    // A manually picked @ intent chip (e.g. @স্লাইড তৈরি করো, @Chat, the
-    // slide-pencil edit chip) is the user's explicit choice for THIS send:
-    // keep it instead of stripping it and re-routing from the text alone.
-    // Chips the auto-router itself added last send are marked autoRouted
-    // and are NOT kept, so plain typing still re-routes every message.
-    const _manualIntentChips = _pendingIntent ? []
-      : (APP_STATE.selectedCommands || []).filter(c => c.category === 'intent' && !c.autoRouted);
-    const _manualMode = APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf';
-    if (!_fastChat) APP_STATE.selectedCommands=(APP_STATE.selectedCommands||[]).filter(c=>c.category!=='intent');
-    if (_pendingIntent && typeof attemptAddAtCommand === 'function') {
-      attemptAddAtCommand({ id: _pendingIntent==='create_slides'?'create_pdf':_pendingIntent, category:'intent', label:_pendingIntent, icon:_pendingIntent });
-      if (_pendingIntent==='create_slides' && typeof setCreationMode==='function') setCreationMode('slides');
-    } else if (_manualIntentChips.length) {
-      _manualIntentChips.forEach(c => { c.autoRouted = true; APP_STATE.selectedCommands.push(c); }); // one-shot: consumed by this send
-      if (_manualIntentChips.some(c => c.id === 'create_slides') && typeof setCreationMode === 'function') setCreationMode('slides');
-      if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
-    }
-    let intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
-    if (!intentPayload && typeof paperlyDecideIntent === 'function') {
-      // No @ command chosen: local heuristics + Gemini Decision 2 route the
-      // request, so users can just type what they want in plain words.
-      let _autoIntent = await paperlyDecideIntent(promptText);
-      const _explicitFormat = typeof paperlyExplicitFormat === 'function' ? paperlyExplicitFormat(promptText) : null;
-      // MANUAL TOGGLE IS FINAL: intent routing never overrides the format
-      // the user selected. PDF selected → never slides; Slide selected →
-      // never PDF. The ONLY exception is the user explicitly naming the
-      // other format in this message ("স্লাইড বানাও" / "PDF বানাও").
-      if (_autoIntent === 'create_slides' && _manualMode === 'pdf' && _explicitFormat !== 'slides') _autoIntent = 'create_pdf';
-      if (_autoIntent === 'create_pdf' && _manualMode === 'slides' && _explicitFormat !== 'pdf') _autoIntent = 'create_slides';
-      // No toggle fallback: ambiguous text is chat. Creation needs a
-      // clear make-verb + topic (local) or confident Decision 2.
-      if (!_autoIntent) _autoIntent = 'chat';
-      if (_autoIntent) {
-        // Flip the visible toggle ONLY on an explicit opposite-format ask;
-        // exam/edit/add/chat never move the user's selected format.
-        if (_autoIntent === 'create_slides' && _explicitFormat === 'slides' && typeof setCreationMode === 'function') setCreationMode('slides');
-        if (_autoIntent === 'create_pdf' && _explicitFormat === 'pdf' && typeof setCreationMode === 'function') setCreationMode('pdf');
-        const _cmdId = ['chat','edit','add'].includes(_autoIntent) ? _autoIntent : 'create_pdf';
-        if (typeof attemptAddAtCommand === 'function') {
-          attemptAddAtCommand({ id: _cmdId, category: 'intent', label: _cmdId, icon: _cmdId });
-          (APP_STATE.selectedCommands || []).forEach(c => { if (c.category === 'intent') c.autoRouted = true; });
+    APP_STATE._lastDecision = _decision;
+
+    // Markdown conversion is a decision outcome, not a keyword match.
+    if (_decision.intent === 'convert_markdown' && typeof paperlyMarkdownToDocument === 'function') {
+      appendChatMessageToUI('user', promptText);
+      inputField.value = '';
+      if (typeof autoResizeTextarea === 'function') autoResizeTextarea(inputField);
+      if (_mdEntries.length) {
+        if (await paperlyMarkdownToDocument(_mdEntries)) {
+          appendChatMessageToUI('ai', 'Markdown ফাইল থেকে ডকুমেন্ট তৈরি করে দিলাম। PDF পেতে উপরের Download বাটন চাপো।');
         }
-        if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
-        intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
-        // setCreationMode() is a no-op on a format-locked tab, so the payload
-        // can still carry the wrong format; the locked-tab switch below
-        // opens a blank tab of the requested type and rebuilds it.
-        if (intentPayload && _autoIntent === 'create_slides') intentPayload.intent = 'create_slides';
+      } else {
+        appendChatMessageToUI('ai', 'আগে + বাটন চেপে .md ফাইলটা যোগ করো, তারপর আমি সেটা থেকে PDF বানিয়ে দেব।');
       }
+      return;
+    }
+
+    const _continuesClarify = !!(_decision.continuesClarify && APP_STATE.pendingClarify);
+    if (!_continuesClarify && APP_STATE.pendingClarify) {
+      // Fresh message (greeting / new request): stored clarify never hijacks it.
+      APP_STATE.pendingClarify = null;
+      try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
+    }
+    const _pendingIntent = _continuesClarify ? APP_STATE.pendingClarify.intent : null;
+    APP_STATE.selectedCommands = (APP_STATE.selectedCommands || []).filter(c => c.category !== 'intent');
+    let _autoIntent = _pendingIntent || _decision.intent || 'chat';
+    // MANUAL TOGGLE IS FINAL: routing never overrides the selected format.
+    // Only the user explicitly naming the other format (decision reports
+    // explicitFormat) may flip it.
+    if (_autoIntent === 'create_slides' && _manualMode === 'pdf' && _decision.explicitFormat !== 'slides') _autoIntent = 'create_pdf';
+    if (_autoIntent === 'create_pdf' && _manualMode === 'slides' && _decision.explicitFormat !== 'pdf') _autoIntent = 'create_slides';
+    if (_autoIntent === 'create_slides' && _decision.explicitFormat === 'slides' && typeof setCreationMode === 'function') setCreationMode('slides');
+    if (_autoIntent === 'create_pdf' && _decision.explicitFormat === 'pdf' && typeof setCreationMode === 'function') setCreationMode('pdf');
+    if (_pendingIntent === 'create_slides' && typeof setCreationMode === 'function') setCreationMode('slides');
+    const _cmdId = ['chat', 'edit', 'add'].includes(_autoIntent) ? _autoIntent : 'create_pdf';
+    // Preserve a manually picked chip (with its param, e.g. edit pages)
+    // when the decision agrees with it; otherwise add the decided intent.
+    const _manualMatch = _manualIntentChips.find(c => c.id === _cmdId);
+    if (_manualMatch) {
+      _manualMatch.autoRouted = true;
+      APP_STATE.selectedCommands.push(_manualMatch);
+    } else if (typeof attemptAddAtCommand === 'function') {
+      attemptAddAtCommand({ id: _cmdId, category: 'intent', label: _cmdId, icon: _cmdId });
+      (APP_STATE.selectedCommands || []).forEach(c => { if (c.category === 'intent') c.autoRouted = true; });
+    }
+    if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+    let intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
+    if (intentPayload) {
+      if (_autoIntent === 'create_slides') intentPayload.intent = 'create_slides';
+      if (_autoIntent === 'exam') { intentPayload.examDecision = true; intentPayload.examScope = _decision.examScope || 'exam'; }
+      intentPayload.decision = _decision;
     }
     if (!intentPayload) {
       // Decision model could not route it: treat as plain chat, never block.
@@ -6390,7 +6318,7 @@ async function sendChatPromptToAI() {
       (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ||
       (typeof _isTypedOutlineApproval === 'function' && _isTypedOutlineApproval(promptText) &&
         (APP_STATE.pendingPDFOutline || APP_STATE.pendingExamOutline)));
-    if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !(typeof _isExamLikeRequest==='function' && _isExamLikeRequest(promptText)) && promptText.length>3 && !(typeof isTopiclessCreationRequest==='function' && isTopiclessCreationRequest(promptText)) &&
+    if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !intentPayload.examDecision && _decision.hasTopic &&
         typeof paperlyPdfSetup === 'function') {
       const _setup = await paperlyPdfSetup(promptText);
       if (_setup==='cancel') return;
@@ -6542,9 +6470,8 @@ async function sendChatPromptToAI() {
     // A bare command with no subject at all ("create a pdf", "একটা পিডিএফ
     // বানাও") must never be sent to the AI as a generation request — that
     // would force the model to invent a topic out of thin air instead of
-    // asking. This check is deterministic (see isTopiclessCreationRequest),
-    // so it is guaranteed to catch this every time, not just when the model
-    // happens to notice. It only fires on a FRESH request (not a reply to a
+    // asking. The decision model reports hasTopic for the request; no
+    // keyword check. It only fires on a FRESH request (not a reply to a
     // clarifying question already in progress).
     const _hasAttachedFiles = !!(APP_STATE.attachedFiles && Object.keys(APP_STATE.attachedFiles).length > 0);
     // An outline awaiting review already HAS its topic. "Generate deck" / "ok" /
@@ -6553,7 +6480,7 @@ async function sendChatPromptToAI() {
       typeof _getPendingSlideOutline === 'function' && !!_getPendingSlideOutline();
     const _hasPendingPDFOutline = intentPayload.intent === 'create_pdf' && !!APP_STATE.pendingPDFOutline;
     if (!_isPendingClarifyContinuation && !_hasAttachedFiles && !_hasPendingSlideOutline && !_hasPendingPDFOutline && (intentPayload.intent === 'create_pdf' || intentPayload.intent === 'create_slides') &&
-        typeof isTopiclessCreationRequest === 'function' && isTopiclessCreationRequest(_clarifyRawAnswer)) {
+        intentPayload.decision && !intentPayload.decision.hasTopic) {
       // A short, natural pause — this still feels like the assistant took a
       // moment, even though this particular check needed no AI call.
       await new Promise(resolve => setTimeout(resolve, 500));
@@ -6624,7 +6551,7 @@ async function sendChatPromptToAI() {
     // Exam requests keep their own outline flow further below.
     if (intentPayload.intent === 'create_pdf' && !intentPayload.chatCompanion &&
         !APP_STATE.pendingExamOutline &&
-        !_isExamLikeRequest(promptText) &&
+        !intentPayload.examDecision &&
         (_isPdfOutlineReviewEnabled())) { APP_STATE.pendingPDFOutline = null;
       const _pdfPending = APP_STATE.pendingPDFOutline;
       const _pdfFileContext = typeof buildAttachmentContextForAI === 'function'
@@ -7341,7 +7268,7 @@ async function sendChatPromptToAI() {
       // Exam flow now mirrors the Slides/PDF planning UX:
       // clarifying question(s) -> compact outline -> review/revise -> generate exam.
       if (intentPayload.intent === 'create_pdf' &&
-          (_isExamLikeRequest(promptText) || APP_STATE.pendingExamOutline)) {
+          (intentPayload.examDecision || APP_STATE.pendingExamOutline)) {
         const pendingExamOutline = APP_STATE.pendingExamOutline;
         const isOutlineApproval = !!(pendingExamOutline && pendingExamOutline.approveNow);
         // Generation ধাপে clarify এলে (যেমন বিষয় জানা নেই) উত্তরটা নতুন outline
