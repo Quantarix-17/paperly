@@ -150,7 +150,7 @@
         en: 'Which subject or chapter should the exam cover? Please type it.'
       },
       createWhat: {
-        bn: 'কী তৈরি করব? নিচের অপশন থেকে বেছে নিন।',
+        bn: 'কী তৈরি করব? নিচের অপশন থেকে বেছে নাও।',
         en: 'What should I create? Please pick one below.'
       },
       createWhatOptions: {
@@ -170,7 +170,7 @@
       },
       // ★★★ OMR — auto + grid যোগ ★★★
       omr: {
-        bn: 'OMR উত্তরপত্র যুক্ত করতে চান?',
+        bn: 'OMR উত্তরপত্র যুক্ত করতে চাও?',
         en: 'Do you want to add an OMR answer sheet?',
         options: [
           { value: 'none',    bn: 'না',                en: 'No' },
@@ -658,9 +658,9 @@
  • auto    — let the engine pick the best fit for the current count
 
 IMPORTANT — when suggesting a follow-up action button related to exams, use these EXACT phrases as button labels (Bangla / English):
- • OMR only         →  "OMR তৈরি করুন"  /  "Create OMR"
- • Full question    →  "প্রশ্নপত্র তৈরি করুন"  /  "Create Question Paper"
- • Never use the generic label "পরীক্ষা তৈরি করুন" / "Create Exam".`;
+ • OMR only         →  "OMR তৈরি করো"  /  "Create OMR"
+ • Full question    →  "প্রশ্নপত্র তৈরি করো"  /  "Create Question Paper"
+ • Never use the generic label "পরীক্ষা তৈরি করো" / "Create Exam".`;
   }
 
   // ======================================================================
@@ -1301,7 +1301,7 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
       }
       if (!all.length) {
         return { ok: false, message: spec.lang === 'bn'
-          ? 'AI কোনো প্রশ্ন তৈরি করতে পারেনি। আবার চেষ্টা করুন বা AI Models সেটিং দেখুন।'
+          ? 'AI কোনো প্রশ্ন তৈরি করতে পারেনি। আবার চেষ্টা করো বা Settings-এ API key দেখো।'
           : 'The AI did not return any usable questions. Please try again or check your AI model settings.' };
       }
       if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage(spec.lang === 'bn' ? 'পেজ সাজানো হচ্ছে…' : 'Laying out pages…', 88, 96);

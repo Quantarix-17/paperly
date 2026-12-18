@@ -261,7 +261,7 @@ function _getClarifyUILanguage(question = '') {
 }
 
 function _getLocalizedWriteOwnLabel(question = '') {
-  return _getClarifyUILanguage(question) === 'bn' ? 'নিজের উত্তর লিখুন' : 'Write my own answer';
+  return _getClarifyUILanguage(question) === 'bn' ? 'নিজের উত্তর লেখো' : 'Write my own answer';
 }
 
 function _getLocalizedWriteOwnToast(question = '') {
@@ -271,7 +271,7 @@ function _getLocalizedWriteOwnToast(question = '') {
 }
 
 function _getLocalizedClarifyOwnLabel(question = '') {
-  return _getLocalizedClarifyLanguage(question) === 'bn' ? 'নিজের মতো লিখুন' : 'Write my own';
+  return _getLocalizedClarifyLanguage(question) === 'bn' ? 'নিজের মতো লেখো' : 'Write my own';
 }
 
 function _getLocalizedClarifyLanguage(question = '') {
@@ -1635,6 +1635,7 @@ ${_bnExplainCoreRules('placed right after the Bengali translation of the chunk t
 // ===== BUILD SHARED RULES =====
 // options.skipInstruction = true -> do not inject the standing Instruction (pure-copy / beautify only: content must stay verbatim).
 function buildSharedRules(isMonochromeMode, outputLanguage, options) {
+  const _tumiRule = 'ADDRESS RULE: In Bangla, ALWAYS address the user as তুমি (তুমি/তোমার/তোমাকে, verb forms চাও/করো/লেখো/দাও). NEVER use আপনি/আপনার or আপনি verb forms (চান/করুন/লিখুন) in chat replies, questions, summaries or document text addressed to the user.\n';
   const _skipStandingInstruction = !!(options && options.skipInstruction);
   // options.needs (from window.PromptNeeds.detect) = load only the modules this call needs.
   // No needs object = every module is sent, exactly as before.
@@ -1650,7 +1651,7 @@ function buildSharedRules(isMonochromeMode, outputLanguage, options) {
   } : {
     definition: 'সংজ্ঞা:',
     example: 'উদাহরণ:',
-    important: 'মনে রাখবেন:',
+    important: 'মনে রাখো:',
     note: 'নোট:',
     warning: 'সতর্কতা:',
     solution: 'সমাধান'
@@ -2033,7 +2034,7 @@ function buildSharedRules(isMonochromeMode, outputLanguage, options) {
       solution: _modSolution
     });
   }
-  return _finalRules;
+  return _tumiRule + _finalRules;
 }
 
 // ===== PROMPT NEEDS HELPERS (modular prompts) =====
@@ -2224,7 +2225,7 @@ function detectOutputLanguage(promptText) {
 // full exam (questions + OMR).  Returns null when the text carries no signal
 // (e.g. "make section 3 shorter") so a pending outline keeps its scope.
 // Every label, button and instruction in the exam flow is derived from this,
-// so "OMR বানাও" can never turn into a "পরীক্ষা তৈরি করুন" confirmation.
+// so "OMR বানাও" can never turn into a "পরীক্ষা তৈরি করো" confirmation.
 const _OMR_TERMS_RE = /\bomr\b|ওএমআর|ও\.\s*এম\.\s*আর|ওমআর|answer\s*sheet|bubble\s*sheet|উত্তর\s*পত্র|উত্তরপত্র/i;
 const _NO_OMR_RE = /(without|no|excluding|except)\s+(an?\s+)?omr|omr\s*(ছাড়া|বাদে|ছাড়াই|লাগবে\s*না|দরকার\s*নেই)|ওএমআর\s*(ছাড়া|বাদে|ছাড়াই|লাগবে\s*না|দরকার\s*নেই)/i;
 const _QUESTION_TERMS_RE = /প্রশ্ন\s*(সহ|সমেত|সহ|ও\s|এবং|আর\s)|প্রশ্নপত্র|প্রশ্ন\s*(তৈরি|তৈরী|বানাও|বানিয়ে|লিখ)|with\s+(the\s+)?questions|question\s*(paper|sheet)|exam\s*paper|questions?\s+(and|\+|with)\s+omr|omr\s+(and|\+|with)\s+questions?|(mcq|cq)\s+(paper|questions?)|সৃজনশীল|বহুনির্বাচনি|সিলেবাস|syllabus/i;
@@ -2251,9 +2252,9 @@ function _examScopeText(scope, isBn) {
   if (scope === 'omr') {
     return isBn ? {
       noun: 'OMR', failNoun: 'OMR তৈরি',
-      outlineFresh: 'OMR তৈরির আগে outline review করুন:', outlineUpdated: 'আপডেট করা OMR outline:',
-      hint: 'পরিবর্তন করতে চাইলে লিখুন (যেমন “প্রশ্নসংখ্যা বাড়াও” বা “রোল নম্বরের ঘর যোগ করো”), অথবা নিচের বোতাম চাপুন।',
-      button: 'OMR তৈরি করুন', input: 'OMR তৈরি করুন', summaryFallback: 'OMR শিট তৈরি হয়েছে।'
+      outlineFresh: 'OMR তৈরির আগে outline review করো:', outlineUpdated: 'আপডেট করা OMR outline:',
+      hint: 'পরিবর্তন করতে চাইলে লেখো (যেমন “প্রশ্নসংখ্যা বাড়াও” বা “রোল নম্বরের ঘর যোগ করো”), অথবা নিচের বোতাম চাপো।',
+      button: 'OMR তৈরি করো', input: 'OMR তৈরি করো', summaryFallback: 'OMR শিট তৈরি হয়েছে।'
     } : {
       noun: 'OMR', failNoun: 'OMR generation',
       outlineFresh: 'Review the OMR outline before generation:', outlineUpdated: 'Updated OMR outline:',
@@ -2264,9 +2265,9 @@ function _examScopeText(scope, isBn) {
   if (scope === 'questions') {
     return isBn ? {
       noun: 'প্রশ্নপত্র', failNoun: 'প্রশ্নপত্র তৈরি',
-      outlineFresh: 'প্রশ্নপত্র তৈরির আগে outline review করুন:', outlineUpdated: 'আপডেট করা প্রশ্নপত্রের outline:',
-      hint: 'পরিবর্তন করতে চাইলে লিখুন (যেমন “MCQ অংশে আরও কভারেজ যোগ করো”), অথবা নিচের বোতাম চাপুন।',
-      button: 'প্রশ্নপত্র তৈরি করুন', input: 'প্রশ্নপত্র তৈরি করুন', summaryFallback: 'প্রশ্নপত্র তৈরি হয়েছে।'
+      outlineFresh: 'প্রশ্নপত্র তৈরির আগে outline review করো:', outlineUpdated: 'আপডেট করা প্রশ্নপত্রের outline:',
+      hint: 'পরিবর্তন করতে চাইলে লেখো (যেমন “MCQ অংশে আরও কভারেজ যোগ করো”), অথবা নিচের বোতাম চাপো।',
+      button: 'প্রশ্নপত্র তৈরি করো', input: 'প্রশ্নপত্র তৈরি করো', summaryFallback: 'প্রশ্নপত্র তৈরি হয়েছে।'
     } : {
       noun: 'question paper', failNoun: 'question-paper generation',
       outlineFresh: 'Review the question-paper outline before generation:', outlineUpdated: 'Updated question-paper outline:',
@@ -2276,9 +2277,9 @@ function _examScopeText(scope, isBn) {
   }
   return isBn ? {
     noun: 'পরীক্ষা', failNoun: 'পরীক্ষা তৈরি',
-    outlineFresh: 'পরীক্ষা তৈরির আগে outline review করুন:', outlineUpdated: 'আপডেট করা পরীক্ষার outline:',
-    hint: 'পরিবর্তন করতে চাইলে লিখুন (যেমন “MCQ অংশে আরও কভারেজ যোগ করো” বা “OMR অংশ রাখো”), অথবা নিচের বোতাম চাপুন।',
-    button: 'পরীক্ষা তৈরি করুন', input: 'পরীক্ষা তৈরি করুন', summaryFallback: 'পরীক্ষার প্রশ্নপত্র তৈরি হয়েছে।'
+    outlineFresh: 'পরীক্ষা তৈরির আগে outline review করো:', outlineUpdated: 'আপডেট করা পরীক্ষার outline:',
+    hint: 'পরিবর্তন করতে চাইলে লেখো (যেমন “MCQ অংশে আরও কভারেজ যোগ করো” বা “OMR অংশ রাখো”), অথবা নিচের বোতাম চাপো।',
+    button: 'পরীক্ষা তৈরি করো', input: 'পরীক্ষা তৈরি করো', summaryFallback: 'পরীক্ষার প্রশ্নপত্র তৈরি হয়েছে।'
   } : {
     noun: 'exam', failNoun: 'exam generation',
     outlineFresh: 'Review the exam outline before generation:', outlineUpdated: 'Updated exam outline:',
@@ -2302,7 +2303,7 @@ function _scopeOf(intentPayload) {
 }
 
 // True when the person TYPED a short approval for a pending outline
-// ("ঠিক আছে", "তৈরি করুন", "বানাও", "ok", "generate it") instead of tapping the
+// ("ঠিক আছে", "তৈরি করো", "বানাও", "ok", "generate it") instead of tapping the
 // button. Anything with digits or any other word ("সেকশন ৩ ছোট করো") is a
 // change request, not an approval.
 function _isTypedOutlineApproval(text) {
@@ -5201,7 +5202,7 @@ function appendAddPlacementClarifyToUI(question, lastPage, bn) {
   const opts = bn
     ? [{ label: 'ডকুমেন্টের শেষে' }, { label: `শেষ পেজে (পেজ ${lastPage})` }, { label: 'ডকুমেন্টের শুরুতে' }]
     : [{ label: 'At the end of the document' }, { label: `On the last page (page ${lastPage})` }, { label: 'At the beginning' }];
-  if (typeof openEditPageModal === 'function') opts.push({ label: bn ? 'নির্দিষ্ট পেজ বেছে নিন…' : 'Choose page(s)…', pick: true });
+  if (typeof openEditPageModal === 'function') opts.push({ label: bn ? 'নির্দিষ্ট পেজ বেছে নাও…' : 'Choose page(s)…', pick: true });
 
   const lockAll = (selectedBtn) => {
     wrap.querySelectorAll('.clarify-option-btn').forEach(b => { b.disabled = true; if (b !== selectedBtn) b.classList.add('clarify-option-disabled'); });
@@ -5254,7 +5255,7 @@ function appendAddPlacementClarifyToUI(question, lastPage, bn) {
 // only way forward is tapping an option, or tapping "Write my own answer"
 // which unlocks the box for free typing.
 const _CLARIFY_LOCK_PLACEHOLDER_EN = 'Choose one of the options above (or tap "Write my own answer")';
-const _CLARIFY_LOCK_PLACEHOLDER_BN = 'উপরের একটি অপশন বেছে নিন (অথবা “নিজের উত্তর লিখুন” চাপুন)';
+const _CLARIFY_LOCK_PLACEHOLDER_BN = 'উপরের একটি অপশন বেছে নাও (অথবা “নিজের উত্তর লেখো” চাপো)';
 function _lockChatInputForOptions(msgDiv) {
   APP_STATE.clarifyInputLock = { el: msgDiv || null };
   const ta = document.getElementById('chat-input-textarea');
@@ -5406,7 +5407,7 @@ function appendSlideOutlineToUI(result) {
     return `<li style="margin:3px 0;"><b>${esc(s.title)}</b> <span style="opacity:.55;font-size:.8em;">[${esc(s.layout)}]</span>${pts}</li>`;
   }).join('') + '</ol>';
   html += `<div class="clarify-question" style="opacity:.8;font-size:.9em;">${isBn
-    ? 'পরিবর্তন করতে চাইলে লিখুন (যেমন "৩ নম্বর স্লাইড মুছে দাও"), অথবা নিচের বোতাম চাপুন।'
+    ? 'পরিবর্তন করতে চাইলে লেখো (যেমন "৩ নম্বর স্লাইড মুছে দাও"), অথবা নিচের বোতাম চাপো।'
     : 'Type a change (e.g. "remove slide 3") or press the button below to build the deck.'}</div>`;
   const msgDiv = typeof appendChatMessageToUI === 'function' ? appendChatMessageToUI('ai', html) : null;
   if (!msgDiv || !msgDiv.appendChild) return msgDiv;
@@ -5582,7 +5583,7 @@ function appendPDFOutlineToUI(result) {
 
   html += `<div class="clarify-question" style="opacity:.8;font-size:.9em;">${
     isBn
-      ? 'পরিবর্তন করতে চাইলে লিখুন (যেমন “৩ নম্বর সেকশন ছোট করো” বা “আরও একটি সেকশন যোগ করো”), অথবা নিচের বোতাম চাপুন।'
+      ? 'পরিবর্তন করতে চাইলে লেখো (যেমন “৩ নম্বর সেকশন ছোট করো” বা “আরও একটি সেকশন যোগ করো”), অথবা নিচের বোতাম চাপো।'
       : 'Type a change (e.g. “make section 3 shorter” or “add one section”), or press the button below to build the PDF.'
   }</div>`;
 
@@ -5597,7 +5598,7 @@ function appendPDFOutlineToUI(result) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'clarify-option-btn';
-  btn.textContent = isBn ? 'PDF তৈরি করুন' : 'Generate PDF';
+  btn.textContent = isBn ? 'PDF তৈরি করো' : 'Generate PDF';
 
   btn.addEventListener('click', () => {
     const pending = APP_STATE.pendingPDFOutline;
@@ -5611,7 +5612,7 @@ function appendPDFOutlineToUI(result) {
 
     const inputField = document.getElementById('chat-input-textarea');
     if (inputField) {
-      inputField.value = isBn ? 'PDF তৈরি করুন' : 'Generate PDF';
+      inputField.value = isBn ? 'PDF তৈরি করো' : 'Generate PDF';
     }
     if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
   });
@@ -5793,7 +5794,7 @@ async function generatePDFOutlineDirectMode(
       resolvedPrompt: basePrompt,
       outlineNote: isRevision
         ? (isBn ? 'আপডেট করা PDF outline:' : 'Updated PDF outline:')
-        : (isBn ? 'PDF তৈরির আগে outline review করুন:' : 'Review the PDF outline before generation:')
+        : (isBn ? 'PDF তৈরির আগে outline review করো:' : 'Review the PDF outline before generation:')
     };
   } catch (e) {
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
@@ -5859,7 +5860,7 @@ async function sendChatPromptToAI() {
     const inputField = document.getElementById('chat-input-textarea');
     if (_isChatInputLockedForOptions()) {
       if (typeof displayToastNotification === 'function') displayToastNotification(_getClarifyUILanguage(APP_STATE.pendingClarify?.question || '') === 'bn'
-        ? 'উপরের একটি অপশন বেছে নিন, অথবা “নিজের উত্তর লিখুন” চাপুন।'
+        ? 'উপরের একটি অপশন বেছে নাও, অথবা “নিজের উত্তর লেখো” চাপো।'
         : 'Please choose one of the options above, or tap "Write my own answer".');
       return;
     }
@@ -5889,7 +5890,14 @@ async function sendChatPromptToAI() {
     let promptText = typeof parseAndStripInlineCommandTokens === 'function' ? parseAndStripInlineCommandTokens(rawInputValue).trim() : rawInputValue.trim();
     if (!promptText) promptText = APP_STATE.selectedCommands.length > 0 ? 'Apply the selected @ command settings.' : '';
 
+    // Pending clarify continuation: the follow-up IS the topic/answer for
+    // the original creation request — never re-route it as fresh chat.
+    const _pendingIntent = APP_STATE.pendingClarify && APP_STATE.pendingClarify.intent;
     APP_STATE.selectedCommands=(APP_STATE.selectedCommands||[]).filter(c=>c.category!=='intent');
+    if (_pendingIntent && typeof attemptAddAtCommand === 'function') {
+      attemptAddAtCommand({ id: _pendingIntent==='create_slides'?'create_pdf':_pendingIntent, category:'intent', label:_pendingIntent, icon:_pendingIntent });
+      if (_pendingIntent==='create_slides' && typeof setCreationMode==='function') setCreationMode('slides');
+    }
     let intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
     if (!intentPayload && typeof paperlyDecideIntent === 'function') {
       // No @ command chosen: Gemini Decision 2 routes the request, so
@@ -5928,7 +5936,7 @@ async function sendChatPromptToAI() {
       if (!intentPayload) { if (typeof displayToastNotification === 'function') displayToastNotification('Failed to build intent after edit selection.'); return; }
     }
 
-    if (intentPayload && intentPayload.intent === 'create_pdf' && !APP_STATE.pendingClarify && !APP_STATE.pendingPDFOutline && promptText.length>3 &&
+    if (intentPayload && intentPayload.intent === 'create_pdf' && !APP_STATE.pendingClarify && !APP_STATE.pendingPDFOutline && promptText.length>3 && !(typeof isTopiclessCreationRequest==='function' && isTopiclessCreationRequest(promptText)) &&
         typeof paperlyPdfSetup === 'function') {
       const _setup = await paperlyPdfSetup();
       if (_setup==='cancel') return;
@@ -6009,7 +6017,7 @@ async function sendChatPromptToAI() {
         intentPayload.languageSource = 'format';
       }
     }
-    // Typing an approval ("ঠিক আছে", "তৈরি করুন", "ok") while an outline is
+    // Typing an approval ("ঠিক আছে", "তৈরি করো", "ok") while an outline is
     // waiting works exactly like pressing the Generate button — no extra AI
     // call and no accidental "outline revision".
     if ((intentPayload.intent === 'create_pdf' || intentPayload.intent === 'create_slides') &&
@@ -6087,8 +6095,8 @@ async function sendChatPromptToAI() {
       if (loadingElement && loadingElement.isConnected) loadingElement.remove();
       const askInBengali = /[\u0980-\u09FF]/.test(_clarifyRawAnswer) || (typeof detectOutputLanguage === 'function' && detectOutputLanguage(_clarifyRawAnswer) === 'bn');
       const topicQuestion = intentPayload.intent === 'create_slides'
-        ? (askInBengali ? 'কোন বিষয়ে স্লাইড/প্রেজেন্টেশন বানাতে চান? বিষয়টি লিখে পাঠান।' : 'What topic should the slide deck be about? Please type the subject.')
-        : (askInBengali ? 'কোন বিষয়ে পিডিএফ/ডকুমেন্ট বানাতে চান? বিষয়টি লিখে পাঠান।' : 'What topic should the PDF be about? Please type the subject.');
+        ? (askInBengali ? 'কোন বিষয়ে স্লাইড/প্রেজেন্টেশন বানাতে চাও? বিষয়টি লিখে পাঠাও।' : 'What topic should the slide deck be about? Please type the subject.')
+        : (askInBengali ? 'কোন বিষয়ে পিডিএফ/ডকুমেন্ট বানাতে চাও? বিষয়টি লিখে পাঠাও।' : 'What topic should the PDF be about? Please type the subject.');
       _setPendingClarifyState(intentPayload.intent, _clarifyOriginalPromptForThisTurn, topicQuestion);
       if (typeof _rePinIntentCommandForClarify === 'function') _rePinIntentCommandForClarify(intentPayload.intent);
       if (typeof appendClarifyMessageToUI === 'function') appendClarifyMessageToUI(topicQuestion, []);
@@ -6115,7 +6123,7 @@ async function sendChatPromptToAI() {
           await new Promise(resolve => setTimeout(resolve, 300));
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();
           const bn = /[\u0980-\u09FF]/.test(_clarifyRawAnswer);
-          const q = bn ? 'এটা কোথায় যোগ করতে চান? একটি অপশন বেছে নিন।' : 'Where should I add this? Pick a spot, or choose the page(s) yourself.';
+          const q = bn ? 'এটা কোথায় যোগ করতে চাও? একটি অপশন বেছে নাও।' : 'Where should I add this? Pick a spot, or choose the page(s) yourself.';
           _setPendingClarifyState('add', _clarifyOriginalPromptForThisTurn, q);
           if (typeof _rePinIntentCommandForClarify === 'function') _rePinIntentCommandForClarify('add');
           appendAddPlacementClarifyToUI(q, Math.max(1, _getDocPageCount()), bn);
