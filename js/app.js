@@ -5214,6 +5214,10 @@ function _setPendingClarifyState(intentId, originalPrompt, question, language = 
     examAnswers: (extra && extra.examAnswers)
       || ((existing && existing.intent === intentId) ? existing.examAnswers : null) || null,
     examResume: (extra && extra.examResume) || null,
+    examDecision: !!((extra && extra.examDecision) ||
+      (existing && existing.intent === intentId && existing.examDecision)),
+    examScope: (extra && extra.examScope) ||
+      ((existing && existing.intent === intentId) ? existing.examScope : null) || null,
     // Decision-model flow flags for this request chain: after the clarify
     // answer, the setup wizard / outline step still run if decision asked.
     decisionNeedsSetup: !!((extra && extra.decisionNeedsSetup) ||
@@ -6202,6 +6206,9 @@ async function sendChatPromptToAI() {
 
     // Markdown conversion is a decision outcome, not a keyword match.
     if (_decision.intent === 'convert_markdown' && typeof paperlyMarkdownToDocument === 'function') {
+      if (!_decision.continuesClarify) _clearPendingClarify();
+      APP_STATE.decisionOptions = (APP_STATE.decisionOptions || []).filter(c => c.category !== 'intent');
+      if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
       appendChatMessageToUI('user', promptText);
       inputField.value = '';
       if (typeof autoResizeTextarea === 'function') autoResizeTextarea(inputField);
@@ -6248,6 +6255,10 @@ async function sendChatPromptToAI() {
     if (intentPayload) {
       if (_autoIntent === 'create_slides') intentPayload.intent = 'create_slides';
       if (_autoIntent === 'exam') { intentPayload.examDecision = true; intentPayload.examScope = _decision.examScope || 'exam'; }
+      if (_continuesClarify && APP_STATE.pendingClarify && APP_STATE.pendingClarify.examDecision) {
+        intentPayload.examDecision = true;
+        intentPayload.examScope = APP_STATE.pendingClarify.examScope || intentPayload.examScope || 'exam';
+      }
       intentPayload.decision = _decision;
       intentPayload.needsClarify = !!_decision.needsClarify;
       intentPayload.needsSetup = !!_decision.needsSetup;
@@ -6287,7 +6298,13 @@ async function sendChatPromptToAI() {
         if (typeof renderAttachmentBar === 'function') renderAttachmentBar();
         if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
         const _rebuilt = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
-        if (_rebuilt) { _rebuilt.intent = intentPayload.intent; intentPayload = _rebuilt; }
+        if (_rebuilt) {
+          const _keep = { intent: intentPayload.intent, decision: intentPayload.decision,
+            needsClarify: intentPayload.needsClarify, needsSetup: intentPayload.needsSetup,
+            needsOutline: intentPayload.needsOutline, examDecision: intentPayload.examDecision,
+            examScope: intentPayload.examScope };
+          Object.assign(_rebuilt, _keep); intentPayload = _rebuilt;
+        }
       }
     }
 
@@ -6316,7 +6333,7 @@ async function sendChatPromptToAI() {
         (APP_STATE.pendingPDFOutline || APP_STATE.pendingExamOutline)));
     // Wizard-ও decision model-এর সিদ্ধান্তে: needsSetup বললেই fine-tune
     // wizard দেখাবে; না বললে decision-এর inferred length/language-ই চলবে।
-    if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !intentPayload.examDecision && _decision.hasTopic &&
+    if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !intentPayload.examDecision && !_decision.needsClarify && _decision.hasTopic &&
         typeof paperlyPdfSetup === 'function') {
       const _setup = (_decision.needsSetup || _decisionSetupAfterClarify)
         ? await paperlyPdfSetup(promptText)
@@ -6362,7 +6379,9 @@ async function sendChatPromptToAI() {
       _setPendingClarifyState(_clarifyIntent, promptText, _decision.clarifyQuestion, null, {
         decisionNeedsSetup: !!_decision.needsSetup,
         decisionNeedsOutline: !!_decision.needsOutline,
-        examAnswers: _decision.intent === 'exam' ? _examAnswersFrom(promptText) : null
+        examAnswers: _decision.intent === 'exam' ? _examAnswersFrom(promptText) : null,
+        examDecision: _decision.intent === 'exam',
+        examScope: _decision.intent === 'exam' ? (_decision.examScope || 'exam') : null
       });
       if (typeof _rePinIntentForClarify === 'function') _rePinIntentForClarify(_clarifyIntent);
       appendClarifyMessageToUI(_decision.clarifyQuestion, _decision.clarifyOptions || [],
@@ -6449,6 +6468,10 @@ async function sendChatPromptToAI() {
         _examAnswersFrom(_clarifyRawAnswer, { bareTi: true, strictOmr: /omr|ওএমআর/i.test((_pcDone && _pcDone.question) || '') })
       );
       if (_pcDone && _pcDone.examResume) intentPayload._examResume = _pcDone.examResume;
+      if (_pcDone && _pcDone.examDecision) {
+        intentPayload.examDecision = true;
+        intentPayload.examScope = _pcDone.examScope || intentPayload.examScope || 'exam';
+      }
     }
     // "AI suggestions" switch OFF: never ask the clarifying question (the
     // option-button "suggestions"). Reusing the same marker makes every PDF /
@@ -6511,10 +6534,15 @@ async function sendChatPromptToAI() {
       await new Promise(resolve => setTimeout(resolve, 500));
       if (loadingElement && loadingElement.isConnected) loadingElement.remove();
       const askInBengali = /[\u0980-\u09FF]/.test(_clarifyRawAnswer) || (typeof detectOutputLanguage === 'function' && detectOutputLanguage(_clarifyRawAnswer) === 'bn');
-      const topicQuestion = intentPayload.intent === 'create_slides'
+      const topicQuestion = intentPayload.examDecision
+        ? 'কোন বিষয়ে প্রশ্নপত্র বানাতে চাও? বিষয়টি লিখে পাঠাও।'
+        : intentPayload.intent === 'create_slides'
         ? (askInBengali ? 'কোন বিষয়ে স্লাইড/প্রেজেন্টেশন বানাতে চাও? বিষয়টি লিখে পাঠাও।' : 'কোন বিষয়ে স্লাইড/প্রেজেন্টেশন বানাতে চাও? বিষয়টি লিখে পাঠাও।')
         : (askInBengali ? 'কোন বিষয়ে পিডিএফ/ডকুমেন্ট বানাতে চাও? বিষয়টি লিখে পাঠাও।' : 'কোন বিষয়ে পিডিএফ/ডকুমেন্ট বানাতে চাও? বিষয়টি লিখে পাঠাও।');
-      _setPendingClarifyState(intentPayload.intent, _clarifyOriginalPromptForThisTurn, topicQuestion);
+      _setPendingClarifyState(intentPayload.intent, _clarifyOriginalPromptForThisTurn, topicQuestion, null, {
+        examDecision: !!intentPayload.examDecision, examScope: intentPayload.examScope || null,
+        decisionNeedsSetup: !!_decision.needsSetup, decisionNeedsOutline: !!_decision.needsOutline
+      });
       if (typeof _rePinIntentForClarify === 'function') _rePinIntentForClarify(intentPayload.intent);
       if (typeof appendClarifyMessageToUI === 'function') appendClarifyMessageToUI(topicQuestion, []);
       APP_STATE.isAIGenerating = false;
