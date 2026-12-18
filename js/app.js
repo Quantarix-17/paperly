@@ -1174,7 +1174,7 @@ async function callAIAPI(messages, opts = {}) {
   const { modelConfig, modelsUsedSet } = opts;
   const startCfg = modelConfig || getActiveAIModel();
   if (!startCfg) {
-    const err = new Error('No AI model has been added yet. Go to the "AI Models" button above and add at least one model.');
+    const err = new Error('আগে API key বসাও: Settings (⋮) → AI Models → key বসিয়ে Save করো।');
     err.noModelConfigured = true;
     throw err;
   }

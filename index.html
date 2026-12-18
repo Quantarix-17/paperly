@@ -438,7 +438,7 @@
         <span class="pa-face"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="currentColor"/><path d="M4 20c1.2-4 4.2-6 8-6s6.8 2 8 6z" fill="currentColor"/></svg></span><span class="pa-dot"></span>
       </button>
       <span class="logo-text">Paper<span class="brand-l">L</span>y</span>
-      <div id="chat-model-bar">
+      <div id="chat-model-bar" style="display:none">
         <span id="chat-model-bar-icon" class="ui-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 12h8M12 8v8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         </span>
@@ -446,7 +446,7 @@
           <option value="">No model added</option>
         </select>
       </div>
-      <div id="creation-mode-bar" title="Choose what 'New document' creates">
+      <div id="creation-mode-bar" style="display:none" title="Choose what 'New document' creates">
         <span class="ui-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20H6z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14.5 3.5V7H18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
         </span>
@@ -459,6 +459,7 @@
     <div class="spacer"></div>
 
     <button class="topbar-fab-btn" id="topbar-new-fab-btn" onclick="startNewProject()" aria-label="Start new document" title="New document">+</button>
+    <button class="topbar-btn btn-primary" id="paperly-download-btn" type="button" onclick="toggleExportMenu(event)" title="Download">⬇️ Download</button>
     <button class="topbar-btn" id="topbar-more-btn" type="button" aria-label="More options" aria-haspopup="menu" aria-expanded="false">⋮</button>
 
     <div id="topbar-actions" role="menu">
@@ -958,7 +959,7 @@
   <script>
     (function () {
       const panel = () => document.getElementById('export-menu-panel');
-      const trigger = () => document.getElementById('topbar-export-btn');
+      const trigger = () => document.getElementById('paperly-download-btn') || document.getElementById('topbar-export-btn');
       function closeExportMenu() {
         const p = panel(), t = trigger();
         if (p) { p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); }
@@ -985,12 +986,12 @@
       function renderItems(p) {
         const docPdf = isShown('topbar-truepdf-btn');
         const defs = [
-          { id: 'topbar-word-btn', label: 'Export to DOCX' },
-          { id: 'topbar-truepdf-btn', label: 'Export to PDF (slow)' },
-          { id: 'topbar-pdf-fast-btn', gate: 'topbar-truepdf-btn', label: 'Export to PDF (fast)' },
-          { id: 'export-pptx-btn', label: 'Export to PPTX' },
-          { id: 'export-slides-pdf-btn', label: docPdf ? 'Export to PDF (Slides)' : 'Export to PDF' },
-          { id: null, label: 'Export to JSON' }
+          { id: 'topbar-truepdf-btn', label: '⬇️ PDF Download' },
+          { id: 'export-slides-pdf-btn', label: docPdf ? '⬇️ Slide PDF Download' : '⬇️ PDF Download' },
+          { id: 'topbar-word-btn', label: 'Word file (.docx)' },
+          { id: 'export-pptx-btn', label: 'PowerPoint (.pptx)' },
+          { id: 'topbar-pdf-fast-btn', gate: 'topbar-truepdf-btn', label: 'PDF (দ্রুত, print দিয়ে)' },
+          { id: null, label: 'Project save (.aipdf)' }
         ].filter(d => d.id === null || isShown(d.gate || d.id));
         p.innerHTML = '';
         defs.forEach(d => {
