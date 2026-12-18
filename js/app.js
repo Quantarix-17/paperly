@@ -205,7 +205,10 @@ function _lengthModeDetailBlock() {
   if (m === 'short_pdf') return `
     === DOCUMENT LENGTH AND DEPTH: SHORT (the user picked this chip — OVERRIDES "standard length" and the standing Instruction's "4-8 pages") ===
     The user explicitly chose a SHORT document: compact and focused, about 2-5 A4 pages at most. Keep only the essential definitions, key formulas/facts, one or two representative examples and a brief summary. No long derivations, no extra examples, no practice section, no filler — but do not drop anything essential.`;
-  return '';
+  return `
+    === DEFAULT LENGTH: BALANCED MEDIUM (normal — the user did not pick short or long) ===
+    খুব বেশি দীর্ঘও না, খুব বেশি ছোটও না: write a balanced, medium-length document by default. Cover the topic completely and explain every concept সহজে (plain words/example first, then the standard definition/formula), with the key examples and tables it genuinely needs — but no padding, no repeated explanation, no extra topics, and no squeezing out needed steps either.
+    A typical single topic lands around 4-8 A4 pages; a narrow topic is naturally shorter and a broad topic longer only as far as its real scope needs. If the user picks সংক্ষেপে (short) or বিস্তারিত (long) in the setup wizard, or asks for short/long in their own words, that choice overrides this default.`;
 }
 
 // Final, last-in-prompt reminders (models follow the END of a long prompt most strongly).
@@ -1913,8 +1916,9 @@ function buildSharedRules(isMonochromeMode, outputLanguage, options) {
     === DOCUMENT LENGTH AND DEPTH: EXTRA DETAILED (OVERRIDES ANY "STANDARD LENGTH" / "RIGHT-SIZED" / "4-8 PAGES" RULE, INCLUDING THE STANDING INSTRUCTION) ===
     The user chose Extra Detailed. Ignore every instruction that asks for a standard, short, compact or right-sized length. Write a very long, very deep document as defined in the EXTRA DETAILED MODE rules. Never stop early.${_extraDetailRule()}
   ` : `
-    === DOCUMENT LENGTH AND DEPTH: RIGHT-SIZED, COMPLETE, NEVER TRUNCATED ===
-    Make the document exactly as long as the request needs: NO extending and NO shortening. Aim for a STANDARD level of length.
+    === DOCUMENT LENGTH AND DEPTH: BALANCED MEDIUM BY DEFAULT, COMPLETE, NEVER TRUNCATED ===
+    Default (normal) length is balanced medium: খুব বেশি দীর্ঘও না, খুব বেশি ছোটও না — exactly as long as the request needs, NO extending and NO shortening. Only an explicit short/long choice by the user (setup wizard or their own words) changes this.
+    By default, explain every concept সহজে: plain words or a familiar example first, then the standard definition/formula/rule — সহজ ভাষা, কিন্তু academic standard/accuracy/terminology পুরোপুরি বজায় রেখে।
     - Cover every part, concept, formula, example, table and useful visual (charts and illustrations only — never diagrams) that the request, and any attached source, genuinely needs, explained clearly and completely. Never leave out something the request needs, and never stop before the document is finished.
     - Do NOT pad: no extra topics the user did not ask for, no repeated explanations, no filler examples, no restating the same point to fill pages.
     - Do NOT compress: do not skip a requested section, a key step or a needed explanation just to be short.

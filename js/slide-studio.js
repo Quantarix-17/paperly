@@ -284,7 +284,7 @@ function _slideDeckLengthRule(lengthHint) {
   if (lengthHint === 'short_slides') {
     return `- LENGTH: COMPACT DECK — the user explicitly asked for a compact deck. Cover only the essential points, one per slide, and cut anything that isn't necessary. The exact count is your call — typically 3-6 for a simple topic.\n`;
   }
-  return `- SLIDE COUNT is your call — as many or as few as the topic genuinely needs (typically somewhere between 3 and 25; go higher only if the material really is that big). One idea per slide.\n`;
+  return `- LENGTH: BALANCED MEDIUM by default (খুব বেশি দীর্ঘও না, খুব বেশি ছোটও না) — typically 8-15 slides for a normal topic, fewer for a narrow one, more only if the material genuinely needs it. Explain each concept সহজে in plain words, keeping standard terminology and accuracy. One idea per slide.\n`;
 }
 
 // ========================================================================
