@@ -3032,7 +3032,7 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
           `Never ask more than one question. If the message already resolves the ambiguity (including a prior clarifying question's answer folded into it), return {"action":"proceed"}.`;
 
         const _decisionCallStartedAt = Date.now();
-    const decisionResult = await callAIAPI([{ role: 'system', content: decisionSystemPrompt }, { role: 'user', content: _gateUserPrompt(userPrompt, fileContextString) }], { fast: true,
+    const decisionResult = await paperlyDecisionCall([{ role: 'system', content: decisionSystemPrompt }, { role: 'user', content: _gateUserPrompt(userPrompt, fileContextString) }], { fast: true,
       forceJson: true,
       modelsUsedSet,
       modelConfig: activeCfg,
@@ -3258,7 +3258,7 @@ async function generateExplicitLengthPDFDirectMode(promptText, fileContextString
     `Never ask more than one question. If the message already resolves the ambiguity (including a prior clarifying question's answer folded into it), return {"action":"proceed"}.`;
 
       const _decisionCallStartedAt = Date.now();
-      const decisionResult = await callAIAPI([{ role: 'system', content: decisionSystemPrompt }, { role: 'user', content: _gateUserPrompt(userPrompt, fileContextString) }], { fast: true, forceJson: true, modelsUsedSet, maxTokens: APP_CONFIG.ROUTER_MAX_OUTPUT_TOKENS });
+      const decisionResult = await paperlyDecisionCall([{ role: 'system', content: decisionSystemPrompt }, { role: 'user', content: _gateUserPrompt(userPrompt, fileContextString) }], { fast: true, forceJson: true, modelsUsedSet, maxTokens: APP_CONFIG.ROUTER_MAX_OUTPUT_TOKENS });
     // Let the chat typing bubble visibly animate for a moment before we act
     // on the decision.
     await ensureMinimumThinkingDelay(_decisionCallStartedAt);
@@ -5681,7 +5681,7 @@ async function generatePDFOutlineDirectMode(
         `Never add a "write my own" option; the app adds that automatically.`;
 
       const decisionStartedAt = Date.now();
-      const decisionResult = await callAIAPI(
+      const decisionResult = await paperlyDecisionCall(
         [{ role: 'system', content: decisionSystemPrompt }, { role: 'user', content: _gateUserPrompt(userPrompt, fileContextString) }],
         {
           fast: true,
@@ -5883,6 +5883,21 @@ async function sendChatPromptToAI() {
     if (!promptText) promptText = APP_STATE.selectedCommands.length > 0 ? 'Apply the selected @ command settings.' : '';
 
     let intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
+    if (!intentPayload && typeof paperlyDecideIntent === 'function') {
+      // No @ command chosen: Gemini Decision 2 routes the request, so
+      // users can just type what they want in plain words.
+      const _autoIntent = await paperlyDecideIntent(promptText);
+      if (_autoIntent) {
+        if (_autoIntent === 'create_slides' && typeof setCreationMode === 'function') setCreationMode('slides');
+        if ((_autoIntent === 'create_pdf' || _autoIntent === 'exam') && typeof setCreationMode === 'function') setCreationMode('pdf');
+        const _cmdId = _autoIntent === 'chat' ? 'chat' : _autoIntent === 'edit' ? 'edit' : 'create_pdf';
+        if (typeof attemptAddAtCommand === 'function') {
+          attemptAddAtCommand({ id: _cmdId, category: 'intent', label: _cmdId, icon: _cmdId });
+        }
+        if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+        intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
+      }
+    }
     if (!intentPayload) {
       if (typeof openAtCommandMenu === 'function') openAtCommandMenu('button');
       if (typeof showAtCommandToast === 'function') showAtCommandToast('Please select an @ command first (e.g. @Chat, @Edit, @Create PDF)');
@@ -6719,7 +6734,7 @@ async function sendChatPromptToAI() {
               `Never add a write-my-own option; the app adds that automatically.` +
               (scopeRule ? `\n${scopeRule}` : '');
             const decisionStartedAt = Date.now();
-            const decisionResult = await callAIAPI([
+            const decisionResult = await paperlyDecisionCall([
               { role: 'system', content: decisionSystemPrompt },
               { role: 'user', content: _gateUserPrompt(userPrompt, fileContextString) }
             ], { fast: true, forceJson: true, modelsUsedSet, maxTokens: APP_CONFIG.ROUTER_MAX_OUTPUT_TOKENS });
