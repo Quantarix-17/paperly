@@ -195,9 +195,9 @@
   // Where the .ttf comes from, in order:
   //   1. window.WORD_EXPORT_KALPURUSH_URL  (set it if the file lives elsewhere)
   //   2. every @font-face { font-family: Kalpurush } url() in the page CSS
-  //   3. fonts/Kalpurush.ttf and a few common spellings, next to index.html
+  //   3. fonts/kalpurush.ttf and a few common spellings, next to index.html
   // It must be a TrueType (.ttf) file: WOFF/WOFF2/CFF-OpenType cannot be embedded.
-  const KALPURUSH_URL_GUESSES = ['fonts/Kalpurush.ttf', 'fonts/kalpurush.ttf', 'fonts/Kalpurush-Regular.ttf',
+  const KALPURUSH_URL_GUESSES = ['fonts/kalpurush.ttf', 'fonts/kalpurush.ttf', 'fonts/Kalpurush-Regular.ttf',
     'fonts/kalpurush-regular.ttf', 'fonts/Kalpurush.TTF'];
   let _fontPromise = null;
 
@@ -262,7 +262,7 @@
   function loadKalpurushFont() {
     if (_fontPromise) return _fontPromise;
     _fontPromise = (async () => {
-      let why = 'no Kalpurush .ttf found (put it at fonts/Kalpurush.ttf)';
+      let why = 'no Kalpurush .ttf found (put it at fonts/kalpurush.ttf)';
       for (const url of kalpurushUrlCandidates()) {
         try {
           const res = await withTimeout(fetch(url, { cache: 'force-cache' }), 6000, 'font download');
@@ -2687,7 +2687,8 @@
         try { await loadOne(u); if (window.JSZip) return window.JSZip; } catch (e) { console.warn('[WordExport] JSZip load failed:', e.message || e); }
       }
       return null;
-    })();   // failure is cached on purpose: don't make every later step wait again
+    })();
+    _jszipPromise.then(z => { if (!z) _jszipPromise = null; }); // failure not cached: retry next export
     return _jszipPromise;
   }
 
@@ -2993,7 +2994,7 @@
       }
       _lap('finalized — total');
       downloadBlob(blob, name + '.docx');
-      const fontNote = kalpurushBytes ? '' : ' (Kalpurush font was not embedded: add fonts/Kalpurush.ttf)';
+      const fontNote = kalpurushBytes ? '' : ' (Kalpurush font was not embedded: add fonts/kalpurush.ttf)';
       toast(uneditableCount
         ? `⚠️ Saved. ${uneditableCount} chart/figure(s) were exported as pictures, so their text is not editable.${fontNote}`
         : '✅ Word Document Saved' + fontNote);

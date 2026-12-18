@@ -3761,7 +3761,7 @@ function buildSlideDeckClarifyDecisionPrompt(outputLanguage) {
     `Language: ${outputLanguage}.\n` +
     `STEP 1 — CONTENT CATEGORY CHECK (always do this FIRST): every deck is classified into exactly ONE of these 4 fixed content categories, which decides the whole deck's depth, layout mix and background mood:\n${categoryList}\n` +
     `If the request could genuinely fit MORE THAN ONE of these 4 categories — the subject/phrasing does not make it obvious which style of deck is wanted (e.g. a school subject could be quick class notes OR could just as well be a general/creative deck; a business-sounding word could be an investor pitch OR an internal office report) — respond with ONLY this JSON object and NOTHING else: {"action":"clarify_category","question":"one short question, in ${outputLanguage}, asking which style/category of deck they want"}. Do NOT invent your own "options" list for this case — the app always shows the exact 4 fixed category choices itself, plus a "type my own" option. Only skip this step when the category is already obvious from the request.\n` +
-    `STEP 2 — only reached once the category is already obvious (or was just resolved): THEN, and only then, consider an ordinary clarifying question. DEFAULT TO ASKING: asking is your default action, not generating. Ask ONE short clarifying question with tick-style options whenever audience/level, depth or length, tone/style, scope, or which angle/sub-topics to emphasize could reasonably go more than one way — this is true for almost every request, including short or single-line topics (e.g. a school topic could be a quick class-note deck OR a full exam-prep deck; a business topic could be an investor pitch OR an internal team update). Only skip the question on the rare request that already pins ALL of these down explicitly enough that no other reasonable deck could result; treat that as a high bar, not a low one. When genuinely unsure whether to ask, ask.\n` +
+    `STEP 2 — only reached once the category is already obvious (or was just resolved): THEN, and only then, consider an ordinary clarifying question. DEFAULT TO PROCEEDING: generate directly with sensible defaults (audience=student, depth=normal). Ask ONE clarifying question ONLY if the topic itself is missing or two completely different decks are equally likely. Never ask about audience/depth/tone/scope.\n` +
     `Respond with ONLY one of these THREE JSON objects, nothing else:\n` +
     `1. {"action":"clarify_category","question":"..."} — see STEP 1 above. Takes priority over #2.\n` +
     `2. {"action":"clarify","question":"one short, specific question","options":["short option A","short option B","short option C"]} ("options" is 2 to 5 short, concrete, genuinely different phrases, a few words each, NOT full sentences — do NOT include a "write my own"/"other" option, the app adds that automatically).\n` +
@@ -5062,7 +5062,7 @@ function renderSlideDeckPreview(deck) {
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
     container.innerHTML = `<div class="slide-empty-state">
       <div class="slide-empty-icon">🖼️</div>
-      <p>No slide deck yet. Use <b>@Create Slides</b> in the chat to generate one.</p>
+      <p>No slide deck yet. উপরে স্লাইড বেছে নিয়ে chat-এ topic লেখো।</p>
     </div>`;
     return;
   }
@@ -6068,7 +6068,7 @@ function navigateSlide(direction) {
 
 function viewSlideDeck() {
   if (!APP_STATE.slideDeck) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('No slide deck yet — use @Create Slides first.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('No slide deck yet — স্লাইড বেছে নিয়ে topic লেখো.');
     return;
   }
   renderSlideDeckPreview(APP_STATE.slideDeck);
@@ -6088,7 +6088,7 @@ function openSlidePresentationMode() {
   const deck = APP_STATE.slideDeck;
   _ensureDeckVisuals(deck);
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('No slide deck yet — use @Create Slides first.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('No slide deck yet — স্লাইড বেছে নিয়ে topic লেখো.');
     return;
   }
   _presentModeIndex = Number.isInteger(_slideDeckCurrentIndex) ? _slideDeckCurrentIndex : 0;
@@ -6626,7 +6626,7 @@ async function exportSlideDeckToPdf(btn) {
   _ensureDeckVisuals(deck);
   try { recordSlideDeckAccepted(deck, 2); } catch (_) {}
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('No slide deck to export yet — use @Create Slides first.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('No slide deck to export yet — স্লাইড বেছে নিয়ে topic লেখো.');
     return;
   }
   if (typeof window.print !== 'function') {
@@ -7669,7 +7669,7 @@ async function exportSlideDeckToPptx(btn) {
   _ensureDeckVisuals(deck);
   try { recordSlideDeckAccepted(deck, 2); } catch (_) {}
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('No slide deck to export yet — use @Create Slides first.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('No slide deck to export yet — স্লাইড বেছে নিয়ে topic লেখো.');
     return;
   }
   if (typeof window.PptxGenJS === 'undefined') {

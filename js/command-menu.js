@@ -580,7 +580,7 @@ function getAtCommandDisabledReason(cmd) {
   }
 
   if (cmd.category === 'length') {
-    if (!sel.some(c => c.id === 'create_pdf' || c.id === 'add')) return _currentAtCommandMode() === 'slides' ? 'Select @Create Slides first' : 'Select @Create or @Add first';
+    if (!sel.some(c => c.id === 'create_pdf' || c.id === 'add')) return _currentAtCommandMode() === 'slides' ? 'স্লাইড বেছে নাও' : 'PDF বেছে নাও';
     const other = sel.find(c => c.category === 'length' && c.id !== cmd.id);
     if (other) return `Remove @${other.label} first — choose one length`;
   }
@@ -1882,7 +1882,7 @@ function buildAtCommandInstructionText(intentPayload) {
   const isSlideIntent = ['create_slides', 'edit_slide', 'edit_deck', 'custom_background'].includes(intentPayload.intent);
   if (intentPayload.visual === 'canvas') {
     if (isSlideIntent) {
-      parts.push('VISUAL SUPPORT: CANVAS — MANDATORY, NOT OPTIONAL: the user explicitly turned on Canvas, so this response MUST include at least one genuine visual figure — a real hand-drawn <svg>...</svg> illustration/diagram, a <!--DIAGRAM_TEMPLATE:id--> placeholder, or a <!--CHART:type:...--> data-chart placeholder — somewhere in the generated content. This applies even if you judge the topic could be explained in text alone; find or design a genuinely relevant diagram, concept map, comparison chart, or illustrative artwork for the subject and include it regardless. There must never be zero figures in a Canvas-selected response. If the content naturally supports more than one figure, include all of them, but at minimum one is required.');
+      parts.push('VISUAL SUPPORT: CANVAS — MANDATORY, NOT OPTIONAL: the user explicitly turned on Canvas, so this response MUST include at least one genuine visual figure — a real hand-drawn <svg>...</svg> illustration/diagram, a <!--CHART:type:...--> data-chart placeholder — somewhere in the generated content. This applies even if you judge the topic could be explained in text alone; find or design a genuinely relevant diagram, concept map, comparison chart, or illustrative artwork for the subject and include it regardless. There must never be zero figures in a Canvas-selected response. If the content naturally supports more than one figure, include all of them, but at minimum one is required.');
     } else {
       parts.push('ILLUSTRATIONS: ON (user turned Canvas on) — MANDATORY: the document MUST include at least one genuine ILLUSTRATION — a flat-design scene/artwork/icon-style picture (use the <!--ILLUSTRATION:...--> placeholder when the catalog has a near-exact match, otherwise a well-made hand-drawn <svg> illustration) that is relevant to the topic. A data chart or table alone does NOT satisfy this. Add more illustrations where the content naturally supports them. Other figures (charts, graphs, tables, geometry figures) may still be used alongside.');
     }

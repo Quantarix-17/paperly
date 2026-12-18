@@ -33,11 +33,11 @@
         '\\b(?:create|make|build|generate|give)\\s+(?:an?\\s+)?(?:exam|test|paper|mcq)'
       ],
       omrOnlyPatterns: [
-        'শুধু\\s*(?:একটি\\s*|একটা\\s*)?(?:ওএমআর|ওমআর)',
-        '(?:ওএমআর|ওমআর)\\s*শিট\\s*(?:শুধু|মাত্র)',
-        '(?:শুধু|মাত্র|একটি|একটা)\\s*(?:ওএমআর|ওমআর)\\s*(?:শিট)?\\s*(?:তৈরি|বানাও|বানিয়ে|বানাতে|দাও|দিন|চাই|করো|করুন)',
-        '(?:ওএমআর|ওমআর)\\s*(?:শিট)?\\s*(?:তৈরি\\s*করো|বানাও|বানিয়ে\\s*দাও|দাও|দিন|চাই)',
-        '(?:ওএমআর|ওমআর)\\s*(?:শিট)?\\s*(?:তৈরি|বানাও|বানান|বানিয়ে|দাও|দিন|করো|করুন|চাই)',
+        'শুধু\\s*(?:একটি\\s*|একটা\\s*)?(?:ওএমআর|ওমআর|omr)',
+        '(?:ওএমআর|ওমআর|omr)\\s*শিট\\s*(?:শুধু|মাত্র)',
+        '(?:শুধু|মাত্র|একটি|একটা)\\s*(?:ওএমআর|ওমআর|omr)\\s*(?:শিট)?\\s*(?:তৈরি|বানাও|বানিয়ে|বানাতে|দাও|দিন|চাই|করো|করুন)',
+        '(?:ওএমআর|ওমআর|omr)\\s*(?:শিট)?\\s*(?:তৈরি\\s*করো|বানাও|বানিয়ে\\s*দাও|দাও|দিন|চাই)',
+        '(?:ওএমআর|ওমআর|omr)\\s*(?:শিট)?\\s*(?:তৈরি|বানাও|বানান|বানিয়ে|দাও|দিন|করো|করুন|চাই)',
         '(?:^|[\\s।,.;])(?:only|just)\\s+(?:the\\s+)?(?:an?\\s+)?(?:omr|ওএমআর|ওমআর)',
         '(?:omr|ওএমআর|ওমআর)\\s+(?:only|just)',
         '\\b(?:create|make|generate|build|give|need|want|produce|render)\\s+(?:me\\s+)?(?:an?\\s+)?(?:omr|ওএমআর|ওমআর)(?:\\s+(?:sheet|answer\\s*sheet))?\\b',
@@ -258,8 +258,8 @@
 
     sampleQuestions: [
       { q: 'বাংলাদেশের জাতীয় ফুল কোনটি?', options: ['গোলাপ', 'শাপলা', 'কৃষ্ণচূড়া', 'রজনীগন্ধা'], answer: 1 },
-      { q: 'কোনটি সন্ধির উদাহরণ?', options: ['নমস্কার', 'সুধাকর', 'হাতঘড়ি', 'পাঠশালা'], answer: 1 },
-      { q: 'পানির রাসায়নিক সংকেত কোনটি?', options: ['$\\mathrm{CO_2}$', '$\\mathrm{H_2O}$', '$\\mathrm{NaCl}$', '$\\mathrm{O_2}$'], answer: 1 }
+      { q: 'কোনটি সন্ধির উদাহরণ?', options: ['সুধাকর', 'হাতঘড়ি', 'নমস্কার', 'পাঠশালা'], answer: 2 },
+      { q: 'পানির রাসায়নিক সংকেত কোনটি?', options: ['$\\mathrm{CO_2}$', '$\\mathrm{NaCl}$', '$\\mathrm{O_2}$', '$\\mathrm{H_2O}$'], answer: 3 }
     ],
 
     templates: {
@@ -693,8 +693,9 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
       if (!q || options.length < need) return;
       options = options.slice(0, need);
       if (new Set(options.map(norm)).size < need) return;
-      const key = norm(q).slice(0, 80); if (seen.has(key)) return; seen.add(key);
+      const key = norm(q).slice(0, 400); if (seen.has(key)) return; seen.add(key);
       let ans = answerIndex(item.answer != null ? item.answer : item.correct, need);
+      if (ans < 0) return; // invalid answer: drop question, never ship broken key
       const q2 = { q, options, answer: ans };
       if (EXAM_LIBRARY.defaults.shuffleOptions && ans >= 0 && !options.some(o => POSITIONAL_REF.test(o))) {
         const idx = options.map((_, i) => i);
