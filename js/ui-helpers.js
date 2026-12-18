@@ -1910,6 +1910,27 @@ window.paperlyPdfSetup = function (promptText) {
 
 
 // ===== + menu: file attach + Skill / Copy / Copy & Refine in one place =====
+// Mobile: keyboard খোলা থাকলে + চাপলে input blur হয়ে keyboard বন্ধ হয়ে যেত।
+// তাই textarea focused থাকলে pointerdown-এই preventDefault করে menu খোলা হয়,
+// focus/caret input-এই থাকে; পরের synthetic click-টা ignore করা হয়।
+var _plusSavedSel = null;
+function _plusInput() { return document.getElementById('chat-input-textarea'); }
+function _plusSaveSel() {
+  var ta = _plusInput();
+  if (ta && document.activeElement === ta) {
+    try { _plusSavedSel = { s: ta.selectionStart, e: ta.selectionEnd }; } catch (_) { _plusSavedSel = null; }
+    return true;
+  }
+  return false;
+}
+function _plusRestoreFocus() {
+  var ta = _plusInput();
+  if (!ta) return;
+  try {
+    ta.focus({ preventScroll: true });
+    if (_plusSavedSel) ta.setSelectionRange(_plusSavedSel.s, _plusSavedSel.e);
+  } catch (_) { try { ta.focus(); } catch (__) {} }
+}
 window.paperlyPlusMenu = function () {
   var old = document.getElementById('paperly-plus-menu');
   if (old) { old.remove(); return; }
@@ -1937,18 +1958,28 @@ window.paperlyPlusMenu = function () {
   document.body.appendChild(box);
   if (window.paperlyPushEsc) box._popEsc = window.paperlyPushEsc(function () { if (box._popEsc) box._popEsc(); box.remove(); });
   box.querySelectorAll('[data-act]').forEach(function (b) {
-    b.onclick = function () {
-      var act = b.dataset.act;
+    var acted = false;
+    function act() {
+      if (acted) return; acted = true;
+      var a = b.dataset.act;
       box.remove();
-      if (act === 'file') {
+      if (a === 'file') {
+        // File picker নিজেই keyboard সরাবে; এখানে focus ফেরানো হয় না।
         var inp = document.getElementById('file-upload-input');
         if (inp) inp.click();
-      } else if (act === 'skill') {
+      } else if (a === 'skill') {
         if (window.PaperlySkills) window.PaperlySkills.open();
       } else {
-        window.paperlyQuickCopy(act);
+        window.paperlyQuickCopy(a);
+        _plusRestoreFocus();
       }
-    };
+    }
+    // Menu item চাপলেও input blur যেন না হয় (keyboard থাকবে)।
+    b.addEventListener('pointerdown', function (e) {
+      if (_plusSaveSel()) { e.preventDefault(); act(); }
+    });
+    b.addEventListener('mousedown', function (e) { if (_plusInput() === document.activeElement) e.preventDefault(); });
+    b.onclick = act;
   });
   setTimeout(function () {
     document.addEventListener('click', function h(e) {
@@ -1958,6 +1989,31 @@ window.paperlyPlusMenu = function () {
     });
   }, 0);
 };
+(function () {
+  function init() {
+    var btn = document.getElementById('paperly-plus-btn');
+    if (!btn || btn._plusKbGuard) return;
+    btn._plusKbGuard = true;
+    var suppressClick = false;
+    btn.addEventListener('pointerdown', function (e) {
+      if (_plusSaveSel()) {
+        e.preventDefault(); // blur ঠেকাও -> keyboard খোলা থাকবে
+        suppressClick = true;
+        window.paperlyPlusMenu();
+        setTimeout(function () { suppressClick = false; }, 400);
+      }
+    });
+    btn.addEventListener('mousedown', function (e) {
+      if (_plusInput() === document.activeElement) e.preventDefault();
+    });
+    btn.addEventListener('click', function (e) {
+      if (suppressClick) { e.preventDefault(); suppressClick = false; return; }
+      window.paperlyPlusMenu();
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
 
 
 // ===== Manual PDF / Slide toggle in header =====
