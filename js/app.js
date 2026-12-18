@@ -5159,7 +5159,10 @@ function _setPendingClarifyState(intentId, originalPrompt, question, language = 
     originalPrompt,
     question,
     language: resolvedLanguage,
-    qaHistory
+    qaHistory,
+    // Fine-tune wizard already ran for this request chain (before the
+    // clarify/outline question) — never show it again on the answer.
+    pdfSetupDone: !!((existing && existing.pdfSetupDone) || APP_STATE._pdfSetupDoneChain)
   };
   try { localStorage.setItem('paperly_pending_clarify', JSON.stringify(APP_STATE.pendingClarify)); } catch (_) {}
 }
@@ -5943,10 +5946,19 @@ async function sendChatPromptToAI() {
       if (!intentPayload) { if (typeof displayToastNotification === 'function') displayToastNotification('Failed to build intent after edit selection.'); return; }
     }
 
-    if (intentPayload && intentPayload.intent === 'create_pdf' && !APP_STATE.pendingPDFOutline && !APP_STATE.pendingExamOutline && !(typeof _isExamLikeRequest==='function' && _isExamLikeRequest(promptText)) && promptText.length>3 && !(typeof isTopiclessCreationRequest==='function' && isTopiclessCreationRequest(promptText)) &&
+    // Fine-tune wizard: exactly ONCE per creation request. A clarify
+    // answer (e.g. level), outline approval/revision, or any continuation
+    // of the same request must never re-open it.
+    const _isSetupContinuation = !!(APP_STATE.pendingClarify || APP_STATE.pendingPDFOutline ||
+      APP_STATE.pendingExamOutline ||
+      (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ||
+      (typeof _isTypedOutlineApproval === 'function' && _isTypedOutlineApproval(promptText) &&
+        (APP_STATE.pendingPDFOutline || APP_STATE.pendingExamOutline)));
+    if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !(typeof _isExamLikeRequest==='function' && _isExamLikeRequest(promptText)) && promptText.length>3 && !(typeof isTopiclessCreationRequest==='function' && isTopiclessCreationRequest(promptText)) &&
         typeof paperlyPdfSetup === 'function') {
       const _setup = await paperlyPdfSetup();
       if (_setup==='cancel') return;
+      APP_STATE._pdfSetupDoneChain = true;
       if (_setup) {
         if (_setup.length==='normal') APP_STATE.selectedCommands=(APP_STATE.selectedCommands||[]).filter(c=>c.category!=='length');
         if ((_setup.length === 'long_pdf' || _setup.length === 'short_pdf') &&
