@@ -2777,7 +2777,12 @@ function _fitSplit(page, container, node, hasOther) {
       head.remove();
       return { fits, h, lh };
     };
-    const split = _chooseParagraphSplit(node, probe, hasOther);
+    let split = _chooseParagraphSplit(node, probe, hasOther);
+    // Big-gap override: widow/orphan control must not leave a huge blank
+    // at the page foot — with >180px free, a 1-line head beats the gap.
+    if (!split && hasOther && _flowFreeSpace(page) > 180) {
+      split = _chooseParagraphSplit(node, probe, false);
+    }
     if (split) {
       if (node.tagName === 'LI') {
         split.tail.style.listStyle = 'none';
@@ -2972,24 +2977,34 @@ function _tryImageFillFit(page, block) {
   try {
     if (!block || block.nodeType !== 1 || block.hasAttribute('data-fill-fit')) return false;
     const img = block.tagName === 'IMG' ? block
-      : (block.querySelectorAll('img').length === 1 ? block.querySelector('img') : null);
+      : (block.querySelectorAll('img').length === 1 ? block.querySelector('img')
+        : (block.querySelectorAll('svg').length === 1 ? block.querySelector('svg') : null));
     if (!img) return false;
     if ((block.textContent || '').replace(/[\s ]+/g, '').length > 80) return false; // caption-ish only
     const free = _flowFreeSpace(page);
     if (!isFinite(free) || free < 160) return false;
-    // Measure the block on its current page, then place + shrink on `page`.
-    const blockH = block.offsetHeight || 0;
-    const imgW = img.offsetWidth || 0;
-    if (!(blockH > free && imgW > 0)) return false;
-    const scale = (free - 6) / blockH;
-    if (scale < 0.8) return false;
+    // _fitSplit detached the block before giving up, so measuring it here
+    // read height 0 and this fill never ran — the page kept its big gap.
+    // Put it on the page first, measure for real, then shrink to fit.
     const footer = _wfFooter(page);
-    page.insertBefore(block, footer || null);
+    if (!block.isConnected) page.insertBefore(block, footer || null);
+    const blockH = block.offsetHeight || 0;
+    const imgW = img.offsetWidth || (img.getBoundingClientRect ? img.getBoundingClientRect().width : 0) || 0;
+    if (!(blockH > free && imgW > 0)) { block.remove(); return false; }
+    const scale = (free - 44) / blockH; // margins + caption don't shrink
+    // A large gap justifies a bigger shrink than a small one: leaving
+    // 300px+ blank under the text looks broken, a smaller figure doesn't.
+    if (scale < (free >= 240 ? 0.45 : 0.8)) { block.remove(); return false; }
+    if (block.parentNode !== page) page.insertBefore(block, footer || null);
     const target = block.classList && (block.classList.contains('figure-pro') || block.classList.contains('figure-frame'))
       ? block : img;
     const curW = target.offsetWidth || imgW;
     target.style.setProperty('width', Math.max(80, Math.floor(curW * scale)) + 'px', 'important');
     if (target === img) img.style.setProperty('height', 'auto', 'important');
+    if (img.tagName && img.tagName.toLowerCase() === 'svg') {
+      img.style.setProperty('width', '100%', 'important');
+      img.style.setProperty('height', 'auto', 'important');
+    }
     block.setAttribute('data-fill-fit', '1');
     if (_wfFits(page)) return true;
     // Did not fit after all: caller puts it back; keep the shrink (it only
@@ -3588,7 +3603,10 @@ function _splitTextBlockAcrossPages(node, page, createdPages, contentFits, creat
       renderMath(c);
       return page;
     }
-    const split = _chooseParagraphSplit(rest, probe, hasOther(page));
+    let split = _chooseParagraphSplit(rest, probe, hasOther(page));
+    if (!split && hasOther(page) && _flowFreeSpace(page) > 180) {
+      split = _chooseParagraphSplit(rest, probe, false);
+    }
     if (!split) {
       if (hasOther(page)) { page = createNewPage(); createdPages.push(page); continue; }
       const c = rest.cloneNode(true);
@@ -4076,6 +4094,86 @@ function _pgPlaceCaret(page, where, x) {
   return target;
 }
 
+// ---- Page-boundary merge (Word-like) ----
+// execCommand('delete') silently does nothing when focus/selection is not
+// inside a focused editable (it happened after _pgPlaceCaret moved the
+// caret to the previous page), so boundary Backspace/Delete edit the DOM
+// directly: merge the two edge blocks when they are plain text blocks,
+// otherwise delete the neighbouring character. Reflow then pulls content
+// up into any gap on the previous page.
+function _pgEdgeTextNode(page, dir) {
+  const footer = page.querySelector(':scope > .page-footer-number');
+  const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT, {
+    acceptNode(n) {
+      if (footer && footer.contains(n)) return NodeFilter.FILTER_REJECT;
+      return n.nodeValue && n.nodeValue.replace(/[\s\u200b\u00a0]/g, '')
+        ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    }
+  });
+  let last = null, n;
+  while ((n = walker.nextNode())) { last = n; if (dir > 0) break; }
+  return dir > 0 ? last : last;
+}
+function _pgGraphemeLen(str, fromEnd) {
+  try {
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      const segs = Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(str));
+      if (segs.length) return (fromEnd ? segs[segs.length - 1] : segs[0]).segment.length;
+    }
+  } catch (_) {}
+  return 1;
+}
+function _pgSetCaret(node, offset) {
+  const page = node && (node.nodeType === 1 ? node : node.parentElement);
+  const pg = page && page.closest ? page.closest('.doc-page-canvas') : null;
+  if (pg) { try { pg.focus({ preventScroll: true }); } catch (_) { try { pg.focus(); } catch (_) {} } }
+  const r = document.createRange();
+  r.setStart(node, Math.max(0, Math.min(offset, node.nodeType === 3 ? node.nodeValue.length : node.childNodes.length)));
+  r.collapse(true);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+  ensureCaretVisible();
+}
+function _pgMergeEdgeBlocks(prevPage, page) {
+  const prevKids = _pgContentChildren(prevPage);
+  const curKids = _pgContentChildren(page);
+  const last = prevKids[prevKids.length - 1];
+  const first = curKids[0];
+  if (!last || !first) return false;
+  const plain = el => /^(P|DIV|LI|H[1-6]|BLOCKQUOTE)$/.test(el.tagName) &&
+    !el.querySelector('img,table,video,iframe,svg,.katex,.katex-eq') &&
+    !(typeof _isDesignedBoxBlock === 'function' && _isDesignedBoxBlock(el));
+  if (!plain(last) || !plain(first)) return false;
+  if (last.tagName !== first.tagName && !(last.tagName === 'P' && first.tagName === 'DIV') &&
+      !(last.tagName === 'DIV' && first.tagName === 'P')) return false;
+  const junctionText = _pgEdgeTextNode(prevPage, -1);
+  const junctionOff = junctionText ? junctionText.nodeValue.length : 0;
+  const needSpace = junctionText && !/\s$/.test(junctionText.nodeValue) &&
+    first.textContent && !/^\s/.test(first.textContent);
+  if (needSpace) last.appendChild(document.createTextNode(' '));
+  while (first.firstChild) last.appendChild(first.firstChild);
+  first.remove();
+  last.classList.remove('split-head', 'split-tail');
+  if (junctionText && junctionText.isConnected) _pgSetCaret(junctionText, junctionOff);
+  else _pgPlaceCaret(prevPage, 'end');
+  return true;
+}
+function _pgDeleteNeighbourChar(page, dir) {
+  const tn = _pgEdgeTextNode(page, dir);
+  if (!tn) return false;
+  if (dir < 0) {
+    const len = _pgGraphemeLen(tn.nodeValue, true);
+    tn.nodeValue = tn.nodeValue.slice(0, Math.max(0, tn.nodeValue.length - len));
+    _pgSetCaret(tn, tn.nodeValue.length);
+  } else {
+    const len = _pgGraphemeLen(tn.nodeValue, false);
+    tn.nodeValue = tn.nodeValue.slice(len);
+    _pgSetCaret(tn, 0);
+  }
+  return true;
+}
+
 function handlePageKeydown(e) {
   if (!docContainer || e.isComposing) return;
   const key = e.key;
@@ -4141,12 +4239,17 @@ function handlePageKeydown(e) {
         } else if (hadHardBreak) {
           delete page.dataset.hardBreak;
         }
-        _pgPlaceCaret(prevPage, 'end');
         if (!isBlankPage && !hadHardBreak) {
-          try { document.execCommand('delete'); } catch (_) {}
-          _dirtyPages.add(prevPage);
-          if (page.isConnected) _dirtyPages.add(page);
+          // Merge across the boundary (or delete the preceding character)
+          // directly in the DOM — execCommand silently no-ops here.
+          if (!_pgMergeEdgeBlocks(prevPage, page) && !_pgDeleteNeighbourChar(prevPage, -1)) {
+            _pgPlaceCaret(prevPage, 'end');
+          }
+        } else {
+          _pgPlaceCaret(prevPage, 'end');
         }
+        _dirtyPages.add(prevPage);
+        if (page.isConnected) _dirtyPages.add(page);
         updatePageFooters();
         scheduleReflow({ fast: true });
         return;
@@ -4177,11 +4280,18 @@ function handlePageKeydown(e) {
     if (!nextPage) return;
     if (_pgCaretAtPageEnd(page, range)) {
       e.preventDefault();
-      _pgPlaceCaret(nextPage, 'start');
       if (key === 'Delete') {
-        try { document.execCommand('forwardDelete'); } catch (_) { /* ignore */ }
-        _dirtyPages.add(nextPage);
+        const hadHardBreak = !!(nextPage.dataset && nextPage.dataset.hardBreak);
+        if (hadHardBreak) delete nextPage.dataset.hardBreak;
+        else if (!_pgMergeEdgeBlocks(page, nextPage) && !_pgDeleteNeighbourChar(nextPage, 1)) {
+          _pgPlaceCaret(nextPage, 'start');
+        }
+        _dirtyPages.add(page);
+        if (nextPage.isConnected) _dirtyPages.add(nextPage);
+        updatePageFooters();
         scheduleReflow({ fast: true });
+      } else {
+        _pgPlaceCaret(nextPage, 'start');
       }
     }
   }
