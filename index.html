@@ -17,6 +17,11 @@
     @media (display-mode: standalone){html,body{overscroll-behavior:none}}
   </style>
   <!-- Apply last-selected theme instantly (no light/dark flash on launch) -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+  <link rel="dns-prefetch" href="https://www.googleapis.com">
   <script src="js/paperly-keyguard.js"></script>   <!-- must stay the FIRST script: keeps API keys out of localStorage -->
   <script>try{['theme','mode','local_owner','sync_state'].forEach(function(k){var o=localStorage.getItem('pata_'+k);if(o!==null){if(localStorage.getItem('paperly_'+k)===null)localStorage.setItem('paperly_'+k,o);localStorage.removeItem('pata_'+k);}});}catch(e){}</script>
   <script>try{if(localStorage.getItem('paperly_mode')==='guest')document.documentElement.classList.add('paperly-guest');else{
