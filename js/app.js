@@ -2494,7 +2494,7 @@ async function generateTopicPlan(promptText, fileContextString, isMonochromeMode
 
   const _planAnswered = !!(intentPayload && intentPayload._clarificationAlreadyAnswered);
   const _planSystemPrompt = _planAnswered
-    ? systemPromptForPlan.replace(/CLARIFYING QUESTION — DEFAULT TO PROCEEDING:[^\n]*\n/, 'The person already answered the clarifying question — do NOT ask another one; return the plan JSON now.\n')
+    ? systemPromptForPlan.replace(/CLARIFYING QUESTION — DEFAULT TO PROCEED:[^\n]*\n/, 'The person already answered the clarifying question — do NOT ask another one; return the plan JSON now.\n')
     : systemPromptForPlan;
   const messages = [{ role: 'system', content: _planSystemPrompt }, { role: 'user', content: await buildAIUserContent(promptText, fileContextString || '(none)') }];
   const planBudget = explicitLong ? APP_CONFIG.PLAN_MAX_OUTPUT_TOKENS : APP_CONFIG.ROUTER_MAX_OUTPUT_TOKENS;
@@ -3032,7 +3032,7 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
         const decisionSystemPrompt =
           `You are the dedicated DEFAULT PDF document generator for AI PDF Studio, currently deciding ONLY whether to ask a clarifying question before writing anything. Do NOT write any document content in this response.\\n` +
           `${_languageLine(outputLanguage)}\\n` +
-          `CLARIFYING QUESTION — DEFAULT TO PROCEEDING: asking is your default action, not writing. Ask ONE short clarifying question with tick-style options whenever audience/level, depth or length, tone, scope, or which angle/sub-topics to cover could reasonably go more than one way — this is true for almost every request, including short or single-line topics. Only skip the question on the rare request that already pins ALL of these down explicitly enough that no other reasonable document could result; treat that as a high bar, not a low one. When genuinely unsure whether to ask, ask.\\n` +
+          `CLARIFYING QUESTION — DEFAULT TO PROCEED: write directly using sensible defaults. Ask only if topic missing or two completely different documents equally likely.\\n` +
           `Respond with ONLY one of these two JSON objects, nothing else:\\n` +
           `1. {"action":"clarify","question":"one short specific question","options":["short option A","short option B","short option C"]} ("options" is 2 to 5 short concrete phrases, not full sentences; do not add a "write my own"/"other" option, the app adds one automatically).\\n` +
           `2. {"action":"proceed"} — only once the request is already fully specific.\\n` +
@@ -3258,7 +3258,7 @@ async function generateExplicitLengthPDFDirectMode(promptText, fileContextString
       const decisionSystemPrompt =
     `You are the dedicated ${modeLabel} PDF document generator for AI PDF Studio, currently deciding ONLY whether to ask a clarifying question before writing anything. Do NOT write any document content in this response.\n` +
     `${_languageLine(outputLanguage)}\n` +
-    `CLARIFYING QUESTION — DEFAULT TO PROCEEDING: asking is your default action, not writing. Ask ONE short clarifying question with tick-style options whenever audience/level, depth or length, tone, scope, or which angle/sub-topics to cover could reasonably go more than one way — this is true for almost every request, including short or single-line topics. Only skip the question on the rare request that already pins ALL of these down explicitly enough that no other reasonable document could result; treat that as a high bar, not a low one. When genuinely unsure whether to ask, ask.\n` +
+    `CLARIFYING QUESTION — DEFAULT TO PROCEED: write directly using sensible defaults. Ask only if topic missing or two completely different documents equally likely.\n` +
     `Respond with ONLY one of these two JSON objects, nothing else:\n` +
     `1. {"action":"clarify","question":"one short specific question","options":["short option A","short option B","short option C"]} ("options" is 2 to 5 short concrete phrases, not full sentences; do not add a "write my own"/"other" option, the app adds one automatically).\n` +
     `2. {"action":"proceed"} — only once the request is already fully specific.\n` +
