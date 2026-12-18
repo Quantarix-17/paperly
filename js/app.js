@@ -429,14 +429,17 @@ function _tabHasGeneratedContent(tab) {
   const html = tab.htmlContent || '';
   // Cover-only / placeholder page is NOT a created file (Share/Download
   // must stay hidden, mode must stay unlocked until real content exists).
-  const text = html
+  // Cover detection is by the data-blank-cover attribute only: real text that
+  // merely mentions those lines is content, not a placeholder.
+  const isCoverOnly = /data-blank-cover/.test(html);
+  const text = (isCoverOnly ? '' : html)
     .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/Start typing here[^\n]*|এখানে লেখা শুরু করো[^\n]*|অথবা বাম পাশে AI-কে বলো[^\n]*/g, ' ')
-    .replace(/Created by Tamim Hossen Emon|Department of Statistics and Data Science|Session:\s*2025-2026|Islamic University,?\s*Kushtia|Page \d+ of \d+|পৃষ্ঠা [\d০-৯]+ \/ [\d০-৯]+/g, ' ')
+    .replace(/Page \d+ of \d+|পৃষ্ঠা [\d০-৯]+ \/ [\d০-৯]+/g, ' ')
     .replace(/\s+/g, ' ').trim();
-  const hasVisual = /<(img|table|svg|canvas)[\s>]/i.test(html) && !/data-blank-cover/.test(html);
+  const hasVisual = /<(img|table|svg|canvas)[\s>]/i.test(html) && !isCoverOnly;
   const hasContent = text.length > 0 || hasVisual;
   return { hasContent, type: hasContent ? 'pdf' : null };
 }

@@ -100,35 +100,57 @@ function _updateExportButtonProgress(btn, text) {
   if (label) label.textContent = text;
 }
 
-// ===== PRE-EXPORT QUALITY PASS =====
+// ===== PRE-EXPORT QUALITY PASS (snapshot only — the editor is never mutated) =====
+// The old pass professionalized the document by RE-PAGINATING the live editor
+// and deleting empty figures/pages from it, so an export silently changed
+// what the user saw (and Word, which skipped the pass, exported different
+// content). Now: wait for pagination to settle, take ONE snapshot HTML clone
+// (getCanvasSnapshotHTML preserves manual breaks, blank spacer pages and
+// cover pages), clean the clone, and every export path reads that clone.
+let _preExportSnapshotHTML = null;
+let _preExportSnapshotRaw = null;
+async function _awaitPaginationIdleForExport() {
+  try { if (typeof window.whenPaginationIdle === 'function') await window.whenPaginationIdle(); } catch (_) {}
+}
+function _exportSourceHTML() {
+  if (_preExportSnapshotHTML != null && typeof getCanvasSnapshotHTML === 'function' &&
+      getCanvasSnapshotHTML() === _preExportSnapshotRaw) return _preExportSnapshotHTML;
+  if (typeof getCanvasSnapshotHTML === 'function') return getCanvasSnapshotHTML();
+  return typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '';
+}
+window._exportSourceHTML = _exportSourceHTML;
 async function runPreExportLocalQualityPass() {
+  await _awaitPaginationIdleForExport();
   try {
-    if (typeof ensureAllPagesMathRendered === 'function') ensureAllPagesMathRendered();
-    const currentHTML = typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '';
-    const cleaned = typeof professionalizeDocumentHTML === 'function' ? professionalizeDocumentHTML(currentHTML) : currentHTML;
-    if (cleaned && cleaned !== currentHTML && typeof setDocumentHTMLAndPaginate === 'function') {
-      await setDocumentHTMLAndPaginate(cleaned, false);
-    }
-    const container = document.getElementById('document-view-container');
-    if (container) {
-      container.querySelectorAll('.figure-pro, .fc-wrapper').forEach(el => {
-        const hasVisual = !!(el.querySelector('svg, img, table') ||
-          Array.from(el.querySelectorAll('canvas')).some(c => _canvasHasVisibleInk(c)));
-        const text = (el.innerText || '').trim();
-        if (!hasVisual && !text) el.remove();
-      });
-    }
-    if (typeof ensureAllPagesMathRendered === 'function') ensureAllPagesMathRendered();
-    
-    // Remove all blank pages (not just trailing) so the exported PDF
-    // does not contain extra empty pages caused by empty canvas elements
-    if (typeof _removeTrailingEmptyPages === 'function') _removeTrailingEmptyPages();
-    
-    return true;
+    const snapshot = typeof getCanvasSnapshotHTML === 'function' ? getCanvasSnapshotHTML()
+      : (typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '');
+    const cleaned = typeof professionalizeDocumentHTML === 'function' ? professionalizeDocumentHTML(snapshot) : snapshot;
+    const clone = document.createElement('div');
+    clone.innerHTML = cleaned || '';
+    clone.querySelectorAll('.page-footer-number').forEach((f) => f.remove());
+    clone.querySelectorAll('.figure-pro, .fc-wrapper').forEach((el) => {
+      const hasVisual = !!(el.querySelector('svg, img, table') ||
+        Array.from(el.querySelectorAll('canvas')).some((c) => _canvasHasVisibleInk(c)));
+      if (!hasVisual && !(el.textContent || '').trim()) el.remove();
+    });
+    _preExportSnapshotHTML = clone.innerHTML;
+    _preExportSnapshotRaw = snapshot;
+    return _preExportSnapshotHTML;
   } catch (e) {
-    console.warn('Local pre-export quality pass failed; continuing with current document:', e);
-    return false;
+    console.warn('Local pre-export quality pass failed; exporting the snapshot as-is:', e);
+    try { _preExportSnapshotHTML = typeof getCanvasSnapshotHTML === 'function' ? getCanvasSnapshotHTML() : ''; _preExportSnapshotRaw = _preExportSnapshotHTML; }
+    catch (_) { _preExportSnapshotHTML = ''; _preExportSnapshotRaw = ''; }
+    return _preExportSnapshotHTML;
   }
+}
+// A document is blank when no page has real content (a lone placeholder
+// cover / spacer does not count) — decided by pageHasContent, never by
+// searching the text for a placeholder phrase.
+function _documentIsBlankForExport() {
+  const pages = Array.from(document.querySelectorAll('#document-view-container .doc-page-canvas'));
+  if (!pages.length) return !_exportSourceHTML().trim();
+  if (typeof pageHasContent === 'function') return !pages.some((pg) => pageHasContent(pg));
+  return !_exportSourceHTML().trim();
 }
 
 // ===== COLLECT RENDERABLE EDITOR PAGES =====
@@ -136,6 +158,7 @@ function _collectRenderableEditorPages() {
   const container = document.getElementById('document-view-container');
   if (!container) return [];
   return Array.from(container.querySelectorAll('.doc-page-canvas')).filter(page => {
+    if (typeof pageIsExportable === 'function') return pageIsExportable(page);
     if (typeof pageHasContent === 'function') return pageHasContent(page);
     const contentClone = page.cloneNode(true);
     contentClone.querySelectorAll('.page-footer-number').forEach(f => f.remove());
@@ -173,6 +196,61 @@ function _pdfActiveFormatClass() {
     return (id && id !== 'default' && /^[\w-]+$/.test(id)) ? 'pdf-format-' + id : '';
   } catch (_) { return ''; }
 }
+
+function _pdfActiveTextFormatClass() {
+  try {
+    if (document.body.classList.contains('photocopy-mode')) return '';
+    let id = null;
+    if (typeof getActivePDFTextFormat === 'function') { try { id = getActivePDFTextFormat(); } catch (_) { id = null; } }
+    id = id == null ? '' : String(id).trim().replace(/^text-format-/, '');
+    if (!id || id === 'default') {
+      const live = document.querySelector('#document-view-container .doc-page-canvas[class*="text-format-"]');
+      const m = live && /(?:^|\s)text-format-([\w-]+)/.exec(live.className);
+      if (m) id = m[1];
+    }
+    return (id && id !== 'default' && /^[\w-]+$/.test(id)) ? 'text-format-' + id : '';
+  } catch (_) { return ''; }
+}
+// The live page's shrink state (data-tight + its media cap, zoom, font size)
+// must travel into measure and print pages, or they paginate differently.
+function _pdfLivePageState() {
+  const live = document.querySelector('#document-view-container .doc-page-canvas');
+  if (!live) return { tight: '', tightMax: '', zoom: '', fontSize: '', lineHeight: '' };
+  return {
+    tight: live.getAttribute('data-tight') || '',
+    tightMax: live.style.getPropertyValue('--tight-media-max') || '',
+    zoom: live.style.zoom || '',
+    fontSize: live.style.fontSize || '',
+    lineHeight: live.style.lineHeight || ''
+  };
+}
+function _pdfApplyLivePageState(el) {
+  const st = _pdfLivePageState();
+  if (st.tight) el.setAttribute('data-tight', st.tight);
+  if (st.tightMax) el.style.setProperty('--tight-media-max', st.tightMax);
+  if (st.zoom) el.style.zoom = st.zoom;
+  if (st.fontSize) el.style.fontSize = st.fontSize;
+  if (st.lineHeight) el.style.lineHeight = st.lineHeight;
+  return el;
+}
+function _pdfPageStateAttrs() {
+  const st = _pdfLivePageState();
+  return st.tight ? ` data-tight="${st.tight.replace(/"/g, '')}"` : '';
+}
+function _pdfPageStateStyle() {
+  const st = _pdfLivePageState();
+  const style = [st.tightMax ? `--tight-media-max:${st.tightMax}` : '',
+    st.zoom ? `zoom:${st.zoom}` : '', st.fontSize ? `font-size:${st.fontSize}` : '',
+    st.lineHeight ? `line-height:${st.lineHeight}` : ''].filter(Boolean).join(';');
+  return style ? style.replace(/"/g, '') + ';' : '';
+}
+// Tight-media rules live in the editor as injected CSS the mirror cannot copy
+// (attribute selector), so print/measure documents get them explicitly.
+const PDF_TIGHT_CSS = `
+.pdf-page[data-tight~="media"] img, .pdf-page[data-tight~="media"] canvas, .doc-page-canvas[data-tight~="media"] img, .doc-page-canvas[data-tight~="media"] canvas { max-height: var(--tight-media-max, none) !important; width: auto !important; }
+.pdf-page[data-tight~="media"] .figure-frame, .pdf-page[data-tight~="media"] .fc-svg-wrapper, .doc-page-canvas[data-tight~="media"] .figure-frame, .doc-page-canvas[data-tight~="media"] .fc-svg-wrapper { max-height: var(--tight-media-max, none) !important; }
+.pdf-page[data-tight~="small"] table, .doc-page-canvas[data-tight~="small"] table { font-size: 92% !important; }
+.pdf-page[data-tight~="small"] th, .pdf-page[data-tight~="small"] td, .doc-page-canvas[data-tight~="small"] th, .doc-page-canvas[data-tight~="small"] td { padding: 4px 6px !important; }`;
 
 // Serialize an editor page for the print document. innerHTML drops a <canvas>'s pixels
 // (the re-parsed canvas is blank), so charts drawn on canvas vanished from True PDF.
@@ -252,10 +330,10 @@ function getDocumentTopicName() {
 // slide-studio.js) — so what opens in Word looks like the document on
 // screen, while every other element stays plain, editable Word content.
 async function exportToWordDocumentLegacy(btn) {
+  await _awaitPaginationIdleForExport();
   await _pdfEnsureExportFonts();
-  if (typeof ensureAllPagesMathRendered === 'function') ensureAllPagesMathRendered();
-  const rawContent = typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '';
-  if (!rawContent || rawContent.includes('Start typing here')) {
+  const rawContent = await runPreExportLocalQualityPass();
+  if (!rawContent || _documentIsBlankForExport()) {
     if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ ডকুমেন্ট খালি আছে।");
     return;
   }
@@ -299,10 +377,15 @@ async function exportToWordDocumentLegacy(btn) {
     // isn't available inside a standalone exported file.
     const wordStyles = `
       body { font-family: 'Times New Roman', Times, serif; font-size: 12pt; color:#111; line-height:${PDF_TYPE.lineHeight}; }
-      h1, h2, h3 { font-family: ${PDF_TYPE.headingFont}; font-weight:bold; color:#111; }
+      h1, h2, h3, h4, h5, h6 { font-family: ${PDF_TYPE.headingFont}; font-weight:bold; color:#111; }
       h1 { font-size:${PDF_TYPE.h1.size}; line-height:${PDF_TYPE.h1.lineHeight}; margin:${PDF_TYPE.h1.margin}; }
       h2 { font-size:${PDF_TYPE.h2.size}; line-height:${PDF_TYPE.h2.lineHeight}; margin:${PDF_TYPE.h2.margin}; }
       h3 { font-size:${PDF_TYPE.h3.size}; line-height:${PDF_TYPE.h3.lineHeight}; margin:${PDF_TYPE.h3.margin}; }
+      h4 { font-size:${PDF_TYPE.h4.size}; line-height:${PDF_TYPE.h4.lineHeight}; margin:${PDF_TYPE.h4.margin}; }
+      h5 { font-size:${PDF_TYPE.h5.size}; line-height:${PDF_TYPE.h5.lineHeight}; margin:${PDF_TYPE.h5.margin}; }
+      h6 { font-size:${PDF_TYPE.h6.size}; line-height:${PDF_TYPE.h6.lineHeight}; margin:${PDF_TYPE.h6.margin}; }
+      @page { mso-footer: f1; }
+      p.paperly-footer { text-align:center; font-size:${PAGE_FIT_SPEC.footer.sizePt}pt; color:${PAGE_FIT_SPEC.footer.color}; }
       p { margin:${PDF_TYPE.paragraphMargin}; line-height:${PDF_TYPE.lineHeight}; }
       table { border-collapse: collapse; }
       td, th { border: 1pt solid #cbd5e1; padding: 4pt 6pt; }
@@ -310,7 +393,7 @@ async function exportToWordDocumentLegacy(btn) {
       figure { margin: 10pt 0; }
       figcaption { font-size: 10.5pt; color:#444; }
     `;
-    const documentHtml = `<html xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'><title>${getDocumentTopicName()}</title><style>${wordStyles}</style></head><body>${temp.innerHTML}</body></html>`;
+    const documentHtml = `<html xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'><title>${getDocumentTopicName()}</title><style>${wordStyles}</style></head><body>${temp.innerHTML}<div style="mso-element:footer" id="f1"><p class="paperly-footer">Page <span style="mso-field-code:PAGE"></span> of <span style="mso-field-code:NUMPAGES"></span></p></div></body></html>`;
     const blob = new Blob(['\ufeff', documentHtml], { type: 'application/msword;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -411,9 +494,9 @@ async function _rasterizeSvgVisualsForWordExport(temp) {
 function _pdfCoverageSource() {
   const out = [];
   try {
-    if (typeof getAllCanvasHTML !== 'function') return out;
+    if (typeof _exportSourceHTML !== 'function') return out;
     const tmp = document.createElement('div');
-    tmp.innerHTML = getAllCanvasHTML() || '';
+    tmp.innerHTML = _exportSourceHTML() || '';
     tmp.querySelectorAll('.katex-eq, .katex, .katex-display, annotation, script, style, noscript, .page-footer-number').forEach((n) => n.remove());
     const norm = (t) => String(t || '').replace(/\s+/g, '');
     const w = document.createTreeWalker(tmp, NodeFilter.SHOW_TEXT);
@@ -450,9 +533,9 @@ function _pdfCoverageCheck(source, haystackRaw, label) {
 // Counts lists / list items / tables / images in the document model vs. the paginated pages, so a block that
 // silently disappears during pagination is reported in the console instead of going unnoticed.
 function _pdfStructureCheck(pageList) {
-  if (typeof getAllCanvasHTML !== 'function') return;
+  if (typeof _exportSourceHTML !== 'function') return;
   const src = document.createElement('div');
-  src.innerHTML = getAllCanvasHTML() || '';
+  src.innerHTML = _exportSourceHTML() || '';
   src.querySelectorAll('.page-footer-number').forEach((n) => n.remove());
   const count = (root) => ({
     li: root.querySelectorAll('li').length, ul: root.querySelectorAll('ul, ol').length, table: root.querySelectorAll('table').length,
@@ -467,6 +550,33 @@ function _pdfStructureCheck(pageList) {
   const flat = (host.textContent || '');
   if (/([A-Za-z]{1,3}[+\-\d]*)\1?[A-Za-z]?\^[{]?[+\-\d]/.test(flat) || /[A-Za-z]_\d?[A-Za-z]/.test(flat)) console.warn('[PDF structure] raw TeX-looking text found in the pages (an equation was flattened to text).');
 }
+
+// Content-coverage guard: a re-pagination may legitimately produce FEWER
+// pages than the editor (that is the point of reflow), so page count proves
+// nothing. What must hold is that every text piece of the snapshot is still
+// present in the paginated output. Returns the number of missing pieces.
+function _pdfCoverageMissingCount(sourceHTML, outputHTML) {
+  try {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = sourceHTML || '';
+    tmp.querySelectorAll('.katex-eq, .katex, .katex-display, annotation, script, style, noscript, .page-footer-number, .pdf-footer').forEach((n) => n.remove());
+    const norm = (t) => String(t || '').replace(/\s+/g, '');
+    const hay = norm(String(outputHTML || '').replace(/<[^>]+>/g, ''));
+    const probes = [];
+    const w = document.createTreeWalker(tmp, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      const t = norm(n.nodeValue);
+      if (t.length >= 8) probes.push(t.slice(0, 18));
+    }
+    if (!probes.length) return 0;
+    let missing = 0;
+    const step = probes.length > 4000 ? Math.ceil(probes.length / 4000) : 1;
+    for (let i = 0; i < probes.length; i += step) if (!hay.includes(probes[i])) missing++;
+    return missing;
+  } catch (_) { return 0; }
+}
+window._pdfCoverageMissingCount = _pdfCoverageMissingCount;
 
 // ===== LIVE PROGRESS TOAST (percentage while the PDF is being built) =====
 function _pdfProgressStart(label, btn) {
@@ -569,14 +679,20 @@ async function _buildTruePDFPrintHTML(opts) {
       await _pdfEnsureDocFonts();
       await _pdfEnsureKatexFonts();
       pageChunks = _normalizePDFPageChunks(await computeTruePDFPageChunks({ signature, allowCache: false }));
-      const editorCount = _collectRenderableEditorPages().length;
-      if (editorCount > 1 && pageChunks.length < editorCount) pageChunks = [];   // same sanity check the slow exporter uses
+      if (pageChunks.length && _pdfCoverageMissingCount(_exportSourceHTML(), pageChunks.join('')) > 0) {
+        console.warn('Fast PDF: re-pagination lost content, using the editor pages instead.');
+        pageChunks = [];
+      }
     } catch (e) {
       console.warn('Fast PDF: re-pagination failed, using the editor pages:', e);
       pageChunks = [];
     }
   }
-  if (!pageChunks.length) pageChunks = _normalizePDFPageChunks(_collectRenderableEditorPages().map(_serializePageForPDF));
+  if (!pageChunks.length) {
+    const fb = await _fallbackEditorRenderPages(_collectRenderableEditorPages());
+    pageChunks = _normalizePDFPageChunks(fb.pages.map((pg) => pg.html));
+    if (typeof fb.dispose === 'function') fb.dispose();
+  }
   if (!pageChunks.length && typeof computeTruePDFPageChunks === 'function') {
     pageChunks = _normalizePDFPageChunks(await computeTruePDFPageChunks({ signature, allowCache: true }));
   }
@@ -625,10 +741,11 @@ function _downloadBlobToDefaultFolder(blob, filename) {
 }
 
 async function exportToHighQualityPDF(btn) {
+  await _awaitPaginationIdleForExport();
   await _pdfEnsureExportFonts();
   const toast = (m) => { if (typeof displayToastNotification === 'function') displayToastNotification(m); };
   const pages = _collectRenderableEditorPages();
-  if (!pages.length || (typeof docContainer !== 'undefined' && docContainer && docContainer.innerText && docContainer.innerText.includes('Start typing here'))) {
+  if (!pages.length || _documentIsBlankForExport()) {
     toast('⚠️ ডকুমেন্ট খালি আছে।');
     return;
   }
@@ -678,9 +795,10 @@ let _fastPdfRunning = false;
 async function exportToPDFFast(btn) {
   const toast = (m) => { if (typeof displayToastNotification === 'function') displayToastNotification(m); };
   if (_fastPdfRunning) return;
+  await _awaitPaginationIdleForExport();
   await _pdfEnsureExportFonts();
   const pages = _collectRenderableEditorPages();
-  if (!pages.length || (typeof docContainer !== 'undefined' && docContainer && docContainer.innerText && docContainer.innerText.includes('Start typing here'))) {
+  if (!pages.length || _documentIsBlankForExport()) {
     toast('⚠️ ডকুমেন্ট খালি আছে।');
     return;
   }
@@ -751,6 +869,7 @@ async function exportToPDFFast(btn) {
 
     // Same self-contained print document the preview uses (editor pages, Times New Roman / Kalpurush embedded,
     // KaTeX, theme, monochrome mode). Falls back to a fresh pagination when the editor has no pages.
+    toast('Print জানালায় “Save as PDF” বেছে নাও — Margins: None, Scale: 100% রাখো।');
     printHTML = await _buildTruePDFPrintHTML({ repaginate: true, enforceMargins: true });
 
     pdfView.style.cssText = (prevPdfViewStyle || '') +
@@ -2333,6 +2452,7 @@ async function _vecRenderSprites(list, scale) {
 }
 
 async function _exportTruePDFVectorInBrowser(btn) {
+  await _awaitPaginationIdleForExport();
   const toast = (m) => { if (typeof displayToastNotification === 'function') displayToastNotification(m); };
   if (_truePdfRunning) return;
   _truePdfRunning = true;
@@ -2465,9 +2585,9 @@ async function _exportTruePDFVectorInBrowser(btn) {
         page.drawImage(img, { x: 0, y: 0, width: PW, height: PH });
         rasterPages++;
         try {
-          const label = (it.i + 1) + '/' + pageList.length;
-          const size = 9, w = fx.plain.widthOfTextAtSize(label, size);
-          page.drawText(label, { x: (PW - w) / 2, y: 22, size, font: fx.plain, color: window.PDFLib.rgb(0.32, 0.36, 0.42) });
+          const label = PAGE_FIT_SPEC.footer.label(it.i, items.length);
+          const size = PAGE_FIT_SPEC.footer.sizePt, w = fx.plain.widthOfTextAtSize(label, size);
+          page.drawText(label, { x: (PW - w) / 2, y: PAGE_FIT_SPEC.footer.bottomPx * 0.75, size, font: fx.plain, color: window.PDFLib.rgb(0.294, 0.333, 0.388) });
         } catch (_) { /* never block the export */ }
         (d.sprites || []).forEach((sp) => { sp.node = null; });
         continue;
@@ -2487,9 +2607,9 @@ async function _exportTruePDFVectorInBrowser(btn) {
       }
       _vecDrawPage(page, d, fx);
       try {   // page number "n/total", always English digits, bottom centre
-        const label = (it.i + 1) + '/' + pageList.length;
-        const size = 9, w = fx.plain.widthOfTextAtSize(label, size);
-        page.drawText(label, { x: (PW - w) / 2, y: 22, size, font: fx.plain, color: window.PDFLib.rgb(0.32, 0.36, 0.42) });
+        const label = PAGE_FIT_SPEC.footer.label(it.i, items.length);
+        const size = PAGE_FIT_SPEC.footer.sizePt, w = fx.plain.widthOfTextAtSize(label, size);
+        page.drawText(label, { x: (PW - w) / 2, y: PAGE_FIT_SPEC.footer.bottomPx * 0.75, size, font: fx.plain, color: window.PDFLib.rgb(0.294, 0.333, 0.388) });
       } catch (_) { /* never block the export */ }
       keptWords += d.kept || 0;
       (d.sprites || []).forEach((sp) => { sp.node = null; });
@@ -2534,11 +2654,11 @@ async function _exportTruePDFViaPrintDialog(btn) {
 
 // ===== IMAGE PDF (RASTERIZED) =====
 async function exportToImagePDF(btn) {
+  await _awaitPaginationIdleForExport();
   await _pdfEnsureExportFonts();
   if (typeof invalidatePDFPreviewCache === 'function') invalidatePDFPreviewCache();
-  if (typeof ensureAllPagesMathRendered === 'function') ensureAllPagesMathRendered();
   const editorPagesBefore = _collectRenderableEditorPages();
-  if (!editorPagesBefore.length || (typeof docContainer !== 'undefined' && docContainer && docContainer.innerText && docContainer.innerText.includes('Start typing here'))) {
+  if (!editorPagesBefore.length || _documentIsBlankForExport()) {
     if (typeof displayToastNotification === 'function') displayToastNotification('⚠️ ডকুমেন্ট খালি আছে।');
     return;
   }
@@ -2607,10 +2727,6 @@ async function exportToImagePDF(btn) {
       if (i > 0) pdf.addPage('a4', 'portrait');
       const imageData = canvas.toDataURL('image/jpeg', typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() ? 0.84 : 0.90);
       pdf.addImage(imageData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
-      try {   // page number "n/total", always English digits, bottom centre
-        pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(82, 92, 107);
-        pdf.text((i + 1) + '/' + pageList.length, 105, 289, { align: 'center' });
-      } catch (_) { /* never block the export */ }
       exportedPages++;
 
       canvas.width = 0;
@@ -2621,6 +2737,14 @@ async function exportToImagePDF(btn) {
     }
 
     if (!exportedPages) throw new Error('কোনো পেজ export হয়নি।');
+    try {   // one footer spec, total = pages actually exported (partial export included)
+      for (let i = 0; i < exportedPages; i++) {
+        pdf.setPage(i + 1);
+        pdf.setFont('helvetica', 'normal'); pdf.setFontSize(PAGE_FIT_SPEC.footer.sizePt);
+        pdf.setTextColor(75, 85, 99);
+        pdf.text(PAGE_FIT_SPEC.footer.label(i, exportedPages), 105, 297 - PAGE_FIT_SPEC.footer.bottomPx * 25.4 / 96, { align: 'center' });
+      }
+    } catch (_) { /* never block the export */ }
     prog.set(97, 'ফাইল সেভ হচ্ছে');
     if (window.__paperlyShareCapture) { var _c2=window.__paperlyShareCapture; window.__paperlyShareCapture=null; _c2({blob:pdf.output('blob'),filename:getDocumentTopicName()+'.pdf'}); }
     else pdf.save(getDocumentTopicName() + '.pdf');
@@ -2815,6 +2939,9 @@ async function _renderImagePDFPage(sourcePage, host, pageNumber, requestedScale,
     clone.className = 'doc-page-canvas pdf-export-measure-page';
     const themeCls = _pdfActiveFormatClass();
     if (themeCls) clone.classList.add(themeCls);                        // keep the selected theme in the exported page
+    const textCls = _pdfActiveTextFormatClass();
+    if (textCls) clone.classList.add(textCls);
+    _pdfApplyLivePageState(clone);
     if (document.body.classList.contains('photocopy-mode')) {
       clone.classList.add('photocopy-mode');
       if (typeof enforceDiagramVisualStyles === 'function') enforceDiagramVisualStyles(clone);
@@ -2849,6 +2976,8 @@ async function _renderImagePDFPage(sourcePage, host, pageNumber, requestedScale,
   }
 
   if (!_canvasHasVisibleInk(canvas)) {
+    const intentionalBlank = typeof pageHasContent === 'function' && !pageHasContent(sourcePage);
+    if (intentionalBlank) return canvas;   // blank/spacer page the author put there: keep it, do not abort
     canvas.width = 0;
     canvas.height = 0;
     throw new Error(`Image PDF-এর ${pageNumber} নম্বর পেজ খালি এসেছে। খালি PDF ঠেকাতে export থামানো হয়েছে।`);
@@ -2862,9 +2991,8 @@ async function _renderImagePDFPage(sourcePage, host, pageNumber, requestedScale,
 // end up with its last lines inside the bottom margin. This pass applies those same layout changes BEFORE the final check and moves
 // every block that would still cross the margin onto a new page (cascading to the following pages).
 async function _pdfStrictBottomPass(result) {
-  if (!result || !result.pages) return;
-  for (let i = 0; i < result.pages.length && i < 2000; i++) {
-    const p = result.pages[i];
+  if (!result || !result.pages || !result.pages.length) return;
+  for (const p of result.pages) {
     if (!p || !p.el) continue;
     try {
       _pdfFixForeignBengaliSigns(p.el);
@@ -2875,38 +3003,63 @@ async function _pdfStrictBottomPass(result) {
       _pdfNativizeSimpleMath(p.el);
       _pdfFixBengaliInMath(p.el);
       _pdfFitWideInlineMath(p.el);
-      if (pageFits(p.el)) { p.overflow = false; p.html = _exportPageHTMLWithoutFitWrapper(p.el); continue; }
-      const spilled = _spillTrailingBlocks(p.el, () => createPDFMeasurePage(result.offscreen));
-      p.overflow = !pageFits(p.el);
-      p.html = _exportPageHTMLWithoutFitWrapper(p.el);
-      if (spilled.length) {
-        result.pages.splice(i + 1, 0, ...spilled.map((el) => ({
-          el, html: _exportPageHTMLWithoutFitWrapper(el), overflow: !pageFits(el),
-          brokenEquations: typeof findBrokenEquations === 'function' ? findBrokenEquations(el) : [], brokenDiagrams: []
-        })));
-      }
-    } catch (e) { console.warn('Strict bottom-margin pass skipped for page ' + (i + 1) + ':', e); }
+    } catch (e) { console.warn('Strict bottom-margin math pass skipped for a page:', e); }
   }
+  // Math fixes can grow a page past the margin: re-run the shared reflow so
+  // content is cut at the margin instead of spilling whole blocks.
+  if (result.pages.some((p) => p.el && !pageFits(p.el))) {
+    const pageEls = result.pages.map((p) => p.el);
+    _pdfReflowMeasuredPages(pageEls, _pdfMakeMeasurePageFactory(result, pageEls));
+    _pdfRebuildResultPages(result, pageEls);
+  }
+  result.pages.forEach((p) => {
+    if (!pageFits(p.el)) { _fitOversizedVisualsToPage(p.el); shrinkPageToFit(p.el); _pdfScaleTallBlockToFit(p.el); }
+    p.html = _exportPageHTMLWithoutFitWrapper(p.el);
+    p.overflow = !pageFits(p.el);
+  });
 }
+
+// Fallback when re-pagination cannot be trusted: the editor pages themselves,
+// cloned into measure pages and strict-bottom checked/reflowed — never
+// handed to the renderer unchecked (which clipped whatever crossed the margin).
+async function _fallbackEditorRenderPages(editorPages) {
+  const offscreen = document.createElement('div');
+  offscreen.style.cssText = `position:fixed;left:-10000px;top:0;width:${PDF_LAYOUT.width}px;pointer-events:none;visibility:hidden;z-index:-1;`;
+  document.body.appendChild(offscreen);
+  const result = { offscreen, pages: [] };
+  const pageEls = [];
+  for (const src of editorPages) {
+    const page = createPDFMeasurePage(offscreen);
+    const wrapper = _pdfWrapperOf(page);
+    const clone = src.cloneNode(true);
+    clone.querySelectorAll('.page-footer-number').forEach((f) => f.remove());
+    Array.from(clone.childNodes).forEach((n) => wrapper.appendChild(n));
+    pageEls.push(page);
+  }
+  result.pages = pageEls.map((el) => ({ el, html: _exportPageHTMLWithoutFitWrapper(el), overflow: !pageFits(el) }));
+  await _pdfStrictBottomPass(result);
+  return {
+    pages: result.pages,
+    dispose: () => { if (offscreen.parentNode) offscreen.parentNode.removeChild(offscreen); }
+  };
+}
+window._fallbackEditorRenderPages = _fallbackEditorRenderPages;
 
 async function _buildImagePDFRenderPages() {
   const result = typeof computeTruePDFPages === 'function' ? await computeTruePDFPages() : { pages: [], offscreen: null };
   if (typeof applyLocalMarginSafetyFixes === 'function') applyLocalMarginSafetyFixes(result);
-  if (window.__pdfStrictBottomMargin) await _pdfStrictBottomPass(result);
+  await _pdfStrictBottomPass(result);   // image path too, not only slow/vector
 
   const computedPages = result.pages ? result.pages.filter(p => p.html && p.html.trim()) : [];
   const editorPages = _collectRenderableEditorPages();
+  const lost = computedPages.length
+    ? _pdfCoverageMissingCount(_exportSourceHTML(), computedPages.map((p) => p.html).join('')) : 0;
 
-  if (editorPages.length > 1 && computedPages.length < editorPages.length) {
-    const fallbackPages = editorPages.map(el => ({
-      el: el.cloneNode(true),
-      html: el.innerHTML,
-      overflow: false,
-      brokenEquations: typeof findBrokenEquations === 'function' ? findBrokenEquations(el) : [],
-      brokenDiagrams: typeof findBrokenDiagrams === 'function' ? findBrokenDiagrams(el) : []
-    }));
+  if ((!computedPages.length && editorPages.length) || lost > 0) {
+    if (lost > 0) console.warn('[PDF coverage] re-pagination lost ' + lost + ' text piece(s); using strict-checked editor pages.');
+    const fallback = await _fallbackEditorRenderPages(editorPages);
     if (typeof disposeTruePDFPages === 'function') disposeTruePDFPages(result);
-    return { pages: fallbackPages };
+    return fallback;
   }
 
   return {
@@ -3571,7 +3724,7 @@ function _pdfFontFaceCSS() {
   let base = '';
   try { base = new URL('fonts/', document.baseURI).href; } catch (_) { base = 'fonts/'; }
   return `@font-face{font-family:'Kalpurush';src:local('Kalpurush'),local('kalpurush'),url('${base}Kalpurush.woff2') format('woff2'),url('${base}Kalpurush.ttf') format('truetype');font-weight:normal;font-style:normal;font-display:swap;}
-      .pdf-page,.pdf-page :not(.katex):not(.katex *):not(svg):not(svg *):not(pre):not(pre *):not(code):not(.katex-eq):not(.katex-eq *){font-family:${PDF_DOC_FONT_STACK} !important;}
+      .pdf-page:not([class*="pdf-format-"]):not([class*="text-format-"]),.pdf-page:not([class*="pdf-format-"]):not([class*="text-format-"]) :not(.katex):not(.katex *):not(svg):not(svg *):not(pre):not(pre *):not(code):not(.katex-eq):not(.katex-eq *){font-family:${PDF_DOC_FONT_STACK} !important;}
       /* FIX: do NOT force a font on .katex descendants. KaTeX's own CSS assigns KaTeX_Math / KaTeX_Main /
          KaTeX_AMS / KaTeX_Size1-4 per glyph class; overriding them breaks glyph->Unicode mapping and
          makes the equation text un-extractable / wrong in the PDF text layer. */
@@ -3667,7 +3820,10 @@ const PDF_TYPE = {
   footerFallbackBottom: 22,
   h1: { size: '22pt', margin: '0 0 10pt',  color: '#172554', lineHeight: 1.2,  paddingBottom: '6px' },
   h2: { size: '16pt', margin: '12pt 0 6pt', color: '#1e3a8a', lineHeight: 1.25 },
-  h3: { size: '13pt', margin: '10pt 0 4pt', color: '#075985', lineHeight: 1.28 }
+  h3: { size: '13pt', margin: '10pt 0 4pt', color: '#075985', lineHeight: 1.28 },
+  h4: { size: '12pt', margin: '8pt 0 3pt',  color: '#334155', lineHeight: 1.3 },
+  h5: { size: '11.5pt', margin: '7pt 0 3pt', color: '#334155', lineHeight: 1.3 },
+  h6: { size: '11pt', margin: '6pt 0 2pt',  color: '#475569', lineHeight: 1.3 }
 };
 
 function _pdfTypographyCSS(mono) {
@@ -3679,6 +3835,9 @@ function _pdfTypographyCSS(mono) {
 ${sel('h1')} { font-size:${T.h1.size}; margin:${T.h1.margin}; font-family:${T.headingFont}; font-weight:bold; color:${col(T.h1.color)} !important; border-bottom:0; padding-bottom:${T.h1.paddingBottom}; line-height:${T.h1.lineHeight}; }
 ${sel('h2')} { font-size:${T.h2.size}; margin:${T.h2.margin}; font-family:${T.headingFont}; font-weight:bold; color:${col(T.h2.color)} !important; line-height:${T.h2.lineHeight}; }
 ${sel('h3')} { font-size:${T.h3.size}; margin:${T.h3.margin}; font-family:${T.headingFont}; font-weight:bold; color:${col(T.h3.color)} !important; line-height:${T.h3.lineHeight}; }
+${sel('h4')} { font-size:${T.h4.size}; margin:${T.h4.margin}; font-family:${T.headingFont}; font-weight:bold; color:${col(T.h4.color)} !important; line-height:${T.h4.lineHeight}; }
+${sel('h5')} { font-size:${T.h5.size}; margin:${T.h5.margin}; font-family:${T.headingFont}; font-weight:bold; color:${col(T.h5.color)} !important; line-height:${T.h5.lineHeight}; }
+${sel('h6')} { font-size:${T.h6.size}; margin:${T.h6.margin}; font-family:${T.headingFont}; font-weight:bold; color:${col(T.h6.color)} !important; line-height:${T.h6.lineHeight}; }
 ${sel('p')} { margin:${T.paragraphMargin}; line-height:${T.lineHeight}; }
 ${sel('ul')}, ${sel('ol')} { margin:${T.listMargin}; padding-left:${T.listPaddingLeft}; }
 `;
@@ -3687,7 +3846,7 @@ ${sel('ul')}, ${sel('ol')} { margin:${T.listMargin}; padding-left:${T.listPaddin
 function _pdfFooterCSS(footerColor) {
   const fb = Number(PDF_LAYOUT.footerBottom);
   const bottom = Number.isFinite(fb) ? fb : PDF_TYPE.footerFallbackBottom;
-  return `.pdf-footer { position:absolute; bottom:${bottom}px; left:0; right:0; text-align:center; font-size:10pt; color:${footerColor}; font-family:${PDF_DOC_FONT_STACK}; }`;
+  return `.pdf-footer { position:absolute; bottom:${bottom}px; left:0; right:0; text-align:center; font-size:${PAGE_FIT_SPEC.footer.sizePt}pt; color:${footerColor}; font-family:${PDF_DOC_FONT_STACK}; }`;
 }
 
 // Live mirror of the editor's own stylesheet: every rule that styles a page or its CONTENT is copied into the export
@@ -3890,7 +4049,8 @@ function _pdfSharedPageCSS(opts) {
     // Background toggle OFF: exported page stays white (plain dark in dark preview)
     (!o.mono && typeof window.paperlyPageBackgroundOn === 'function' && !window.paperlyPageBackgroundOn())
       ? `.pdf-page.doc-page-canvas[class]{background:${o.dark ? '#16171c' : '#ffffff'} !important;}` : '',
-    _pdfFooterCSS(o.footerColor || '#4b5563')
+    PDF_TIGHT_CSS,
+    _pdfFooterCSS(o.footerColor || PAGE_FIT_SPEC.footer.color)
   ].join('\n');
 }
 
@@ -3922,7 +4082,7 @@ function _buildFallbackPreviewHTML(pageChunks, isMonochromeMode, isDark) {
   const pageShadowFull = [pageShadow === 'none' ? '' : pageShadow, pageRing].filter(Boolean).join(',');
 
   const pagesHTML = pageChunks.map((html, idx) =>
-    `<div class="pdf-page-wrap"><div class="pdf-page doc-page-canvas${pageClassAttr}" style="${isMonochromeMode ? `color:${textColor};` : ''}border:0;box-shadow:${pageShadowFull};">${html}<div class="pdf-footer" style="color:${footerColor};">Page ${idx + 1} of ${pageChunks.length}</div></div></div>`
+    `<div class="pdf-page-wrap"><div class="pdf-page doc-page-canvas${pageClassAttr}"${_pdfPageStateAttrs()} style="${isMonochromeMode ? `color:${textColor};` : ''}${_pdfPageStateStyle()}border:0;box-shadow:${pageShadowFull};">${html}<div class="pdf-footer" style="color:${footerColor};">${PAGE_FIT_SPEC.footer.label(idx, pageChunks.length)}</div></div></div>`
   ).join('');
 
   return `<!DOCTYPE html><html><head>
@@ -3963,7 +4123,7 @@ function _buildFallbackPreviewHTML(pageChunks, isMonochromeMode, isDark) {
       ` : ''}
       @media screen and (max-width:850px) { body{padding:8px 0 !important;} .pdf-page-wrap { overflow:hidden; margin:0 auto 12px; } .pdf-page { transform-origin:top left; } }
       @page { size:210mm 297mm; margin:0; }
-      @media print { html, body { height:auto !important; overflow:visible !important; } .pdf-page-wrap { width:210mm !important; height:297mm !important; background:${pageBg} !important; content-visibility:visible !important; contain-intrinsic-size:auto !important; page-break-before:always !important; break-before:page !important; page-break-after:avoid !important; break-after:avoid !important; margin:0 !important; } .pdf-page-wrap:first-of-type { page-break-before:auto !important; break-before:auto !important; } .pdf-page { width:210mm !important; height:297mm !important; } body { padding:0; background:${pageBg} !important; } }
+      @media print { html, body { height:auto !important; overflow:visible !important; } .pdf-page-wrap { width:209.5mm !important; height:296.5mm !important; background:${pageBg} !important; content-visibility:visible !important; contain-intrinsic-size:auto !important; page-break-before:always !important; break-before:page !important; page-break-after:avoid !important; break-after:avoid !important; margin:0 !important; } .pdf-page-wrap:first-of-type { page-break-before:auto !important; break-before:auto !important; } .pdf-page { width:209.5mm !important; height:296.5mm !important; } body { padding:0; background:${pageBg} !important; } }
       ${typeof getPaginateCompactCSS === 'function' ? getPaginateCompactCSS('.pdf-page') : ''}
       ${PDF_SPLIT_CONTINUATION_CSS}
       ${PDF_EDITOR_PARITY_CSS}
@@ -4025,6 +4185,8 @@ function _getActivePDFFormatClasses(isMonochromeMode, isDark) {
   if (!isMonochromeMode) {
     const fmt = _pdfActiveFormatClass();
     if (fmt) classes.push(fmt);
+    const txt = _pdfActiveTextFormatClass();
+    if (txt) classes.push(txt);
   }
   if (isMonochromeMode) classes.push('monochrome-document', 'photocopy-mode');
   if (isDark) classes.push('dark');
@@ -4056,6 +4218,8 @@ function _normalizePDFPageChunks(pageChunks) {
     parser.querySelectorAll('style').forEach(st => { if (!st.closest('svg')) st.remove(); });
     const wrappers = Array.from(parser.querySelectorAll('.pdf-fit-wrapper'));
     for (const wrapper of wrappers) {
+      const _fs = wrapper.style.fontSize, _zm = wrapper.style.zoom;
+      if ((_fs && _fs !== '100%') || (_zm && _zm !== '1')) continue;   // shrunk page: keep the shrink
       const parent = wrapper.parentNode;
       if (!parent) continue;
       while (wrapper.firstChild) {
@@ -4067,7 +4231,8 @@ function _normalizePDFPageChunks(pageChunks) {
 
     html = html.replace(/\n\s*\n/g, '\n');
     const cleanText = html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim();
-    if (!cleanText && !/<(img|svg|canvas|table|hr|figure)\b/i.test(html)) continue;
+    if (!cleanText && !/<(img|svg|canvas|table|hr|figure)\b/i.test(html) &&
+        !/blank-page-spacer|data-blank-cover/.test(html)) continue;   // intentional blank/cover page
     if (/^(start typing here|ask ai on the left to generate notes|page\s*\d+\s*of\s*\d+|page\s*\d+)$/i.test(cleanText)) continue;
     normalized.push(html);
   }
@@ -4093,7 +4258,7 @@ function _normalizePDFPageChunks(pageChunks) {
 // caller restores the original pages.
 function __pdfReflowEngine(cfg) {
   var HEAD = /^H[1-6]$/;
-  var ATOMIC = '.katex-eq, .katex-display, .katex, .fc-wrapper, .fc-svg-wrapper, .figure-pro, .figure-frame, figure, svg, img, canvas, pre, hr';
+  var ATOMIC = '.katex-eq, .katex-display, .katex, .fc-wrapper, .fc-svg-wrapper, .figure-pro, .figure-frame, figure, svg, img, canvas, hr';   // pre is NOT atomic: a tall code block splits by lines
   var INLINE_ATOM = '.katex-eq, .katex, svg, img, canvas, .pdf-native-math, script, style';
   var pages = cfg.pages.slice();
   if (!pages.length) return pages;
@@ -4129,33 +4294,45 @@ function __pdfReflowEngine(cfg) {
   }
   function isBlank(el) {
     if (el.hasAttribute('data-pdf-hard-break')) return false;
+    if (el.classList.contains('blank-page-spacer') || el.hasAttribute('data-blank-cover') ||
+        (el.querySelector && el.querySelector('.blank-page-spacer, [data-blank-cover]'))) return false;
     if (/^(IMG|SVG|CANVAS|TABLE|HR|IFRAME|VIDEO)$/i.test(el.tagName)) return false;
     if (el.querySelector('img, svg, canvas, table, hr, iframe, video, .katex-eq, .katex')) return false;
     return !/\S/.test((el.textContent || '').replace(/[\u00a0\u200b]/g, ' '));
   }
   function blockLevel(c) {
     var d = getComputedStyle(c).display;
-    return d === 'block' || d === 'flex' || d === 'grid' || d === 'table' || d === 'list-item' || d === 'flow-root' || d === 'none';
+    return d === 'block' || d === 'flex' || d === 'grid' || d === 'table' || d === 'list-item' || d === 'flow-root' || d === 'none' || d === 'table-cell' || d === 'table-row';
   }
   function splittableContainer(x) {                     // a box that only holds block children can be cut between them
-    if (!/^(DIV|SECTION|BLOCKQUOTE|ARTICLE|ASIDE)$/.test(x.tagName)) return false;
+    if (!/^(DIV|SECTION|BLOCKQUOTE|ARTICLE|ASIDE|LI|TD|TH)$/.test(x.tagName)) return false;
     if (x.matches(ATOMIC) || !x.children.length || hasOwnText(x)) return false;
     for (var i = 0; i < x.children.length; i++) if (!blockLevel(x.children[i])) return false;
     return true;
   }
-  function isTextBlock(x) {                             // a paragraph (or a <div> used as one): only text and inline pieces
-    if (x.tagName !== 'P' && x.tagName !== 'DIV') return false;
-    if (x.matches(ATOMIC) || x.querySelector('p, div, ul, ol, table, h1, h2, h3, h4, h5, h6, li, blockquote, pre, hr')) return false;
+  function isTextBlock(x) {                             // a paragraph / pre / li / cell: only text and inline pieces
+    if (!/^(P|DIV|PRE|LI|TD|TH|BLOCKQUOTE)$/.test(x.tagName)) return false;
+    if (x.matches(ATOMIC) || x.querySelector('p, div, ul, ol, table, h1, h2, h3, h4, h5, h6, li, blockquote, hr')) return false;
+    if (x.tagName !== 'PRE' && x.querySelector('pre')) return false;
     return /\S/.test(x.textContent || '');
   }
 
   // ---------- 1) glue pieces that were cut at a page border back together ----------
-  function mergeInto(a, b) {
+  function mergeInto(a, b, viaShell) {
     if (!a || !b || b.hasAttribute('data-pdf-hard-break')) return false;
     var ta = tableOf(a), tb = tableOf(b);
-    if (ta && tb && ta.classList.contains('pdf-table-cont-next') && tb.classList.contains('pdf-table-cont-prev')) {
+    if (ta && tb && (viaShell || (ta.classList.contains('pdf-table-cont-next') && tb.classList.contains('pdf-table-cont-prev')))) {
       var dst = ta.tBodies.length ? ta.tBodies[ta.tBodies.length - 1] : ta.appendChild(document.createElement('tbody'));
       Array.prototype.slice.call(tb.rows).forEach(function (r) { if (!r.parentNode || r.parentNode.tagName !== 'THEAD') dst.appendChild(r); });   // the repeated header row is dropped
+      Array.prototype.slice.call(tb.children).forEach(function (ch) {   // caption/colgroup/tfoot are never lost in a merge
+        if (ch.tagName === 'CAPTION' || ch.tagName === 'COLGROUP') {
+          if (!ta.querySelector(':scope > ' + ch.tagName.toLowerCase())) ta.insertBefore(ch, ta.firstChild); else ch.remove();
+        } else if (ch.tagName === 'TFOOT') {
+          var oldFoot = ta.querySelector(':scope > tfoot');
+          if (oldFoot && oldFoot !== ch) oldFoot.remove();
+          ta.appendChild(ch);
+        }
+      });
       if (!tb.classList.contains('pdf-table-cont-next')) ta.classList.remove('pdf-table-cont-next');
       if (b.parentNode) b.parentNode.removeChild(b);
       return true;
@@ -4167,7 +4344,7 @@ function __pdfReflowEngine(cfg) {
       if (a.hasAttribute('data-pdf-tal')) { a.style.textAlignLast = ''; a.removeAttribute('data-pdf-tal'); }
       a.normalize();                                     // the two halves of a cut word-run become one text node again
       if (b.parentNode) b.parentNode.removeChild(b);
-      if (aLast && bFirst && !isTextBlock(a)) mergeInto(aLast, bFirst);   // the cut can run through nested boxes / a table inside the box
+      if (aLast && bFirst && !isTextBlock(a)) mergeInto(aLast, bFirst, true);   // the cut can run through nested boxes / a table inside the box (merge across shells)
       return true;
     }
     return false;
@@ -4179,13 +4356,18 @@ function __pdfReflowEngine(cfg) {
   // fits (x has then been taken out of its parent).
   function cutList(page, ul) {
     var items = Array.prototype.filter.call(ul.children, function (c) { return c.tagName === 'LI'; });
-    if (items.length < 2) return null;
+    if (!items.length) return null;
     var moved = [];
     while (items.length > 1 && !fits(page)) { var it = items.pop(); ul.removeChild(it); moved.unshift(it); }
+    if (!fits(page)) {
+      // The one remaining item is itself too tall: cut INSIDE it.
+      var lastItem = items[0], sub = lastItem ? cut(page, lastItem) : null;
+      if (sub && sub !== lastItem) moved.unshift(sub);
+      else { if (lastItem && !lastItem.parentNode) ul.appendChild(lastItem); moved.forEach(function (m) { ul.appendChild(m); }); return null; }
+    }
     if (!moved.length) return null;
-    if (!fits(page)) { moved.forEach(function (m) { ul.appendChild(m); }); return null; }
     var rest = shell(ul);
-    if (rest.tagName === 'OL') { var st = ul.start; rest.setAttribute('start', String((isFinite(st) ? st : 1) + items.length)); }   // numbering goes on
+    if (rest.tagName === 'OL') { var st = ul.start; var realHead = items.filter(function (c) { return !c.classList.contains('split-tail'); }).length; rest.setAttribute('start', String((isFinite(st) ? st : 1) + realHead)); }   // numbering goes on
     moved.forEach(function (m) { rest.appendChild(m); });
     ul.classList.add('pdf-split-next'); rest.classList.add('pdf-split-prev');
     return rest;
@@ -4195,20 +4377,29 @@ function __pdfReflowEngine(cfg) {
     var all = Array.prototype.slice.call(table.rows);
     var head = table.tHead ? Array.prototype.slice.call(table.tHead.rows) : [];
     if (!head.length && all.length > 1 && all[0].cells.length && Array.prototype.every.call(all[0].cells, function (c) { return c.tagName === 'TH'; })) head = [all[0]];
-    var body = all.filter(function (r) { return head.indexOf(r) < 0; });
-    if (body.length < 2) return null;
+    var foot = table.tFoot || null;
+    var body = all.filter(function (r) { return head.indexOf(r) < 0 && !(foot && foot.contains(r)); });
+    if (!body.length) return null;
     var moved = [];
     while (body.length > 1 && !fits(page)) { var r = body.pop(); moved.unshift({ row: r, parent: r.parentNode }); r.parentNode.removeChild(r); }
+    if (!fits(page)) {
+      // One body row left and it alone is too tall: cut inside its cells.
+      var tallRow = body[0], rowTail = tallRow ? cutRow(page, tallRow) : null;
+      if (rowTail) moved.unshift({ row: rowTail, parent: null });
+      else { moved.forEach(function (m) { if (m.parent) m.parent.appendChild(m.row); }); return null; }
+    }
     if (!moved.length) return null;
-    if (!fits(page)) { moved.forEach(function (m) { m.parent.appendChild(m.row); }); return null; }
     var t = table.cloneNode(false); t.removeAttribute('id');
-    Array.prototype.forEach.call(table.children, function (c) { if (c.tagName === 'COLGROUP') t.appendChild(c.cloneNode(true)); });
+    Array.prototype.forEach.call(table.children, function (c) {
+      if (c.tagName === 'COLGROUP' || c.tagName === 'CAPTION') t.appendChild(c.cloneNode(true));   // caption carried into every chunk
+    });
     if (head.length) {                                   // header row repeats
       var th = document.createElement('thead');
       head.forEach(function (h) { var hc = h.cloneNode(true); th.appendChild(hc); if (cfg.afterClone) cfg.afterClone(hc); });
       t.appendChild(th);
     }
     var tb = document.createElement('tbody'); moved.forEach(function (m) { tb.appendChild(m.row); }); t.appendChild(tb);
+    if (foot) t.appendChild(foot);   // tfoot belongs with the final fragment
     table.classList.add('pdf-table-cont-next'); t.classList.add('pdf-table-cont-prev');
     if (!outer) return t;
     var holder = shell(outer); holder.appendChild(t);
@@ -4267,10 +4458,11 @@ function __pdfReflowEngine(cfg) {
     var totalLines = Math.round(p.offsetHeight / lh);
     if (totalLines < 4) return null;                     // too short to leave 2 lines on both pages: it moves whole
     var nodes = textNodesOf(p), cands = [];
+    var lineOnly = p.tagName === 'PRE';   // code splits between lines, never mid-line
     nodes.forEach(function (n, ti) {
       var s = n.nodeValue;
       for (var i = 0; i < s.length; i++) {
-        if (!/\s/.test(s.charAt(i))) continue;
+        if (lineOnly ? s.charAt(i) !== '\n' : !/\s/.test(s.charAt(i))) continue;
         if (i + 1 < s.length ? /\s/.test(s.charAt(i + 1)) : ti === nodes.length - 1) continue;   // break before the next word, not inside a run of spaces
         cands.push({ ti: ti, off: i + 1 });
       }
@@ -4300,13 +4492,33 @@ function __pdfReflowEngine(cfg) {
     if (getComputedStyle(p).textAlign === 'justify') { p.style.textAlignLast = 'justify'; p.setAttribute('data-pdf-tal', '1'); }   // no ragged line at the cut
     if (parseFloat(cs.textIndent) > 0) tail.style.textIndent = '0';
     p.classList.add('pdf-split-next'); tail.classList.add('pdf-split-prev');
+    if (p.tagName === 'LI') { tail.classList.add('split-tail'); tail.style.listStyle = 'none'; }
     return tail;
   }
 
+  function cutRow(page, row) {
+    var tailRow = shell(row), any = false;
+    Array.prototype.slice.call(row.children).forEach(function (cell) {
+      var tailCell = shell(cell);
+      if (!fits(page)) {
+        var sub = null;
+        if (splittableContainer(cell)) sub = cutContainer(page, cell);
+        else if (isTextBlock(cell)) sub = cutParagraph(page, cell);
+        if (sub && sub !== cell) {
+          // sub is a tail cell/container: move its children into the tail cell
+          while (sub.firstChild) tailCell.appendChild(sub.firstChild);
+          any = true;
+        }
+      }
+      tailRow.appendChild(tailCell);
+    });
+    return any && fits(page) ? tailRow : null;
+  }
   function cut(page, x) {
     if (fits(page)) return null;
     var rest = null;
     if (x.tagName === 'UL' || x.tagName === 'OL') rest = cutList(page, x);
+    else if (x.tagName === 'TR') rest = cutRow(page, x);
     else if (tableOf(x)) rest = cutTable(page, x);
     else if (splittableContainer(x)) rest = cutContainer(page, x);
     else if (cfg.splitParagraphs !== false && isTextBlock(x)) rest = cutParagraph(page, x);
@@ -4413,7 +4625,7 @@ function __pdfReflowPagesInIframe() {
     var all = document.querySelectorAll('.pdf-page-wrap');
     for (var n = 0; n < all.length; n++) {
       var f = all[n].querySelector('.pdf-footer');
-      if (f) f.textContent = 'Page ' + (n + 1) + ' of ' + all.length;
+      if (f) f.textContent = 'Page ' + (n + 1) + ' of ' + all.length; // PAGE_FIT_SPEC.footer.label
     }
     return used.length > 0;
   } catch (err) {
@@ -4475,8 +4687,7 @@ function _pdfReflowMeasuredPages(pageEls, createPage) {
 // disturb them. Returned as source text because it is embedded in the generated document.
 function _pdfEnforceMarginScript() {
   const contentH = Number(PDF_LAYOUT.contentHeight) || (PDF_LAYOUT.height - PDF_LAYOUT.padTop - PDF_LAYOUT.padBottom);
-  const safety = (typeof PDF_BOTTOM_SAFETY === 'number') ? PDF_BOTTOM_SAFETY : 12;
-  const limit = PDF_LAYOUT.padTop + contentH - safety;
+  const limit = PAGE_FIT_SPEC.contentBottomLimit;
   return [
     'var __PDF_LIMIT = ' + limit + ';',
     'function __pdfBottomOf(page){',
@@ -4549,7 +4760,7 @@ function _pdfEnforceMarginScript() {
     "  var all = document.querySelectorAll('.pdf-page-wrap');",
     '  for (var n = 0; n < all.length; n++) {',
     "    var f = all[n].querySelector('.pdf-footer');",
-    "    if (f) f.textContent = 'Page ' + (n + 1) + ' of ' + all.length;",
+    "    if (f) f.textContent = 'Page ' + (n + 1) + ' of ' + all.length; // PAGE_FIT_SPEC.footer.label",
     '  }',
     '  return changed;',
     '}',
@@ -4583,7 +4794,7 @@ function buildUnifiedPDFPreviewDocument(pageChunks, isMonochromeMode, isDark, op
   const pageShadowFull = [pageShadow === 'none' ? '' : pageShadow, pageRing].filter(Boolean).join(',');
 
   const pagesHTML = pageChunks.map((html, idx) =>
-    `<div class="pdf-page-wrap"><div class="pdf-page doc-page-canvas${pageClassAttr}" style="${isMonochromeMode ? `color:${textColor};` : ''}border:0;box-shadow:${pageShadowFull};">${html}<div class="pdf-footer" style="color:${footerColor};">Page ${idx + 1} of ${pageChunks.length}</div></div></div>`
+    `<div class="pdf-page-wrap"><div class="pdf-page doc-page-canvas${pageClassAttr}"${_pdfPageStateAttrs()} style="${isMonochromeMode ? `color:${textColor};` : ''}${_pdfPageStateStyle()}border:0;box-shadow:${pageShadowFull};">${html}<div class="pdf-footer" style="color:${footerColor};">${PAGE_FIT_SPEC.footer.label(idx, pageChunks.length)}</div></div></div>`
   ).join('');
 
   return `<!DOCTYPE html><html><head>
@@ -4653,7 +4864,7 @@ function buildUnifiedPDFPreviewDocument(pageChunks, isMonochromeMode, isDark, op
       @media print { .figure-frame svg, .figure-pro svg { filter: none !important; } }
       ` : ''}
       ${isMonochromeMode ? `.katex-eq .katex { color:${textColor} !important; }` : ''}
-      @media print { .pdf-page-wrap{content-visibility:visible !important;contain:none !important;contain-intrinsic-size:auto !important;} .pdf-page,.pdf-page *{filter:none !important;backdrop-filter:none !important;mix-blend-mode:normal !important;text-shadow:none !important;} .katex-eq,.katex-eq *{opacity:1 !important;} html, body { height:auto !important; overflow:visible !important; -webkit-overflow-scrolling:auto !important; } body{padding:0 !important;background:${pageBg} !important; display:block !important;} .pdf-page-wrap{width:210mm !important;height:297mm !important;background:${pageBg} !important;margin:0 !important;overflow:hidden !important;page-break-before:always !important; break-before:page !important; page-break-after:avoid !important; break-after:avoid !important; page-break-inside:avoid !important; break-inside:avoid !important;} .pdf-page-wrap:first-of-type{page-break-before:auto !important; break-before:auto !important;} .pdf-page{width:210mm !important;height:297mm !important;transform:none !important;box-shadow:none !important; border:none !important; border-radius:0 !important; page-break-inside:avoid !important; break-inside:avoid !important;} }
+      @media print { .pdf-page-wrap{content-visibility:visible !important;contain:none !important;contain-intrinsic-size:auto !important;} .pdf-page,.pdf-page *{filter:none !important;backdrop-filter:none !important;mix-blend-mode:normal !important;text-shadow:none !important;} .katex-eq,.katex-eq *{opacity:1 !important;} html, body { height:auto !important; overflow:visible !important; -webkit-overflow-scrolling:auto !important; } body{padding:0 !important;background:${pageBg} !important; display:block !important;} .pdf-page-wrap{width:209.5mm !important;height:296.5mm !important;background:${pageBg} !important;margin:0 !important;overflow:hidden !important;page-break-before:always !important; break-before:page !important; page-break-after:avoid !important; break-after:avoid !important; page-break-inside:avoid !important; break-inside:avoid !important;} .pdf-page-wrap:first-of-type{page-break-before:auto !important; break-before:auto !important;} .pdf-page{width:209.5mm !important;height:296.5mm !important;transform:none !important;box-shadow:none !important; border:none !important; border-radius:0 !important; page-break-inside:avoid !important; break-inside:avoid !important;} }
       @media screen and (max-width:850px) { body{padding:8px 0 !important; align-items:center;} .pdf-page-wrap{margin:0 auto 12px; overflow:hidden;} .pdf-page{transform-origin:top left;} }
       ${typeof getPaginateCompactCSS === 'function' ? getPaginateCompactCSS('.pdf-page') : ''}
       ${PDF_SPLIT_CONTINUATION_CSS}
@@ -4751,7 +4962,7 @@ function buildUnifiedPDFPreviewDocument(pageChunks, isMonochromeMode, isDark, op
         var a = (w && w.clientWidth) || d.clientWidth;
         var c = d.scrollWidth;
         if (a > 0 && c > a + 1) {
-          var r = Math.max(0.4, Math.min(a / c, 1));
+          var r = Math.max(0.15, Math.min(a / c, 1));   // very wide math may scale below 0.4 rather than overflow
           var b = parseFloat(getComputedStyle(d).fontSize) || 16;
           d.style.fontSize = (b * r) + 'px';
         }
@@ -4761,7 +4972,7 @@ function buildUnifiedPDFPreviewDocument(pageChunks, isMonochromeMode, isDark, op
     function allImagesLoaded(){
       var imgs = document.querySelectorAll('img');
       for (var i = 0; i < imgs.length; i++) {
-        if (!imgs[i].complete || imgs[i].naturalWidth === 0) return false;
+        if (!imgs[i].complete) return false;   // complete+naturalWidth 0 = broken: settled, do not wait forever
       }
       return true;
     }
@@ -4777,7 +4988,7 @@ function buildUnifiedPDFPreviewDocument(pageChunks, isMonochromeMode, isDark, op
         img.addEventListener('error', settle, { once: true });
       });
       if (remaining === 0) { notifyPrintReady(); return; }
-      setTimeout(notifyPrintReady, 1500);
+      setTimeout(notifyPrintReady, 8000);
     }
     var __fontsPrimed = null;
     function primeFontsForPrint(){
@@ -4873,7 +5084,8 @@ function _pdfHTMLWithManualBreaks(base) {
 }
 
 async function computeTruePDFPages(htmlOverride) {
-  const rawHtml = htmlOverride !== undefined ? htmlOverride : _pdfHTMLWithManualBreaks(typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '');
+  // Snapshot HTML preserves manual breaks, blank spacer pages and covers.
+  const rawHtml = htmlOverride !== undefined ? htmlOverride : _exportSourceHTML();
 
   const offscreen = document.createElement('div');
   offscreen.style.cssText = `position:fixed;left:-10000px;top:0;width:${PDF_LAYOUT.width}px;pointer-events:none;visibility:hidden;z-index:-1;`;
@@ -4948,7 +5160,8 @@ async function computeTruePDFPages(htmlOverride) {
     for (const canvas of canvases) {
       if (_canvasHasVisibleInk(canvas)) { hasCanvasInk = true; break; }
     }
-    const hasContent = text.length > 0 || hasVisual || hasCanvasInk;
+    const hasContent = text.length > 0 || hasVisual || hasCanvasInk ||
+      (typeof pageIsExportable === 'function' && pageIsExportable(p.el));
     return hasContent;
   });
 
@@ -5005,7 +5218,7 @@ async function computeTruePDFPageChunks(options = {}) {
 // Safety band kept clear above the bottom margin. Layout can still grow a little AFTER a page is measured
 // (Bengali shaping, equation sprites, font swaps), and that growth used to push the last lines into the
 // bottom margin / page number. Raise it if text still gets too close to the footer, lower it to pack more in.
-const PDF_BOTTOM_SAFETY = 12;
+const PDF_BOTTOM_SAFETY = PAGE_FIT_SPEC.bottomSafety;
 
 // A block (callout panel / equation panel / table) that is cut by a page break must look like ONE block:
 // the open edge is flat, has no margin and no border, so the two halves join the way a Word table does.
@@ -5017,6 +5230,7 @@ const PDF_EDITOR_PARITY_CSS = `
 .eq-line{display:block;text-align:center;text-indent:0;margin:6px 0;max-width:100%;}
 .eq-line .katex-display{margin:0 !important;text-align:center;}
 li.split-tail{list-style:none;counter-increment:list-item 0;}
+.doc-page-canvas > img, .doc-page-canvas > svg, .doc-page-canvas > canvas, .pdf-page > img, .pdf-page > svg, .pdf-page > canvas { max-height:991px; max-width:100%; width:auto; height:auto; object-fit:contain; }
 .split-head{margin-bottom:0 !important;}
 .split-tail{margin-top:0 !important;text-indent:0 !important;}
 `;
@@ -5051,11 +5265,14 @@ function createPDFMeasurePage(offscreen) {
   const _fmt = _pdfActiveFormatClass();
   if (_fmt) page.classList.add(_fmt);                                   // theme decides the page background
   else page.style.setProperty('background', '#fff', 'important');
+  const _txt = _pdfActiveTextFormatClass();
+  if (_txt) page.classList.add(_txt);
+  _pdfApplyLivePageState(page);
 
   const wrapper = document.createElement('div');
   wrapper.className = 'pdf-fit-wrapper';
   wrapper.style.setProperty('font-size', '100%', 'important');
-  wrapper.style.setProperty('line-height', '1.6', 'important');
+  wrapper.style.setProperty('line-height', String(PDF_TYPE.lineHeight), 'important');   // 1.38, same as editor/print (was 1.6: measured taller than printed)
   // flow-root: the last block's bottom margin used to collapse OUT of the wrapper, so scrollHeight ignored it and
   // the page filled ~10-25px past the real bottom margin (text ended up almost touching the page number).
   wrapper.style.setProperty('display', 'flow-root', 'important');
@@ -5083,8 +5300,8 @@ function pageFits(page) {
   // number footer. The fit check must use the available *content* height
   // (page height minus top/bottom padding), not the full page height.
   const pageHeight = wrapper
-    ? (Number(PDF_LAYOUT.contentHeight) || 1003) - PDF_BOTTOM_SAFETY
-    : (Number(PDF_LAYOUT.height) || 1123);
+    ? (PAGE_FIT_SPEC.contentBottomLimit - PDF_LAYOUT.padTop)
+    : PAGE_FIT_SPEC.contentBottomLimit;
 
   // Prefer the wrapper content height whenever the exporter has already
   // normalized the page into the PDF preview fit shell. That height is the
@@ -5093,7 +5310,8 @@ function pageFits(page) {
   // artificially report an overflow for a page that is otherwise fit.
   let measuredHeight = wrapper
     ? Number(wrapper.scrollHeight || wrapper.offsetHeight || wrapper.clientHeight || 0)
-    : Number(page.scrollHeight || page.offsetHeight || page.clientHeight || 0);
+    : (typeof _pageContentBottom === 'function' ? _pageContentBottom(page)
+       : Number(page.scrollHeight || page.offsetHeight || page.clientHeight || 0));
 
   // Geometric double-check: where does the last block REALLY end (its bottom margin included)? scrollHeight can
   // under-report when a margin collapses through or a block is floated/positioned.
@@ -5115,36 +5333,74 @@ function pageFits(page) {
 function _exportPageHTMLWithoutFitWrapper(pageEl) {
   if (!pageEl || typeof pageEl.querySelector !== 'function') return '';
   const wrapper = pageEl.querySelector('.pdf-fit-wrapper');
-  if (wrapper) return wrapper.innerHTML;
-  return pageEl.innerHTML;
+  if (!wrapper) return pageEl.innerHTML;
+  // A shrunk page (font-size/zoom on the wrapper) must print shrunk too:
+  // dropping the wrapper used to drop the shrink and re-overflow the page.
+  const fs = wrapper.style.fontSize, lh = wrapper.style.lineHeight, zm = wrapper.style.zoom;
+  const shrunk = (fs && fs !== '100%') || (zm && zm !== '1');
+  if (!shrunk) return wrapper.innerHTML;
+  const style = [fs ? `font-size:${fs}` : '', lh ? `line-height:${lh}` : '', zm ? `zoom:${zm}` : ''].join(';');
+  return `<div class="pdf-fit-wrapper" style="${style.replace(/"/g, '')}">${wrapper.innerHTML}</div>`;
 }
 
 // ===== MARGIN SAFETY FIXES =====
+// Overflow is fixed by re-running the SHARED reflow engine (paragraphs/lists/
+// tables/boxes are cut at the margin), never by spilling whole trailing
+// blocks onto a continuation page. A single block taller than a page is
+// capped/scaled so it is never clipped.
+function _pdfRebuildResultPages(result, pageEls) {
+  result.pages = pageEls.map((el) => ({
+    el,
+    html: _exportPageHTMLWithoutFitWrapper(el),
+    overflow: !pageFits(el),
+    brokenEquations: typeof findBrokenEquations === 'function' ? findBrokenEquations(el) : [],
+    brokenDiagrams: typeof findBrokenDiagrams === 'function' ? findBrokenDiagrams(el) : []
+  })).filter((pg) => typeof pageIsExportable !== 'function' || pageIsExportable(pg.el) ||
+    (pg.html && pg.html.replace(/<[^>]+>/g, '').trim()));
+}
+function _pdfMakeMeasurePageFactory(result, pageEls) {
+  return () => {
+    const page = createPDFMeasurePage(result.offscreen);
+    if (page) pageEls.push(page);
+    return page;
+  };
+}
 function applyLocalMarginSafetyFixes(result) {
-  if (!result || !result.pages) return;
-  for (let i = 0; i < result.pages.length; i++) {
-    const p = result.pages[i];
-    if (!p.overflow) {
-      if (typeof shrinkOverflowingKatexEquations === 'function') shrinkOverflowingKatexEquations(p.el);
-      p.html = _exportPageHTMLWithoutFitWrapper(p.el);
-      continue;
-    }
-    const { extraPages } = typeof autoFitPageWithinMargins === 'function' ? autoFitPageWithinMargins(p.el, () => {
-      const page = typeof createPDFMeasurePage === 'function' ? createPDFMeasurePage(result.offscreen) : null;
-      return page;
-    }) : { extraPages: [] };
-    p.overflow = !pageFits(p.el);
-    p.html = _exportPageHTMLWithoutFitWrapper(p.el);
-    if (extraPages && extraPages.length) {
-      const extraEntries = extraPages.map(el => ({
-        el,
-        html: _exportPageHTMLWithoutFitWrapper(el),
-        overflow: !pageFits(el),
-        brokenEquations: typeof findBrokenEquations === 'function' ? findBrokenEquations(el) : []
-      }));
-      result.pages.splice(i + 1, 0, ...extraEntries);
-    }
+  if (!result || !result.pages || !result.pages.length) return;
+  result.pages.forEach((pg) => {
+    if (typeof shrinkOverflowingKatexEquations === 'function') shrinkOverflowingKatexEquations(pg.el);
+  });
+  if (result.pages.some((pg) => !pageFits(pg.el))) {
+    const pageEls = result.pages.map((pg) => pg.el);
+    _pdfReflowMeasuredPages(pageEls, _pdfMakeMeasurePageFactory(result, pageEls));
+    _pdfRebuildResultPages(result, pageEls);
   }
+  // Single tall block left on a page: cap/scale it, never clip it.
+  result.pages.forEach((pg) => {
+    if (pageFits(pg.el)) { pg.html = _exportPageHTMLWithoutFitWrapper(pg.el); pg.overflow = false; return; }
+    _fitOversizedVisualsToPage(pg.el);
+    if (!pageFits(pg.el)) shrinkPageToFit(pg.el);
+    if (!pageFits(pg.el)) _pdfScaleTallBlockToFit(pg.el);
+    pg.html = _exportPageHTMLWithoutFitWrapper(pg.el);
+    pg.overflow = !pageFits(pg.el);
+  });
+}
+// Last resort for one block taller than a whole page: zoom it down to the
+// shared content limit (below any usual floor if that is what it takes).
+function _pdfScaleTallBlockToFit(pageEl) {
+  try {
+    const wrapper = _pdfWrapperOf(pageEl);
+    const blocks = Array.from(wrapper.children).filter((c) => !c.classList.contains('page-footer-number'));
+    if (blocks.length !== 1) return false;
+    const block = blocks[0];
+    const bottom = typeof _pageContentBottom === 'function' ? _pageContentBottom(pageEl) : 0;
+    const limit = PAGE_FIT_SPEC.contentBottomLimit;
+    if (!(bottom > limit)) return false;
+    const avail = Math.max(60, limit - PDF_LAYOUT.padTop);
+    const cur = parseFloat(block.style.zoom) || 1;
+    block.style.zoom = String(Math.max(0.1, Math.min(cur, cur * avail / Math.max(1, bottom - PDF_LAYOUT.padTop))));
+    return pageFits(pageEl);
+  } catch (_) { return false; }
 }
 
 // ===== SWITCH PREVIEW TAB =====
@@ -5329,11 +5585,11 @@ function waitForImagesToLoad(container) {
   if (!container || typeof container.querySelectorAll !== 'function') return Promise.resolve();
   const imgs = Array.from(container.querySelectorAll('img'));
   return Promise.all(imgs.map(img => {
-    if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+    if (img.complete) return Promise.resolve();   // loaded or broken: settled either way
     return new Promise(resolve => {
       img.addEventListener('load', resolve, { once: true });
       img.addEventListener('error', resolve, { once: true });
-      setTimeout(resolve, 2000);
+      setTimeout(resolve, 8000);
     });
   }));
 }
@@ -5382,10 +5638,10 @@ function shrinkPageToFit(pageEl, steps) {
   let shrinkSteps = steps || [1, 11 / 12];
   // Export to PDF (slow): the bottom margin is fixed. Text is NOT squeezed smaller to stay on the page: whatever would
   // run below the margin moves to the next page. A page holding one single block (nothing to move) may still shrink.
-  if (window.__pdfStrictBottomMargin && wrapper.children.length > 1) shrinkSteps = [1];
+  if (wrapper.children.length > 1) shrinkSteps = [1];   // strict bottom on every path: overflow reflows, text is not squeezed
   for (const scale of shrinkSteps) {
     wrapper.style.fontSize = (scale * 100) + '%';
-    wrapper.style.lineHeight = String(scale >= 0.99 ? 1.6 : 1.55);
+    wrapper.style.lineHeight = String(scale >= 0.99 ? PDF_TYPE.lineHeight : 1.34);
     if (pageFits(pageEl)) return true;
   }
   // Text-only shrinking cannot help a figure/diagram: an <svg> with explicit
@@ -5410,10 +5666,10 @@ function shrinkPageToFit(pageEl, steps) {
 function _fitOversizedVisualsToPage(pageEl) {
   if (!pageEl) return false;
   const wrapper = pageEl.querySelector('.pdf-fit-wrapper') || pageEl;
-  const targets = Array.from(wrapper.querySelectorAll('.fc-svg-wrapper svg, .figure-frame svg, .figure-frame img'));
+  const targets = Array.from(wrapper.querySelectorAll('.fc-svg-wrapper svg, .figure-frame svg, .figure-frame img, img, svg, canvas'));
   if (!targets.length) return false;
 
-  const contentHeight = Number(PDF_LAYOUT.contentHeight) || 1003;
+    const contentHeight = PAGE_FIT_SPEC.contentBottomLimit - PDF_LAYOUT.padTop;
   let changed = false;
 
   targets.forEach(el => {
@@ -5425,7 +5681,7 @@ function _fitOversizedVisualsToPage(pageEl) {
     const available = Math.max(140, contentHeight - usedAbove - 16);
     if (rect.height <= available + 1) return;
 
-    const scale = Math.max(0.3, Math.min(1, available / rect.height));
+    const scale = Math.max(0.1, Math.min(1, available / rect.height));
     if (el.tagName.toLowerCase() === 'svg') {
       const curW = parseFloat(el.getAttribute('width')) || rect.width;
       const curH = parseFloat(el.getAttribute('height')) || rect.height;
@@ -5453,6 +5709,8 @@ function ensurePageFitWrapper(pageEl) {
   const wrapper = document.createElement('div');
   wrapper.className = 'pdf-fit-wrapper';
   wrapper.style.setProperty('display', 'flow-root', 'important');
+  wrapper.style.setProperty('font-size', '100%', 'important');
+  wrapper.style.setProperty('line-height', String(PDF_TYPE.lineHeight), 'important');
   const toMove = Array.from(pageEl.childNodes).filter(n => n !== footer);
   toMove.forEach(n => wrapper.appendChild(n));
   pageEl.insertBefore(wrapper, footer || null);
@@ -5496,6 +5754,9 @@ function splitOversizedTableToFit(pageEl, createContinuationPage) {
     newPages.push(targetPage);
     const targetWrapper = ensurePageFitWrapper(targetPage);
     targetTable = table.cloneNode(false);
+    Array.from(table.children).forEach((c) => {
+      if (/^(CAPTION|COLGROUP)$/i.test(c.tagName)) targetTable.appendChild(c.cloneNode(true));
+    });
     if (thead) targetTable.appendChild(thead.cloneNode(true));
     else if (headerRow) targetTable.appendChild(headerRow.cloneNode(true));
     targetWrapper.appendChild(targetTable);
@@ -5505,12 +5766,15 @@ function splitOversizedTableToFit(pageEl, createContinuationPage) {
   for (const row of queued) {
     targetTable.appendChild(row);
     if (!pageFits(targetPage)) {
-      // This row overflowed the current continuation page — move it to a
-      // fresh one instead; that page genuinely needs its own header.
       targetTable.removeChild(row);
       newContinuationTable();
       targetTable.appendChild(row);
     }
+  }
+  const tfootEl = table.tFoot;
+  if (tfootEl) {   // tfoot ends on the final fragment, not stranded on the first
+    if (tfootEl.parentNode === table) table.removeChild(tfootEl);
+    targetTable.appendChild(tfootEl);
   }
   return newPages;
 }
@@ -5585,6 +5849,11 @@ async function appendNodeWithPagination(node, currentPage, createPage) {
         return result.page;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return currentPage;
+    if (node.classList && (node.classList.contains('blank-page-spacer') || node.hasAttribute('data-blank-cover')) ||
+        /^HR$/i.test(node.tagName)) {
+        appendClone(currentPage, node);   // blank/spacer/hr/cover token: preserved through pagination
+        return currentPage;
+    }
     if (node.classList && node.classList.contains('manual-page-break')) {
         if (!pageHasContent(currentPage)) return currentPage;
         const _breakPage = createPage();
@@ -5731,6 +6000,9 @@ async function _splitTableAcrossPages(info, ctx, nextCtx) {
   if (!headRows.length && allRows.length > 1 && allRows[0].cells.length && Array.from(allRows[0].cells).every((c) => c.tagName === 'TH')) headRows = [allRows[0]];
   const bodyRows = allRows.filter((r) => !headRows.includes(r));
   const colgroups = Array.from(table.children).filter((c) => /^COLGROUP$/i.test(c.tagName));
+  const caption = Array.from(table.children).find((c) => /^CAPTION$/i.test(c.tagName)) || null;
+  const tfoot = table.tFoot || null;
+  const bodyRowsOnly = bodyRows.filter((r) => !(tfoot && tfoot.contains(r)));
 
   const prep = async (el) => {
     if (typeof processMathEquationsInContainer === 'function') processMathEquationsInContainer(el);
@@ -5743,6 +6015,7 @@ async function _splitTableAcrossPages(info, ctx, nextCtx) {
   const makeChunk = async (c) => {
     const holder = outer ? cloneElementShell(outer) : null;
     const t = table.cloneNode(false);
+    if (caption) t.appendChild(caption.cloneNode(true));   // caption carried into every chunk
     colgroups.forEach((cg) => t.appendChild(cg.cloneNode(true)));
     if (headRows.length) {
       const th = document.createElement('thead');
@@ -5758,7 +6031,7 @@ async function _splitTableAcrossPages(info, ctx, nextCtx) {
   };
 
   // nothing to split (header only / no body rows): behave like any other unsplittable block
-  if (!bodyRows.length) {
+  if (!bodyRowsOnly.length) {
     const whole = (outer || table).cloneNode(true);
     cur.host.appendChild(whole);
     await prep(whole);
@@ -5768,7 +6041,7 @@ async function _splitTableAcrossPages(info, ctx, nextCtx) {
 
   let chunk = await makeChunk(cur);
   let pieces = 1;
-  for (const row of bodyRows) {
+  for (const row of bodyRowsOnly) {
     const rc = row.cloneNode(true);
     chunk.tb.appendChild(rc);
     await prep(rc);
@@ -5801,6 +6074,24 @@ async function _splitTableAcrossPages(info, ctx, nextCtx) {
     chunk.tb.appendChild(rc);
     await prep(rc);
     chunk.rows++;
+    if (!pageFits(cur.page) && typeof shrinkPageToFit === 'function') shrinkPageToFit(cur.page);
+  }
+  if (tfoot) {   // tfoot stays with the final chunk
+    const tf = tfoot.cloneNode(true);
+    chunk.t.appendChild(tf);
+    await prep(tf);
+    if (!pageFits(cur.page) && chunk.rows > 1) {
+      const lastRow = chunk.tb.lastElementChild;
+      chunk.t.removeChild(tf);
+      if (lastRow) chunk.tb.removeChild(lastRow);
+      chunk.t.classList.add('pdf-table-cont-next');
+      cur = nextCtx();
+      chunk = await makeChunk(cur);
+      chunk.t.classList.add('pdf-table-cont-prev');
+      if (lastRow) { chunk.tb.appendChild(lastRow); chunk.rows++; }
+      chunk.t.appendChild(tf);
+      await prep(tf);
+    }
     if (!pageFits(cur.page) && typeof shrinkPageToFit === 'function') shrinkPageToFit(cur.page);
   }
   return cur;
@@ -5938,7 +6229,7 @@ function _applyPDFMenuChanges() {
         n.textContent = txt; el.appendChild(n);
       };
       if (/exporttopdffast|pdf-fast|দ্রুত/.test(attrs + ' ' + label)) {
-        _explain('দ্রুত, কিন্তু browser-এর print জানালা আসবে — সেখানে “Save as PDF” বেছে নাও।');
+        _explain('দ্রুত, কিন্তু browser-এর print জানালা আসবে — সেখানে “Save as PDF” বেছে নাও, Margins: None আর Scale: 100% রাখো।');
       } else if (/exporttohighqualitypdf|exporttopdfslow|truepdf|pdf download|↓ pdf/.test(attrs + ' ' + label)) {
         _explain('এক চাপেই PDF নেমে যাবে, print জানালা আসবে না। একটু সময় লাগতে পারে।');
       }
@@ -6021,6 +6312,7 @@ async function paperlySharePDFBlob(blob, filename) {
 }
 
 async function paperlyShareFileDirect(btn) {
+  await _awaitPaginationIdleForExport();
   const toast = (m) => { if (typeof displayToastNotification === 'function') displayToastNotification(m); };
   _setExportButtonBusy(btn, true, 'শেয়ার');
   try {
@@ -6078,6 +6370,7 @@ window.paperlyShareFile = paperlyShareFileDirect;
 // ============================================================
 // WINDOW EXPOSURE – PDF Export
 // ============================================================
+window.runPreExportLocalQualityPass = runPreExportLocalQualityPass;
 window.exportToHighQualityPDF = exportToHighQualityPDF;   // = "Export to PDF (slow)" (vector exporter)
 window.exportToPDFSlow = exportToHighQualityPDF;
 window.exportToPDFFast = exportToPDFFast;                 // = "Export to PDF (fast)" (native print engine)

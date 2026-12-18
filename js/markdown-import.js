@@ -15,6 +15,9 @@
     var u = String(url || '').trim();
     if (/^(https?:|mailto:|tel:|#|\/|\.)/i.test(u)) return u;
     if (/^data:image\//i.test(u)) return u;
+    // Relative path with no scheme (images/a.png, docs/note.md): allowed.
+    // A colon or a leading // would make it scheme/protocol-relative: refused.
+    if (/^[A-Za-z0-9._~%/-]+(?:[?#][^\s]*)?$/.test(u) && u.indexOf('//') !== 0) return u;
     return '';
   }
 
@@ -51,11 +54,17 @@
 
   function splitRow(line) {
     var t = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-    var cells = [], cur = '', i;
+    var cells = [], cur = '', i, inCode = false, inMath = false, inDisplay = false;
     for (i = 0; i < t.length; i++) {
-      if (t[i] === '\\' && t[i + 1] === '|') { cur += '|'; i++; }
-      else if (t[i] === '|') { cells.push(cur.trim()); cur = ''; }
-      else cur += t[i];
+      var c = t[i], two = t.slice(i, i + 2);
+      if (c === '\\' && t[i + 1] === '|') { cur += '|'; i++; continue; }
+      if (two === '$$') { inDisplay = !inDisplay; cur += two; i++; continue; }
+      if (two === '\\(' || two === '\\)') { inMath = two === '\\('; cur += two; i++; continue; }
+      if (c === '`' && !inMath && !inDisplay) inCode = !inCode;
+      else if (c === '$' && !inCode && !inDisplay) inMath = !inMath;
+      // A pipe inside code/math (e.g. $a|b$, `x|y`) is cell content, not a separator.
+      if (c === '|' && !inCode && !inMath && !inDisplay) { cells.push(cur.trim()); cur = ''; }
+      else cur += c;
     }
     cells.push(cur.trim());
     return cells;
@@ -75,8 +84,7 @@
       src = src.slice(fm[0].length);
     }
     var lines = src.split('\n');
-    var out = [];
-    if (title) out.push('<h1>' + inline(title) + '</h1>');
+    var out = [];   // front-matter title is added at the end, only if the body has no identical h1
     var i = 0, para = [];
     function flushPara() {
       if (!para.length) return;
@@ -133,9 +141,15 @@
       if (trimmed.indexOf('|') >= 0 && i + 1 < lines.length && isTableSep(lines[i + 1])) {
         flushPara();
         var head = splitRow(line);
-        var aligns = splitRow(lines[i + 1]).map(function (c) {
+        var sepCells = splitRow(lines[i + 1]);
+        var aligns = sepCells.map(function (c) {
           return /^:-+:$/.test(c) ? 'center' : /^-+:$/.test(c) ? 'right' : 'left';
         });
+        var dashTotal = sepCells.reduce(function (a, c) { return a + Math.max(3, (c.match(/-/g) || []).length); }, 0);
+        var colgroup = '<colgroup>' + head.map(function (_, j) {
+          var w = Math.max(3, ((sepCells[j] || '').match(/-/g) || []).length);
+          return '<col style="width:' + (dashTotal ? (w / dashTotal * 100).toFixed(1) : (100 / head.length).toFixed(1)) + '%">';
+        }).join('') + '</colgroup>';
         i += 2;
         var rows = [];
         while (i < lines.length && lines[i].trim() && lines[i].indexOf('|') >= 0) { rows.push(splitRow(lines[i])); i++; }
@@ -145,7 +159,7 @@
             return '<td style="text-align:' + (aligns[j] || 'left') + '">' + inline(r[j] || '') + '</td>';
           }).join('') + '</tr>';
         }).join('');
-        out.push('<table><thead><tr>' + th + '</tr></thead><tbody>' + tb + '</tbody></table>');
+        out.push('<table>' + colgroup + '<thead><tr>' + th + '</tr></thead><tbody>' + tb + '</tbody></table>');
         continue;
       }
       // blockquote
@@ -162,9 +176,19 @@
         var items = [];
         while (i < lines.length) {
           var m = lines[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
-          if (m) { items.push({ indent: m[1].replace(/\t/g, '  ').length, ordered: /\d/.test(m[2]), text: m[3] }); i++; }
-          else if (lines[i].trim() && /^\s{2,}\S/.test(lines[i]) && items.length) {
-            items[items.length - 1].text += ' ' + lines[i].trim(); i++;
+          if (m) {
+            items.push({ indent: m[1].replace(/\t/g, '  ').length, ordered: /\d/.test(m[2]),
+              num: /\d/.test(m[2]) ? parseInt(m[2], 10) : null, text: m[3] });
+            i++;
+          } else if (!lines[i].trim()) {
+            // Loose list: a blank line between items (or before an indented
+            // continuation) does not end the list.
+            var j = i + 1;
+            while (j < lines.length && !lines[j].trim()) j++;
+            if (j < lines.length && (/^\s*([-*+]|\d+[.)])\s+/.test(lines[j]) || /^\s{2,}\S/.test(lines[j]))) i = j;
+            else break;
+          } else if (/^\s{2,}\S/.test(lines[i]) && items.length) {
+            items[items.length - 1].text += '\n' + lines[i].trim(); i++;
           } else break;
         }
         var li = 0;
@@ -179,20 +203,27 @@
       i++;
     }
     flushPara();
+    if (title) {
+      var norm = function (x) { return String(x || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+      var firstH1 = out.join('\n').match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+      if (!firstH1 || norm(firstH1[1]) !== norm(inline(title))) out.unshift('<h1>' + inline(title) + '</h1>');
+    }
     return out.join('\n');
   }
 
   function renderList(items, start, baseIndent) {
     var ordered = items[start].ordered;
     var tag = ordered ? 'ol' : 'ul';
-    var html = '<' + tag + '>', i = start;
+    var startAttr = ordered && items[start].num != null && items[start].num !== 1
+      ? ' start="' + items[start].num + '"' : '';
+    var html = '<' + tag + startAttr + '>', i = start;
     while (i < items.length && items[i].indent >= baseIndent) {
       if (items[i].indent > baseIndent) break;
       if (i > start && items[i].ordered !== ordered) break;
       var text = items[i].text, task = text.match(/^\[( |x|X)\]\s+(.*)$/);
       var inner = task
-        ? (task[1].toLowerCase() === 'x' ? '☑ ' : '☐ ') + inline(task[2])
-        : inline(text);
+        ? (task[1].toLowerCase() === 'x' ? '☑ ' : '☐ ') + task[2].split('\n').map(inline).join('<br>')
+        : text.split('\n').map(inline).join('<br>');
       i++;
       if (i < items.length && items[i].indent > baseIndent) {
         var sub = renderList(items, i, items[i].indent);
@@ -220,7 +251,7 @@
         if (t) body = '<h1>' + esc(t) + '</h1>\n' + body;
       }
       return body;
-    }).join('\n<hr>\n');
+    }).join('\n<div class="manual-page-break"></div>\n');
     if (typeof setCreationMode === 'function') { try { setCreationMode('pdf'); } catch (_) {} }
     if (typeof setDocumentHTMLAndPaginate === 'function') {
       await setDocumentHTMLAndPaginate(html, true, true);

@@ -178,6 +178,23 @@ const PDF_LAYOUT = Object.freeze({
   contentHeight: 1123 - 62 - 58
 });
 
+// ONE fit threshold for editor pagination AND every export path: content must
+// end at or above padTop + contentHeight - bottomSafety (never in the bottom
+// margin, never colliding with the footer). Editor _wfFits and export
+// pageFits both read this, so a page that fits on screen fits in the PDF and
+// no extra export page appears.
+const PAGE_FIT_SPEC = Object.freeze({
+  bottomSafety: 12,
+  contentBottomLimit: PDF_LAYOUT.padTop + PDF_LAYOUT.contentHeight - 12,
+  footer: Object.freeze({
+    sizePt: 10,
+    bottomPx: PDF_LAYOUT.footerBottom,
+    color: '#4b5563',
+    label: (index, total) => `Page ${index + 1} of ${total}`
+  })
+});
+if (typeof window !== 'undefined') window.PAGE_FIT_SPEC = PAGE_FIT_SPEC;
+
 const EDITOR_A4_WIDTH = 794;
 const EDITOR_A4_HEIGHT = 1123;
 const EDITOR_A4_CONTENT_HEIGHT = 1000;

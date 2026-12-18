@@ -1092,7 +1092,7 @@ function shrinkOverflowingKatexEquations(rootEl) {
         const content = disp.scrollWidth;
         if (available > 0 && content > available + 1) {
             let ratio = available / content;
-            ratio = Math.max(0.4, Math.min(ratio, 1));
+            ratio = Math.max(0.15, Math.min(ratio, 1));   // below 0.4 if needed: fit beats overflow
             const baseSize = parseFloat(window.getComputedStyle(disp).fontSize) || 16;
             return baseSize * ratio;
         }
@@ -1172,7 +1172,7 @@ function forceRenderAllEquations() {
         // back into this function once it is done moving content.
         if (typeof reflowDocument === 'function' && !window.__mathRenderReflowGuard) {
             const a4Height = typeof EDITOR_A4_HEIGHT !== 'undefined' ? EDITOR_A4_HEIGHT : 1123;
-            const overflowedCount = pages.filter(page => page.scrollHeight > a4Height + 1).length;
+            const overflowedCount = pages.filter(page => (typeof _pageFitsContent === 'function' ? !_pageFitsContent(page) : page.scrollHeight > a4Height + 1)).length;
             if (overflowedCount) {
                 // Re-running the same reflow on the very same situation cannot change anything (that is
                 // what kept the render -> reflow -> render recovery cycle going); only repeat it when the

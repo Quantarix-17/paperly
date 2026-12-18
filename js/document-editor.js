@@ -115,7 +115,51 @@ window.addEventListener('load', _syncPageMarginCSS);   // pdf-export.js (PDF_TYP
 function _mirrorPageFormatClasses(snapEl, pageEl) {
   const extra = Array.from(pageEl.classList).filter(c => /^(pdf-format-|text-format-)/.test(c));
   snapEl.className = 'doc-page-canvas pdf-export-measure-page' + (extra.length ? ' ' + extra.join(' ') : '');
+  // Carry the page's shrink state too: a tightened/zoomed page must measure
+  // exactly as it is shown (and as export will print it).
+  if (pageEl.hasAttribute && pageEl.hasAttribute('data-tight')) snapEl.setAttribute('data-tight', pageEl.getAttribute('data-tight'));
+  else snapEl.removeAttribute('data-tight');
+  const tightMax = pageEl.style && pageEl.style.getPropertyValue('--tight-media-max');
+  if (tightMax) snapEl.style.setProperty('--tight-media-max', tightMax);
+  else snapEl.style.removeProperty('--tight-media-max');
+  snapEl.style.zoom = (pageEl.style && pageEl.style.zoom) || '';
+  snapEl.style.fontSize = (pageEl.style && pageEl.style.fontSize) || '';
+  snapEl.style.lineHeight = (pageEl.style && pageEl.style.lineHeight) || '';
 }
+
+// ONE fit threshold (PAGE_FIT_SPEC in config.js), shared with export pageFits:
+// the bottom of the last content block (its bottom margin included) must end
+// at or above padTop + contentHeight - bottomSafety. Measuring scrollHeight
+// against the full page height let content run ~58px into the bottom margin,
+// so the editor kept lines the export then pushed to an extra page.
+function _pageContentBottom(page) {
+  if (!page) return 0;
+  let bottom = 0;
+  try {
+    const pr = page.getBoundingClientRect();
+    const scale = page.offsetHeight ? (pr.height / page.offsetHeight) : 1;
+    for (const child of page.children) {
+      if (child.classList && child.classList.contains('page-footer-number')) continue;
+      const cs = getComputedStyle(child);
+      if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed') continue;
+      const r = child.getBoundingClientRect();
+      if (!r.height && !r.width) continue;
+      const mb = parseFloat(cs.marginBottom) || 0;
+      const b = (scale && isFinite(scale) ? (r.bottom - pr.top) / scale : r.bottom - pr.top) + (mb > 0 ? mb : 0);
+      if (b > bottom) bottom = b;
+    }
+    if (bottom > 0) return bottom;
+  } catch (_) { /* fall through */ }
+  const z2 = parseFloat(page.style && page.style.zoom) || 1;
+  return Math.max(0, (page.scrollHeight || 0) / z2 - ((typeof PDF_LAYOUT !== 'undefined' && PDF_LAYOUT.padBottom) || 58));
+}
+function _pageFitsContent(page) {
+  const limit = (typeof PAGE_FIT_SPEC !== 'undefined' && PAGE_FIT_SPEC.contentBottomLimit) ||
+    ((typeof PDF_LAYOUT !== 'undefined' ? PDF_LAYOUT.padTop + PDF_LAYOUT.contentHeight : 1065) - 12);
+  return _pageContentBottom(page) <= limit + 1;
+}
+window._pageContentBottom = _pageContentBottom;
+window._pageFitsContent = _pageFitsContent;
 
 function syncSnapshotFromPage(pageEl) {
   _mirrorPageFormatClasses(pageSnapshot, pageEl);
@@ -430,7 +474,7 @@ function _makeContentFits(snapEl, syncFn) {
       syncFn(pageElement);
       if (extraNode) snapEl.appendChild(extraNode.cloneNode(true));
       void snapEl.offsetHeight;
-      const ok = snapEl.scrollHeight <= EDITOR_A4_HEIGHT + 1;
+      const ok = _pageFitsContent(snapEl);
       if (extraNode && snapEl.lastChild) snapEl.removeChild(snapEl.lastChild);
       return ok;
     }
@@ -438,7 +482,7 @@ function _makeContentFits(snapEl, syncFn) {
       syncFn(pageElement);
       snapPage = null; pending = null;
       void snapEl.offsetHeight;
-      return snapEl.scrollHeight <= EDITOR_A4_HEIGHT + 1;
+      return _pageFitsContent(snapEl);
     }
     const n = pageElement.childNodes.length;
     if (snapPage === pageElement && pending && n === pendingBase + 1 && sinceSync < PERF.RESYNC_EVERY) {
@@ -454,7 +498,7 @@ function _makeContentFits(snapEl, syncFn) {
     const clone = extraNode.cloneNode(true);
     snapEl.appendChild(clone);
     void snapEl.offsetHeight;
-    const ok = snapEl.scrollHeight <= EDITOR_A4_HEIGHT + 1;
+    const ok = _pageFitsContent(snapEl);
     if (ok) { pending = clone; pendingBase = n; }
     else { snapEl.removeChild(clone); }
     return ok;
@@ -1302,6 +1346,17 @@ function pageHasContent(page) {
   return false;
 }
 
+// The ONE definition every export path uses for "this page must appear in the
+// output": real content, an intentional blank (spacer), an <hr>-only page, or
+// a cover page (identified by data-blank-cover, never by its text). A lone
+// placeholder cover in an otherwise empty document is handled by callers.
+function pageIsExportable(page) {
+  if (!page) return false;
+  if (page.querySelector && page.querySelector('[data-blank-cover], .blank-page-spacer')) return true;
+  return pageHasContent(page);
+}
+window.pageIsExportable = pageIsExportable;
+
 function _fillBlankSolePageWithCoverPlaceholder() {
   if (!docContainer) return;
   const pages = _getPages();
@@ -1839,8 +1894,7 @@ function _dirtyPageOverflowsOrCaretBelow() {
   try {
     for (const page of _dirtyPages) {
       if (!page.isConnected) continue;
-      const zoom = parseFloat(page.style.zoom) || 1;
-      if ((page.scrollHeight / zoom) > EDITOR_A4_HEIGHT + 1) return true;
+      if (!_pageFitsContent(page)) return true;
     }
     const sel = window.getSelection();
     if (sel && sel.rangeCount && sel.isCollapsed) {
@@ -2374,10 +2428,7 @@ function _wfContent(page) {
     ? !n.classList.contains('page-footer-number')
     : n.textContent.trim().length > 0);
 }
-function _wfFits(page) {
-  const z = parseFloat(page.style.zoom) || 1;
-  return (page.scrollHeight / z) <= EDITOR_A4_HEIGHT + 1;
-}
+function _wfFits(page) { return _pageFitsContent(page); }
 function _wfCleanClass(el) { if (el && !el.getAttribute('class')) el.removeAttribute('class'); }
 
 // ========================================================================
@@ -2416,7 +2467,7 @@ function _flowSplitInfo(node) {
     if (!body.length) return null;
     return { table: true, headerRows, host: () => node.querySelector(':scope > tbody:last-of-type') || node };
   }
-  if (tag === 'UL' || tag === 'OL' || tag === 'LI' || tag === 'DL' ||
+  if (tag === 'UL' || tag === 'OL' || tag === 'LI' || tag === 'DL' || tag === 'TR' || tag === 'TD' || tag === 'TH' ||
       tag === 'DIV' || tag === 'BLOCKQUOTE' || tag === 'SECTION' || tag === 'ARTICLE' ||
       tag === 'MAIN' || tag === 'DETAILS' || tag === 'HEADER' || tag === 'FOOTER' ||
       tag === 'NAV' || tag === 'ASIDE' || tag === 'FIGURE') {
@@ -2623,13 +2674,10 @@ function _flowFreeSpace(page) {
     const pr = page.getBoundingClientRect();
     const br = probe.getBoundingClientRect();
     probe.remove();
-    const padB = parseFloat(getComputedStyle(page).paddingBottom) || 0;
-    // Rects are in scaled (visual) px when the page is fit/zoom scaled;
-    // convert back to unscaled page px so pagination math stays correct
-    // at any zoom (previously free space was under-measured when scaled).
     const s = page.offsetHeight ? (pr.height / page.offsetHeight) : 1;
     if (!s || !isFinite(s)) return Infinity;
-    return ((pr.top + pr.height - padB * s) - br.top) / s;
+    const limit = (typeof PAGE_FIT_SPEC !== 'undefined' && PAGE_FIT_SPEC.contentBottomLimit) || 1053;
+    return limit - ((br.top - pr.top) / s);
   } catch (_) { return Infinity; }
 }
 
@@ -3026,7 +3074,7 @@ const _BLOCK_CHILD_TAGS = new Set(['P', 'DIV', 'UL', 'OL', 'LI', 'TABLE', 'H1', 
 function _isTextSplittableBlock(node) {
   if (!node || node.nodeType !== Node.ELEMENT_NODE) return false;
   const tag = (node.tagName || '').toUpperCase();
-  if (tag !== 'P' && tag !== 'DIV' && tag !== 'BLOCKQUOTE' && tag !== 'LI' && tag !== 'PRE') return false;
+  if (tag !== 'P' && tag !== 'DIV' && tag !== 'BLOCKQUOTE' && tag !== 'LI' && tag !== 'PRE' && tag !== 'TD' && tag !== 'TH') return false;
   if (_wfIsAlwaysWhole(node)) return false;
   if (node.classList.contains('eq-line')) return false;
   if (node.classList.contains('manual-page-break') || node.classList.contains('page-footer-number')) return false;
@@ -3058,8 +3106,8 @@ function _textBreakPoints(node) {
     Array.from(parent.childNodes).forEach(child => {
       if (child.nodeType === 3) {
         const v = child.nodeValue;
-        // Break after spaces/tabs/newlines, NBSP, ZWSP, danda, and sentence ends.
-        const re = /[ \t\r\n\u00a0\u200b]+|।|\.(?=\s|$)|[!?](?=\s|$)/g;
+        // Break after spaces/tabs/newlines...; a <pre> splits between LINES only.
+        const re = node.tagName === 'PRE' ? /\r?\n/g : /[ \t\r\n\u00a0\u200b]+|।|\.(?=\s|$)|[!?](?=\s|$)/g;
         let m;
         while ((m = re.exec(v))) {
           const off = m.index + m[0].length;
@@ -3218,12 +3266,11 @@ function _splitFirstOverflowParagraph(page, overflow) {
   const first = overflow[0];
   if (!_isTextSplittableBlock(first)) return;
   const footer = page.querySelector(':scope > .page-footer-number');
-  const zoom = parseFloat(page.style.zoom) || 1;
   const hasOther = Array.from(page.childNodes).some(n => n !== footer &&
     (n.nodeType === 1 || n.textContent.trim().length > 0));
   const probe = (head) => {
     page.insertBefore(head, footer || null);
-    const fits = (page.scrollHeight / zoom) <= EDITOR_A4_HEIGHT + 1;
+    const fits = _pageFitsContent(page);
     let h = 0, lh = 0;
     if (fits) {
       h = head.offsetHeight;
@@ -4195,8 +4242,7 @@ function _wrapLooseInlineRuns(page) {
 }
 
 function getOverflowNodes(page) {
-  const zoom = parseFloat(page.style.zoom) || 1;
-  const fits = () => (page.scrollHeight / zoom) <= EDITOR_A4_HEIGHT + 1;
+  const fits = () => _pageFitsContent(page);
   if (fits()) return [];
 
   _wrapLooseInlineRuns(page);
@@ -4261,7 +4307,7 @@ function _normalizePages(pages) {
   const list = Array.from(new Set(pages || [])).filter(pg => pg && pg.isConnected);
   if (!list.length) return false;
   list.forEach(_pageBoxWrites);
-  let pending = list.filter(pg => pg.scrollHeight > EDITOR_A4_HEIGHT + 1);
+  let pending = list.filter(pg => !_pageFitsContent(pg));
   const pendingSet = new Set(pending);
   const fitted = new Set(list.filter(pg => !pendingSet.has(pg)));
   for (const scale of [1, 0.85, 0.7, 0.55]) {
@@ -4273,7 +4319,7 @@ function _normalizePages(pages) {
     });
     const still = [];
     pending.forEach(pg => {
-      if (pg.scrollHeight <= EDITOR_A4_HEIGHT + 1) fitted.add(pg);
+      if (_pageFitsContent(pg)) fitted.add(pg);
       else still.push(pg);
     });
     pending = still;
@@ -4359,7 +4405,7 @@ function updatePageFooters(opts) {
           f.className = 'page-footer-number';
           f.setAttribute('contenteditable', 'false');
           const idx = pages.indexOf(page);
-          f.textContent = `Page ${idx + 1} of ${pages.length}`;
+          f.textContent = PAGE_FIT_SPEC.footer.label(idx, pages.length);
           page.appendChild(f);
         }
       });
@@ -4379,7 +4425,7 @@ function updatePageFooters(opts) {
       }
       page.appendChild(footer);   // footer is always the last child
     }
-    const text = `Page ${index + 1} of ${pages.length}`;
+    const text = PAGE_FIT_SPEC.footer.label(index, pages.length);
     if (footer.textContent !== text) footer.textContent = text;
   });
   _footerPageCount = pages.length;
@@ -6123,7 +6169,7 @@ async function repairEquationsInNewContent(modelsUsedSet) {
       if (typeof shrinkOverflowingKatexEquations === 'function') shrinkOverflowingKatexEquations(page);
       if (typeof enforceDiagramVisualStyles === 'function') enforceDiagramVisualStyles(page);
       if (typeof autoFitDiagramTextToNodes === 'function') autoFitDiagramTextToNodes(page);
-      if (page.scrollHeight > EDITOR_A4_HEIGHT + 1) {
+      if (!_pageFitsContent(page)) {
         tightenPageContentToA4(page);
         touched++;
       }

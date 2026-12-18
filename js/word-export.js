@@ -2897,9 +2897,14 @@
       return;
     }
 
-    if (typeof ensureAllPagesMathRendered === 'function') ensureAllPagesMathRendered();
-    const rawContent = typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '';
-    if (!rawContent || rawContent.includes('Start typing here')) { toast('⚠️ ডকুমেন্ট খালি আছে।'); return; }
+    if (typeof window.whenPaginationIdle === 'function') await window.whenPaginationIdle();
+    const rawContent = typeof window.runPreExportLocalQualityPass === 'function'
+      ? await window.runPreExportLocalQualityPass()
+      : (typeof getCanvasSnapshotHTML === 'function' ? getCanvasSnapshotHTML() : '');
+    const _blank = typeof pageHasContent === 'function'
+      ? !Array.from(document.querySelectorAll('#document-view-container .doc-page-canvas')).some((pg) => pageHasContent(pg))
+      : !rawContent;
+    if (!rawContent || _blank) { toast('⚠️ ডকুমেন্ট খালি আছে।'); return; }
 
     busy(btn, true);
     const _t0 = performance.now(), _lap = (label) => console.log(`[WordExport] ${label}: ${Math.round(performance.now() - _t0)} ms`);
@@ -2973,11 +2978,11 @@
             properties: {
               page: {
                 size: { width: A4.w, height: A4.h },
-                margin: { top: Math.round(L.top * TW), right: Math.round(L.right * TW), bottom: Math.round(L.bottom * TW), left: Math.round(L.left * TW), header: 708, footer: 708 }
+                margin: { top: Math.round(L.top * TW), right: Math.round(L.right * TW), bottom: Math.round(L.bottom * TW), left: Math.round(L.left * TW), header: 708, footer: 330 }   // 330 twips = PAGE_FIT_SPEC.footer.bottomPx (22px)
               }
             },
             children,
-            footers: { default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ children: [D.PageNumber.CURRENT, ' / ', D.PageNumber.TOTAL_PAGES], size: 16, color: isMono() ? '000000' : '888888' })] })] }) }
+            footers: { default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ children: ['Page ', D.PageNumber.CURRENT, ' of ', D.PageNumber.TOTAL_PAGES], size: (typeof PAGE_FIT_SPEC !== 'undefined' ? PAGE_FIT_SPEC.footer.sizePt * 2 : 20), color: isMono() ? '000000' : '4B5563' })] })] }) }
           }]
         });
         return D.Packer.toBlob(doc);

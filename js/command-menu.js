@@ -359,13 +359,14 @@ function hasDocumentContentForAtCommands() {
       return pages.some(p => pageHasContent(p));
     }
     // Fallback (editor script not loaded yet): text-based placeholder check.
-    const placeholders = ["start typing here", "or ask ai on the left", "created by tamim", "লিখতে শুরু", "ai-কে বলো", "তৈরি করেছেন তামিম"];
+    const placeholders = ["start typing here or ask ai on the left to generate notes", "এখানে লেখা শুরু করো বাম পাশে ai-কে বলো"];   // exact placeholder only, never a substring of real text
     return pages.some(p => {
+      if (p.querySelector && p.querySelector("[data-blank-cover]")) return false;
       const clone = p.cloneNode(true);
       clone.querySelectorAll(".page-footer-number").forEach(f => f.remove());
       const t = (clone.innerText || clone.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
       const hasVisual = !!clone.querySelector("img, svg, table, .katex-eq, .fc-wrapper, .figure-pro, .block-solution, .quiz-container");
-      const isPlaceholder = !t || placeholders.some(x => t.includes(x));
+      const isPlaceholder = !t || placeholders.some(x => t.toLowerCase() === x);
       return (!isPlaceholder && t.length >= 2) || hasVisual;
     });
   } catch (e) {

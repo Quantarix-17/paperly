@@ -1930,7 +1930,7 @@ window.paperlySyncModeToggle = function () {
         var t=(pages[i].textContent||'')
           .replace(/Start typing here[^\n]*/g,'').replace(/এখানে লেখা শুরু করো[^\n]*/g,'')
           .replace(/অথবা বাম পাশে AI-কে বলো[^\n]*/g,'')
-          .replace(/Created by Tamim Hossen Emon|Department of Statistics and Data Science|Session:\s*2025-2026|Islamic University,?\s*Kushtia|Page \d+ of \d+|পৃষ্ঠা [\d০-৯]+ \/ [\d০-৯]+/g,'')
+          .replace(/Page \d+ of \d+|পৃষ্ঠা [\d০-৯]+ \/ [\d০-৯]+/g,'') /* cover pages already skipped by data-blank-cover above */
           .trim();
         if(t.length>0) { _hasFileCache={key:key,value:true}; _hasFileDirty=false; return true; }
         if(pages[i].querySelector('img,table,svg,canvas')) { _hasFileCache={key:key,value:true}; _hasFileDirty=false; return true; }
