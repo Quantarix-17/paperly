@@ -10352,3 +10352,16 @@ body.paste-chip-modal-open { overflow: hidden; }
   #topbar-actions .mode-label,#topbar-actions #theme-toggle-label{display:none}
   #topbar-actions .ui-icon{margin:0}
 }
+
+/* New session + in header: visible on desktop and mobile (2026-12-18).
+   The base .topbar-fab-btn rule hides it outside mobile; this header
+   button is the new-session action, so it always shows in the option row. */
+#topbar #topbar-new-fab-btn{
+  display:flex !important;align-items:center;justify-content:center;
+  width:38px;min-width:38px;height:38px;padding:0;flex:0 0 auto;
+  border-radius:50%;cursor:pointer;
+}
+#topbar #topbar-new-fab-btn svg{width:20px;height:20px;pointer-events:none}
+@media (max-width:760px){
+  #topbar #topbar-new-fab-btn{width:36px;min-width:36px;height:36px}
+}

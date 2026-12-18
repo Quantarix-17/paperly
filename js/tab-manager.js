@@ -1749,7 +1749,7 @@ const TAB_MANAGER = {
     const tab = this.createTab('খালি', state.htmlContent, state);
     TAB_FILE_OBJECTS.set(tab.id, {});
     this.switchTo(tab.id);
-    if (typeof displayToastNotification === 'function') displayToastNotification(`নতুন খালি ট্যাব তৈরি হলো`);
+    if (typeof displayToastNotification === 'function') displayToastNotification("নতুন সেশন শুরু হলো");
   },
 
   createBlankSlideTab() {
@@ -1762,7 +1762,7 @@ const TAB_MANAGER = {
     const tab = this.createTab('খালি Slide সেট', state.htmlContent, state);
     TAB_FILE_OBJECTS.set(tab.id, {});
     this.switchTo(tab.id);
-    if (typeof displayToastNotification === 'function') displayToastNotification(`নতুন খালি Slide তৈরি হলো`);
+    if (typeof displayToastNotification === 'function') displayToastNotification("নতুন সেশন শুরু হলো");
   },
 
   switchTo(tabId) {

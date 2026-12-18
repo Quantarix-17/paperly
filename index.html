@@ -256,6 +256,7 @@
     /* Critical: icon-only Share/Download + mobile header fits one row,
        even if a stale styles.css is served from cache. */
     #paperly-share-btn{display:none!important}
+    #topbar #topbar-new-fab-btn{display:flex!important;align-items:center;justify-content:center;width:38px;min-width:38px;height:38px;padding:0!important;flex:0 0 auto;border-radius:50%;cursor:pointer}
     #topbar #paperly-download-btn .hdr-label{display:none!important}
     #topbar #paperly-download-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;min-width:40px;height:40px;padding:0!important;flex:0 0 auto;border-radius:50%}
     #topbar #paperly-download-btn[style*="display: none"],#topbar #paperly-download-btn[style*="display:none"]{display:none!important}
@@ -497,7 +498,7 @@
     </button>
     <div class="spacer"></div>
 
-    <button class="topbar-fab-btn" id="topbar-new-fab-btn" onclick="startNewProject()" aria-label="নতুন" title="নতুন">+</button>
+    <button class="topbar-fab-btn" id="topbar-new-fab-btn" type="button" onclick="startNewProject()" aria-label="নতুন সেশন শুরু করো" title="নতুন সেশন"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <button class="topbar-btn btn-primary" id="paperly-download-btn" type="button" onclick="toggleExportMenu(event)" title="আগে ফাইল বানাও, তারপর Download করতে পারবে" aria-label="Download" disabled style="display:none"><span class="hdr-icon" aria-hidden="true">↓</span><span class="hdr-label">Download</span></button>
     <button class="topbar-btn" id="topbar-more-btn" type="button" aria-label="আরো অপশন" aria-haspopup="menu" aria-expanded="false">⋮</button>
 
