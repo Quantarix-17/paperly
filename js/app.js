@@ -5920,6 +5920,21 @@ async function sendChatPromptToAI() {
       if (!intentPayload) { if (typeof displayToastNotification === 'function') displayToastNotification('Failed to build intent after edit selection.'); return; }
     }
 
+    if (intentPayload && intentPayload.intent === 'create_pdf' && !APP_STATE.pendingClarify &&
+        typeof paperlyPdfSetup === 'function') {
+      const _setup = await paperlyPdfSetup();
+      if (_setup) {
+        if ((_setup.length === 'long_pdf' || _setup.length === 'short_pdf') &&
+            typeof attemptAddAtCommand === 'function') {
+          attemptAddAtCommand({ id: _setup.length, category: 'length', label: _setup.length, icon: _setup.length });
+        }
+        if (typeof choosePDFLanguageFormat === 'function') choosePDFLanguageFormat(_setup.language);
+        if (typeof window.setPDFLanguageFormatPreference === 'function') window.setPDFLanguageFormatPreference(_setup.language);
+        if (typeof applyPDFVisualFormat === 'function') applyPDFVisualFormat(_setup.visual);
+        intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : intentPayload;
+      }
+    }
+
     try { console.info('[PDF Outline] send — intentPayload:', JSON.stringify(intentPayload), '| pendingPDFOutline:', !!APP_STATE.pendingPDFOutline); } catch (_) {}
     const requestSessionId = APP_STATE.activeSessionId;
     // Mirror "Extra Detailed" so flows without a payload in scope (direct long writer, expansion loop) can see it.

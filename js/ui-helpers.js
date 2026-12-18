@@ -1501,3 +1501,72 @@ window.paperlyQuickCopy = function (id) {
     displayToastNotification(id === 'copy_refine' ? 'Copy & Refine: file attach বা লেখা paste করো' : 'Copy: লেখা paste করে পাঠাও');
   }
 };
+
+// ===== PDF setup wizard: fine-tune + format, step by step, remembered =====
+window.paperlyPdfSetup = function () {
+  return new Promise(function (resolve) {
+    var KEY = 'paperly_pdf_setup_v1';
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+    var choice = {
+      length: saved.length || 'normal',
+      language: saved.language || 'default',
+      visual: saved.visual || 'default'
+    };
+    var steps = [
+      { key: 'length', title: 'কতটা বিস্তারিত হবে?', options: [
+        ['short_pdf', 'সংক্ষেপে', 'ছোট, মূল কথা'],
+        ['normal', 'সাধারণ', 'মাঝারি আকার'],
+        ['long_pdf', 'বিস্তারিত', 'লম্বা, সবকিছুসহ'] ] },
+      { key: 'language', title: 'কোন ভাষায় হবে?', options: [
+        ['default', 'যেভাবে লিখেছি', 'তোমার লেখার ভাষা'],
+        ['english', 'English', 'সব English-এ'],
+        ['bengali', 'বাংলা', 'সব বাংলায়'],
+        ['english_bengali_explain', 'English + বাংলা ব্যাখ্যা', 'কঠিন জায়গায় বাংলা বোঝানো'] ] },
+      { key: 'visual', title: 'দেখতে কেমন হবে?', options: [
+        ['default', 'সাধারণ', 'সাদা পৃষ্ঠা'],
+        ['minimal', 'Minimal', 'পরিষ্কার, হালকা'],
+        ['editorial', 'Editorial', 'বইয়ের মতো'],
+        ['sage', 'Sage', 'হালকা সবুজ'] ] }
+    ];
+    var i = 0;
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:200002;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';
+    function finish() {
+      try { localStorage.setItem(KEY, JSON.stringify(choice)); } catch (e) {}
+      wrap.remove();
+      resolve(choice);
+    }
+    function render() {
+      var s = steps[i];
+      var opts = s.options.map(function (o) {
+        var on = choice[s.key] === o[0];
+        return '<button type="button" data-v="' + o[0] + '" style="display:block;width:100%;text-align:left;padding:13px 15px;margin:8px 0;border-radius:12px;cursor:pointer;' +
+          'border:1.5px solid ' + (on ? 'var(--brand,#1d4ed8)' : 'var(--line,#e5e7eb)') + ';' +
+          'background:' + (on ? 'rgba(29,78,216,.07)' : 'transparent') + ';color:inherit">' +
+          '<b>' + o[1] + '</b>' + (on ? ' ✓' : '') +
+          '<div style="font-size:.84rem;opacity:.7;margin-top:2px">' + o[2] + '</div></button>';
+      }).join('');
+      wrap.innerHTML =
+        '<div style="background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);border-radius:20px;padding:22px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3)">' +
+        '<div style="font-size:.82rem;opacity:.65">ধাপ ' + (i + 1) + ' / ' + steps.length + '</div>' +
+        '<div style="font-weight:800;font-size:1.18rem;margin:6px 0 10px">' + s.title + '</div>' + opts +
+        '<div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px;flex-wrap:wrap">' +
+        '<button type="button" class="topbar-btn" id="pps-skip">Skip &amp; Start</button>' +
+        '<span>' + (i > 0 ? '<button type="button" class="topbar-btn" id="pps-prev">← আগের</button> ' : '') +
+        '<button type="button" class="topbar-btn btn-primary" id="pps-next">' +
+        (i === steps.length - 1 ? 'শুরু করো' : 'পরের ধাপ →') + '</button></span></div></div>';
+      wrap.querySelectorAll('[data-v]').forEach(function (b) {
+        b.onclick = function () { choice[s.key] = b.dataset.v; render(); };
+      });
+      wrap.querySelector('#pps-skip').onclick = finish;
+      var prev = wrap.querySelector('#pps-prev');
+      if (prev) prev.onclick = function () { i--; render(); };
+      wrap.querySelector('#pps-next').onclick = function () {
+        if (i === steps.length - 1) finish(); else { i++; render(); }
+      };
+    }
+    document.body.appendChild(wrap);
+    render();
+  });
+};
