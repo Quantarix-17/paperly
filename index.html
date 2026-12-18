@@ -104,6 +104,7 @@
 
     var togglePhotocopyMode = function() {
         var isPhoto = document.body.classList.toggle('photocopy-mode');
+        try { localStorage.setItem('paperly_photocopy_pref', isPhoto ? '1' : '0'); } catch (e) {}
         var label = document.getElementById('mode-toggle-label');
         if (label) label.textContent = isPhoto ? 'রঙিন' : 'সাদা-কালো';
     };

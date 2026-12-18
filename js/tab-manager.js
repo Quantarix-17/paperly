@@ -1624,7 +1624,8 @@ const TAB_MANAGER = {
         pdfVisualFormat: t.pdfVisualFormat || 'default',
         pdfTextFormat: t.pdfTextFormat || 'default',
         pdfLanguageFormat: t.pdfLanguageFormat || 'default',
-        photocopyMode: t.photocopyMode !== undefined ? t.photocopyMode : false,
+        photocopyMode: t.photocopyMode !== undefined ? t.photocopyMode
+          : (typeof paperlyPhotocopyPref === 'function' ? paperlyPhotocopyPref() : false),
         slideDeck: this._normalizeSlideDeck(t.slideDeck),
         pendingOutline: (t.pendingOutline && t.pendingOutline.outline) ? Object.assign({}, t.pendingOutline, { tabId: t.id, approveNow: false }) : null
       }));

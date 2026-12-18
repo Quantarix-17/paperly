@@ -47,6 +47,22 @@
     'সাদা-কালো mode চালু হলো': 'Black & white mode on',
     'রঙিন mode-এ যাও': 'Switch to colour mode',
     'সাদা-কালো mode-এ যাও': 'Switch to black & white mode',
+    'সাদা-কালো বেছে রাখা হলো — PDF/document-এ হবে, স্লাইড রঙিনই থাকবে':
+      'Black & white saved — it will apply to PDF/documents, slides stay in colour',
+    'রঙিন বেছে রাখা হলো — PDF/document রঙিন হবে, স্লাইড রঙিনই থাকবে':
+      'Colour saved — PDF/documents will be in colour, slides stay in colour',
+    'সাদা-কালো বেছে রাখা হলো — তৈরি PDF এমনই হবে':
+      'Black & white saved — your PDF will be made this way',
+    'রঙিন বেছে রাখা হলো — তৈরি PDF রঙিন হবে':
+      'Colour saved — your PDF will be made in colour',
+    'সাদা-কালো PDF-এর জন্য বেছে রাখা আছে — স্লাইড রঙিনই থাকবে, রঙিন করতে চাপ দাও':
+      'Black & white is saved for PDFs — slides stay in colour, tap for colour',
+    'সাদা-কালো PDF-এর জন্য আগে থেকে বেছে রাখো — স্লাইড রঙিনই থাকবে':
+      'Choose black & white for PDFs ahead of time — slides stay in colour',
+    'সাদা-কালো বেছে রাখা আছে — তৈরি PDF এমনই হবে, রঙিন করতে চাপ দাও':
+      'Black & white is saved — your PDF will be made this way, tap for colour',
+    'আগে থেকে বেছে রাখো — তৈরি PDF সাদা-কালো হবে':
+      'Choose ahead of time — your PDF will be black & white',
     'পড়ার mode — পুরো চওড়া করে সাজানো': 'Reading mode — full width',
     'লেখার জায়গায় ফিরে এলে': 'Back to the document',
     // chat input / empty state / starter chips

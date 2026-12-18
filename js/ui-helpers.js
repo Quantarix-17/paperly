@@ -887,11 +887,28 @@ function updateModeButtonText() {
   btn.title = isMono ? 'রঙিন mode-এ যাও' : 'সাদা-কালো mode-এ যাও';
 }
 
+// সাদা-কালো/রঙিন একটা preference: document তৈরি হওয়ার আগেই বেছে রাখা যায়,
+// পরে তৈরি PDF/document-এ সেটাই apply হয়। তাই option কখনো disabled নয়।
+var PAPERLY_PHOTOCOPY_PREF_KEY = 'paperly_photocopy_pref';
+function paperlyPhotocopyPref() {
+  try { return localStorage.getItem(PAPERLY_PHOTOCOPY_PREF_KEY) === '1'; } catch (_) { return false; }
+}
+function paperlySavePhotocopyPref(on) {
+  try { localStorage.setItem(PAPERLY_PHOTOCOPY_PREF_KEY, on ? '1' : '0'); } catch (_) {}
+}
+// আগেরবার বেছে রাখা preference ফিরিয়ে আনো (tab restore পরে নিজের মান বসাতে পারে)।
+try {
+  if (paperlyPhotocopyPref()) document.body.classList.add('photocopy-mode');
+  updateModeButtonText();
+} catch (_) {}
+
 function togglePhotocopyMode() {
   const isNowMonochrome = !document.body.classList.contains('photocopy-mode');
   document.body.classList.toggle('photocopy-mode', isNowMonochrome);
+  paperlySavePhotocopyPref(isNowMonochrome);
 
   updateModeButtonText();
+  if (typeof window.paperlySyncHeader === 'function') window.paperlySyncHeader();
   if (typeof applyMonochromeDocumentStyles === 'function') applyMonochromeDocumentStyles();
 
   if (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER.activeId) {
@@ -905,7 +922,18 @@ function togglePhotocopyMode() {
       generateLivePDFIframePreview();
     }
   }
-  displayToastNotification(isNowMonochrome ? 'সাদা-কালো mode চালু হলো' : 'রঙিন mode চালু হলো');
+  var _slidesMode = !!((window.APP_STATE && APP_STATE.creationMode === 'slides') ||
+    (window.APP_STATE && APP_STATE.slideDeck && Array.isArray(APP_STATE.slideDeck.slides) && APP_STATE.slideDeck.slides.length));
+  var _hasFile = window.__paperlyHeaderMade === true;
+  displayToastNotification(_slidesMode
+    ? (isNowMonochrome
+      ? 'সাদা-কালো বেছে রাখা হলো — PDF/document-এ হবে, স্লাইড রঙিনই থাকবে'
+      : 'রঙিন বেছে রাখা হলো — PDF/document রঙিন হবে, স্লাইড রঙিনই থাকবে')
+    : !_hasFile
+      ? (isNowMonochrome
+        ? 'সাদা-কালো বেছে রাখা হলো — তৈরি PDF এমনই হবে'
+        : 'রঙিন বেছে রাখা হলো — তৈরি PDF রঙিন হবে')
+      : (isNowMonochrome ? 'সাদা-কালো mode চালু হলো' : 'রঙিন mode চালু হলো'));
 }
 
 // ===== TEXTAREA AUTO-RESIZE =====
@@ -2024,7 +2052,8 @@ window.paperlySyncModeToggle = function () {
     var key = hasKey();
     var slidesMode = deck || (window.APP_STATE && APP_STATE.creationMode === 'slides');
     var av0 = document.getElementById('paperly-avatar-btn');
-    var state = [mobile, made, deck, key, slidesMode, av0 ? av0.title : ''].join('|');
+    var mono = document.body.classList.contains('photocopy-mode');
+    var state = [mobile, made, deck, key, slidesMode, mono, av0 ? av0.title : ''].join('|');
     window.__paperlyHeaderMade = made;
     if (state === lastState) return;
     lastState = state;
@@ -2047,11 +2076,21 @@ window.paperlySyncModeToggle = function () {
     if (viewSlides) viewSlides.style.display = deck ? '' : 'none';
     var bw = document.getElementById('mode-toggle-btn');
     if (bw) {
-      var bwOff = !made || slidesMode;
-      bw.disabled = bwOff;
-      bw.style.opacity = bwOff ? '.45' : '';
-      bw.title = !made ? 'ফাইল বানানোর পর সাদা-কালো করা যাবে'
-        : slidesMode ? 'স্লাইডে সাদা-কালো প্রযোজ্য নয়' : 'রঙিন / সাদা-কালো বদলাও';
+      // Preference: document না থাকলেও/slide mode-এও সবসময় বেছে রাখা যায়,
+      // পরে তৈরি PDF/document-এ apply হয়। কখনো disabled নয়।
+      bw.disabled = false;
+      bw.removeAttribute('disabled');
+      bw.setAttribute('aria-disabled', 'false');
+      bw.style.opacity = '';
+      bw.title = slidesMode
+        ? (mono
+          ? 'সাদা-কালো PDF-এর জন্য বেছে রাখা আছে — স্লাইড রঙিনই থাকবে, রঙিন করতে চাপ দাও'
+          : 'সাদা-কালো PDF-এর জন্য আগে থেকে বেছে রাখো — স্লাইড রঙিনই থাকবে')
+        : !made
+          ? (mono
+            ? 'সাদা-কালো বেছে রাখা আছে — তৈরি PDF এমনই হবে, রঙিন করতে চাপ দাও'
+            : 'আগে থেকে বেছে রাখো — তৈরি PDF সাদা-কালো হবে')
+          : (mono ? 'রঙিন mode-এ যাও' : 'সাদা-কালো mode-এ যাও');
     }
     // Mobile nav label mode অনুযায়ী।
     var editorBtn = document.getElementById('mob-btn-editor');
