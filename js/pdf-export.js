@@ -6279,6 +6279,9 @@ async function _slideDeckToPDFBlob() {
     });
     const doc = iframe.contentDocument;
     try { if (doc.fonts && doc.fonts.ready) await Promise.race([doc.fonts.ready, new Promise(r => setTimeout(r, 2500))]); } catch (_) {}
+    // Dense slides shrink-to-fit inside the PDF document; refit now that
+    // fonts have settled so the capture matches the printed layout.
+    try { if (doc.defaultView && doc.defaultView.__slidePdfFitAll) doc.defaultView.__slidePdfFitAll(); } catch (_) {}
     const pages = Array.from(doc.querySelectorAll('.slide-pdf-page'));
     if (!pages.length) throw new Error('স্লাইড পেজ পাওয়া যায়নি।');
     let pdf = null;

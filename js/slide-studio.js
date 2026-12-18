@@ -5443,31 +5443,35 @@ function renderSlideDeckPreview(deck) {
     // Mini visual preview: real background + title + first content lines,
     // so the rail reads like the deck, not a list of titles.
     const bg = _resolveSlideBackground(s, deck);
-    const lines = _slideTextLines(s).slice(0, 3);
+    const lines = _slideTextLines(s).slice(0, 2);
     const fg = bg && bg.dark ? '#f8fafc' : 'inherit';
-    const mini = `<span aria-hidden="true" style="display:block;flex:1 1 auto;min-width:0;aspect-ratio:16/9;border-radius:8px;overflow:hidden;
-        text-align:left;padding:7px 8px;box-sizing:border-box;${bg ? 'background:' + bg.css + ';' : 'background:rgba(100,116,139,.12);'}color:${fg}">
+    const mini = `<span class="slide-thumb-mini" aria-hidden="true" style="display:block;flex:1 1 auto;min-width:0;aspect-ratio:16/9;border-radius:8px;overflow:hidden;
+        text-align:left;padding:8px 9px;box-sizing:border-box;${bg ? 'background:' + bg.css + ';' : 'background:rgba(100,116,139,.12);'}color:${fg}">
         <span style="display:block;width:26%;height:3px;border-radius:2px;background:#4f7df3;margin-bottom:5px"></span>
-        <span class="slide-thumb-title" style="display:block;font-size:10.5px;font-weight:800;line-height:1.3;
-          overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_escSlideHtml(s.title) || '&nbsp;'}</span>
-        ${lines.map(l => `<span style="display:block;font-size:8.5px;line-height:1.45;opacity:.78;overflow:hidden;
+        <span class="slide-thumb-title" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:11.5px;font-weight:800;line-height:1.3;
+          overflow:hidden;overflow-wrap:anywhere;padding-right:26px">${_escSlideHtml(s.title) || '&nbsp;'}</span>
+        ${lines.map(l => `<span style="display:block;font-size:9.5px;line-height:1.45;opacity:.78;overflow:hidden;
           text-overflow:ellipsis;white-space:nowrap">• ${_escSlideHtml(l)}</span>`).join('')}
-        <span style="display:inline-block;margin-top:4px;font-size:8px;font-weight:700;opacity:.75;
+        <span style="display:inline-block;margin-top:4px;font-size:8.5px;font-weight:700;opacity:.75;
           border:1px solid currentColor;border-radius:999px;padding:0 6px">${_escSlideHtml(SLIDE_LAYOUT_LABELS_BN[s.layout || 'content'] || s.layout || 'সাধারণ')}</span>
       </span>`;
     return `
     <div class="slide-thumb-row">
-      <button type="button" class="slide-thumb${i === _slideDeckCurrentIndex ? ' active' : ''}" onclick="goToSlide(${i})" title="${_escSlideHtml(s.title)}" style="min-height:44px;padding-right:52px;width:100%">
+      <button type="button" class="slide-thumb${i === _slideDeckCurrentIndex ? ' active' : ''}" onclick="goToSlide(${i})" title="${_escSlideHtml(s.title)}" style="min-height:44px;width:100%">
         <span class="slide-thumb-index">${i + 1}</span>
         ${mini}
       </button>
       <button type="button" class="slide-thumb-pencil" title="AI দিয়ে শুধু Slide ${i + 1} এডিট করো" aria-label="AI দিয়ে শুধু Slide ${i + 1} এডিট করো"
-        style="width:40px;height:40px;min-width:40px;opacity:1;font-size:17px;display:inline-flex;align-items:center;justify-content:center;
+        style="width:32px;height:32px;min-width:32px;opacity:1;font-size:15px;display:inline-flex;align-items:center;justify-content:center;
         border-radius:12px;background:rgba(79,125,243,.16);color:#4f7df3;border:1.5px solid rgba(79,125,243,.5);cursor:pointer"
         onmousedown="event.preventDefault()" onclick="event.stopPropagation(); startSlideAIEditCommand(${i})">${typeof getUIIcon === 'function' ? getUIIcon('pencilSlide') : ''}</button>
     </div>`;
   }).join('');
 
+  // Rebuilding the rail resets its scroll to 0, losing the user's place
+  // (and hiding the active thumb) on every edit/navigation re-render.
+  const _prevRail = document.getElementById('slide-thumbnail-rail');
+  const _railScroll = _prevRail ? { top: _prevRail.scrollTop, left: _prevRail.scrollLeft } : null;
   const autoBgMode = getSlideAutoBackgroundMode();
   const autoBgLabel = SLIDE_AUTO_BG_MODE_LABELS[autoBgMode] || 'বন্ধ';
 
@@ -5528,8 +5532,22 @@ function renderSlideDeckPreview(deck) {
       ${typeof slideThemePanelHTML === 'function' ? slideThemePanelHTML(deck) : ''}
     </div>`;
 
+  const _newRail = document.getElementById('slide-thumbnail-rail');
+  if (_newRail && _railScroll) { _newRail.scrollTop = _railScroll.top; _newRail.scrollLeft = _railScroll.left; }
+  _scrollActiveThumbIntoView();
   _renderCurrentSlideCanvas(deck);
   _attachEditorSlideWheelNav();
+}
+
+// Keep the active thumbnail on screen (desktop rail scrolls vertically,
+// the mobile strip horizontally) without yanking the rail when it is
+// already visible: scrollIntoView with nearest does exactly that.
+function _scrollActiveThumbIntoView() {
+  const rail = document.getElementById('slide-thumbnail-rail');
+  const active = rail ? rail.querySelector('.slide-thumb.active') : null;
+  if (active && active.scrollIntoView) {
+    try { active.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) { active.scrollIntoView(false); }
+  }
 }
 
 let _editorWheelLocked = false;
@@ -5557,7 +5575,9 @@ function _onEditorSlideWheel(e) {
   _editorWheelAcc = 0;
   _editorWheelLocked = true;
   navigateSlide(dir);
-  setTimeout(() => { _editorWheelLocked = false; }, 130);
+  // 350ms: trackpad momentum keeps firing after one flick; a 130ms lock
+  // let the tail of the same gesture skip extra slides.
+  setTimeout(() => { _editorWheelLocked = false; }, 350);
 }
 
 // ===== BACKGROUND PICKER =====
@@ -5705,13 +5725,21 @@ function _ensureSlideMathContrast(root) {
   } catch (_) {}
 }
 
-function _renderMathInSlideElement(el) {
+function _renderMathInSlideElement(el, onDone) {
   if (!el) return;
   if (typeof processMathEquationsInContainer === 'function') processMathEquationsInContainer(el);
   const run = () => {
     if (typeof forceRenderAllKatexVisuals === 'function') forceRenderAllKatexVisuals(el);
     _ensureSlideMathContrast(el);
     setTimeout(() => _ensureSlideMathContrast(el), 250);   // KaTeX may finish a moment later
+    // Rendered equations change content height (and KaTeX's own fonts
+    // settle after that): refit once now and once fonts are ready, or a
+    // math slide fitted pre-render stays clipped/oversized.
+    if (onDone) {
+      onDone();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(onDone);
+      setTimeout(onDone, 300);
+    }
   };
   if (typeof isKatexReady === 'function' && isKatexReady()) {
     run();
@@ -5742,23 +5770,46 @@ function _renderCurrentSlideCanvas(deck) {
   const mainView = document.getElementById('slide-main-view');
   if (!mainView || !deck || !deck.slides[_slideDeckCurrentIndex]) return;
   mainView.innerHTML = _buildSlideCanvasHTML(deck.slides[_slideDeckCurrentIndex], true);
-  if (/[$\\]/.test(mainView.textContent || '')) _renderMathInSlideElement(mainView);
+  if (/[$\\]/.test(mainView.textContent || '')) _renderMathInSlideElement(mainView, _scheduleSlideFit);
   _scheduleSlideFit();
 }
 
 // ===== FIT-TO-FRAME =====
+// Same model as present mode: --fit scales the cqw title/bullets AND the
+// canvas base font-size (calc(var(--sw)/64 * var(--fit)) in styles.css),
+// so every em-based block shrinks by the identical factor. Overflow is
+// checked on the canvas AND on inner boxes (cards/stats/faq/comparison/
+// agenda/table/free stack/visual), whose clipped content would otherwise
+// paint over neighbours without growing the canvas's scrollHeight.
+function _slideCanvasOverflows(canvas) {
+  const ch = canvas.clientHeight, cw = canvas.clientWidth;
+  if (!ch || !cw) return false;
+  if (canvas.scrollHeight > ch + 1 || canvas.scrollWidth > cw + 1) return true;
+  const boxes = canvas.querySelectorAll('.ss-card, .ss-stat, .ss-profile, .ss-faq, .ss-comparison-side, .ss-agenda, .ss-table, .ss-cards, .ss-stats, .ss-profiles, .ss-comparison, .slide-free-stack, .slide-canvas-visual');
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    if (b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 2) return true;
+  }
+  return false;
+}
 function _fitSlideCanvas(canvas) {
   if (!canvas) return;
   canvas.style.setProperty('--fit', '1');
-  const ch = canvas.clientHeight;
-  if (!ch || canvas.scrollHeight <= ch + 1) return;
+  if (!canvas.clientHeight || !_slideCanvasOverflows(canvas)) {
+    canvas.removeAttribute('data-fit-overflow');
+    return;
+  }
   let lo = 0.3, hi = 1;
   while (hi - lo > 0.02) {
     const mid = (lo + hi) / 2;
     canvas.style.setProperty('--fit', String(mid));
-    if (canvas.scrollHeight > ch + 1) hi = mid; else lo = mid;
+    if (_slideCanvasOverflows(canvas)) hi = mid; else lo = mid;
   }
-  canvas.style.setProperty('--fit', String(Math.floor(lo * 100) / 100));
+  canvas.style.setProperty('--fit', String(Math.max(0.3, Math.floor(lo * 100) / 100)));
+  // Still overflowing at the floor: outline it (styles.css) instead of
+  // silently clipping — the slide needs less content, not tinier text.
+  if (_slideCanvasOverflows(canvas)) canvas.setAttribute('data-fit-overflow', '1');
+  else canvas.removeAttribute('data-fit-overflow');
 }
 function _fitAllSlideCanvases() {
   document.querySelectorAll('.slide-canvas-16x9').forEach(canvas => {
@@ -6470,6 +6521,7 @@ function goToSlide(index, opts) {
   if (rail) {
     rail.querySelectorAll('.slide-thumb').forEach((el, i) => el.classList.toggle('active', i === index));
   }
+  _scrollActiveThumbIntoView();
   const counter = document.querySelector('.slide-counter');
   if (counter) counter.textContent = `${index + 1} / ${deck.slides.length}`;
   if (_slideRenderRaf) { cancelAnimationFrame(_slideRenderRaf); _slideRenderRaf = 0; }
@@ -6524,6 +6576,7 @@ let _presentWheelLast = 0;
 let _presentWasFullscreen = false;
 let _presentTouchStart = null;
 let _presentSuppressClick = false;
+let _presentScrollLock = null;   // saved html/body overflow while presenting
 
 // Pure layout math (no DOM): fit the 1280x720 design canvas into a vw x vh
 // viewport, letterboxed, with the nav controls never covering the slide.
@@ -6539,8 +6592,12 @@ let _presentSuppressClick = false;
 function _presentLayout(vw, vh) {
   vw = Math.max(0, Number(vw) || 0);
   vh = Math.max(0, Number(vh) || 0);
-  const wide = vw >= 760;
-  const side = wide ? 72 : 12;
+  // Landscape phones (e.g. 740x360) are "wide" too: reserving a 48px
+  // bottom gutter there wasted ~13% of the slide height. Short screens
+  // get 48px side gutters (40px arrows at left/right:6, 32px close at
+  // right:12 all stay clear); tall/wide screens keep 72px.
+  const wide = vw >= 760 || vw > vh;
+  const side = wide ? (vh < 520 ? 48 : 72) : 12;
   const fit = (topReserve, bottomReserve) => {
     const availW = Math.max(0, vw - side * 2);
     const availH = Math.max(0, vh - topReserve - bottomReserve);
@@ -6651,6 +6708,16 @@ function openSlidePresentationMode() {
       <div class="slide-present-counter" id="slide-present-counter"></div>
     </div>`;
   overlay.style.display = 'flex';
+  // Lock page scroll behind the overlay (wheel/touch must navigate
+  // slides, not scroll the editor underneath); restored on close.
+  if (!_presentScrollLock) {
+    _presentScrollLock = {
+      html: document.documentElement.style.overflow,
+      body: document.body ? document.body.style.overflow : ''
+    };
+    document.documentElement.style.overflow = 'hidden';
+    if (document.body) document.body.style.overflow = 'hidden';
+  }
 
   _renderPresentSlide();
   _layoutPresentStage();
@@ -6691,7 +6758,10 @@ function _renderPresentSlide() {
   if (typeof ensureSlideThemeAssets === 'function') ensureSlideThemeAssets(deck);
   if (scaler) {
     scaler.innerHTML = _buildSlideCanvasHTML(deck.slides[_presentModeIndex], false);
-    _renderMathInSlideElement(scaler);
+    _renderMathInSlideElement(scaler, () => {
+      const sc = document.getElementById('slide-present-scaler');
+      if (sc) _fitPresentCanvas(sc.querySelector('.slide-canvas-16x9'));
+    });
     _fitPresentCanvas(scaler.querySelector('.slide-canvas-16x9'));
     // KaTeX/fonts can change heights after first paint: refit once settled.
     requestAnimationFrame(() => _fitPresentCanvas(scaler.querySelector('.slide-canvas-16x9')));
@@ -6763,7 +6833,8 @@ function _onPresentWheel(e) {
   _presentWheelAcc = 0;
   _presentWheelLocked = true;
   _presentNavigate(dir);
-  setTimeout(() => { _presentWheelLocked = false; }, 130);
+  // 400ms: one trackpad flick's momentum tail must not skip slides.
+  setTimeout(() => { _presentWheelLocked = false; }, 400);
 }
 
 function _onPresentKeydown(e) {
@@ -6789,6 +6860,11 @@ function closeSlidePresentationMode() {
   const overlay = document.getElementById('slide-present-overlay');
   const wasOpen = !!(overlay && overlay.innerHTML);
   if (overlay) { overlay.style.display = 'none'; overlay.innerHTML = ''; }
+  if (_presentScrollLock) {
+    document.documentElement.style.overflow = _presentScrollLock.html;
+    if (document.body) document.body.style.overflow = _presentScrollLock.body;
+    _presentScrollLock = null;
+  }
   document.removeEventListener('keydown', _onPresentKeydown);
   document.removeEventListener('fullscreenchange', _onPresentFullscreenChange);
   window.removeEventListener('resize', _onPresentViewportChange);
@@ -7070,7 +7146,7 @@ function buildSlideDeckPDFDocument(deck) {
     const layoutCls = s.layout ? ` slide-pdf-layout-${s.layout}` : '';
     return `<section class="slide-pdf-page${isTitleOnly ? ' slide-pdf-title-page' : ''}${darkCls}${layoutCls}" style="${pageStyle}">
       ${_bgSvgLayerHTML(bgPreset)}
-      ${_buildSlidePDFBody(s, align)}
+      <div class="slide-pdf-fit">${_buildSlidePDFBody(s, align)}</div>
     </section>`;
   }).join('');
 
@@ -7101,6 +7177,16 @@ function buildSlideDeckPDFDocument(deck) {
     }
     .slide-pdf-page:last-child { page-break-after: auto; break-after: auto; margin-bottom: 0; }
     .slide-pdf-title-page { align-items: center; justify-content: center; }
+    /* Dense-deck shrink-to-fit: __slidePdfFitAll() (script below) lays a
+       too-full slide out in a 1/f-sized box and transform-scales it back
+       to the page, so fixed pt/in sizes shrink proportionally instead of
+       clipping at the page edge. Normal slides stay at f=1. */
+    .slide-pdf-fit { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; gap: 0.18in; transform-origin: top left; }
+    .slide-pdf-title-page .slide-pdf-fit { align-items: center; justify-content: center; }
+    .slide-pdf-layout-quote .slide-pdf-fit { align-items: center; justify-content: center; }
+    .slide-pdf-layout-big_stat .slide-pdf-fit { justify-content: center; }
+    .slide-pdf-fit > * { max-width: 100%; min-width: 0; }
+    .slide-pdf-page :is(div, span, li, td, th, blockquote) { overflow-wrap: anywhere; }
     .slide-pdf-accent-bar { width: 0.55in; height: 0.045in; border-radius: 3px; background: linear-gradient(90deg,var(--ss-accent,#4f7df3),#7aa2ff); margin-bottom: 0.02in; }
     .slide-pdf-title-page .slide-pdf-accent-bar { display: none; }
     .slide-pdf-title { font-family: var(--ss-font-heading, inherit); font-size: 26pt; font-weight: 700; color: var(--ss-title,#111827); line-height: 1.25; letter-spacing: -0.01em; }
@@ -7209,10 +7295,49 @@ function buildSlideDeckPDFDocument(deck) {
   </style></head>
   <body>${slidesHTMLWithMath}
   <script>
+    function __slidePdfFitAll() {
+      document.querySelectorAll('.slide-pdf-page').forEach(function (page) {
+        var fit = page.querySelector('.slide-pdf-fit');
+        if (!fit) return;
+        function apply(f) {
+          fit.style.flex = 'none';
+          fit.style.width = (100 / f) + '%';
+          fit.style.height = (100 / f) + '%';
+          fit.style.transform = 'scale(' + f + ')';
+        }
+        function over() {
+          if (fit.scrollHeight > fit.clientHeight + 1 || fit.scrollWidth > fit.clientWidth + 1) return true;
+          var boxes = fit.querySelectorAll('.slide-pdf-card, .slide-pdf-stats-item, .slide-pdf-profile, .slide-pdf-faq-item, .slide-pdf-comparison-side, .slide-pdf-table, .slide-pdf-columns, .slide-pdf-cards, .slide-pdf-free-stack, .slide-pdf-visual, .slide-pdf-vfocus, .slide-pdf-vleft');
+          for (var i = 0; i < boxes.length; i++) {
+            var b = boxes[i];
+            if (b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 2) return true;
+          }
+          return false;
+        }
+        apply(1);
+        if (!over()) { page.setAttribute('data-pdf-fit', '1'); page.removeAttribute('data-pdf-overflow'); return; }
+        var lo = 0.4, hi = 1;
+        while (hi - lo > 0.02) {
+          var mid = (lo + hi) / 2;
+          apply(mid);
+          if (over()) hi = mid; else lo = mid;
+        }
+        var f = Math.max(0.4, Math.floor(lo * 100) / 100);
+        apply(f);
+        page.setAttribute('data-pdf-fit', String(f));
+        if (over()) page.setAttribute('data-pdf-overflow', '1'); else page.removeAttribute('data-pdf-overflow');
+      });
+    }
+    window.__slidePdfFitAll = __slidePdfFitAll;
+    __slidePdfFitAll();
     window.addEventListener('load', function () {
-      // wait for web fonts so the print uses the theme's fonts, not a fallback
+      // wait for web fonts so the print uses the theme's fonts, not a fallback;
+      // refit after fonts settle (heights change), then signal print-ready
       var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
-      ready.then(function () { window.parent && window.parent.postMessage('slide-pdf-iframe-ready', '*'); });
+      ready.then(function () {
+        __slidePdfFitAll();
+        window.parent && window.parent.postMessage('slide-pdf-iframe-ready', '*');
+      });
     });
   <\/script>
   </body></html>`;

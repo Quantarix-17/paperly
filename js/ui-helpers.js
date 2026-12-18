@@ -1927,6 +1927,8 @@ window.paperlySyncModeToggle = function () {
         : document.querySelectorAll('.doc-page-canvas:not(.pdf-export-measure-page)');
       for(var i=0;i<pages.length;i++){
         if(pages[i].querySelector('[data-blank-cover]')) continue; // cover-only != file
+        if(typeof pageHasContent==='function' && pageHasContent(pages[i])) { _hasFileCache={key:key,value:true}; _hasFileDirty=false; return true; }
+        if(typeof pageHasContent==='function') continue;
         var t=(pages[i].textContent||'')
           .replace(/Start typing here[^\n]*/g,'').replace(/এখানে লেখা শুরু করো[^\n]*/g,'')
           .replace(/অথবা বাম পাশে AI-কে বলো[^\n]*/g,'')
@@ -1972,12 +1974,12 @@ window.paperlySyncModeToggle = function () {
     if (mobile) {
       // Mobile: ফাইল বানানোর আগে PDF/স্লাইড toggle, পরে icon-only Download।
       toggle.style.display = made ? 'none' : 'inline-flex';
-      dl.style.display = made ? 'inline-flex' : 'none';
     } else {
       toggle.style.display = 'inline-flex';
-      dl.style.display = 'inline-flex';
     }
-    // Desktop-এ ফাইল না থাকলে Download disabled + কারণ title-এ।
+    // Empty/new session (home empty state): Share/Download লুকানো থাকবে,
+    // PDF|স্লাইড toggle-ই দেখাবে — desktop-এও disabled Download নয়।
+    dl.style.display = made ? 'inline-flex' : 'none';
     dl.disabled = !made;
     dl.title = made ? 'Download' : 'আগে ফাইল বানাও, তারপর Download করতে পারবে';
     dl.setAttribute('aria-disabled', made ? 'false' : 'true');

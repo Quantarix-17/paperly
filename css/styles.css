@@ -6055,9 +6055,10 @@ html.dark .ai-model-card.active,
 }
 
 .slide-thumbnail-rail {
-  flex: 0 0 200px;
-  width: 200px;
+  flex: 0 0 236px;
+  width: 236px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 12px 10px;
   display: flex;
   flex-direction: column;
@@ -6072,7 +6073,7 @@ html.dark .ai-model-card.active,
   border: 1.5px solid var(--border-color);
   background: var(--surface-strong);
   border-radius: 10px;
-  padding: 8px 26px 8px 10px;
+  padding: 6px;
   cursor: pointer;
   text-align: left;
   font-size: 0.78rem;
@@ -6134,7 +6135,7 @@ html.dark .ai-model-card.active,
    still applies so the canvas never disappears, but container queries
    (widely supported) take over and fill the actual available space. */
 @supports not (width: 1cqw) {
-  .slide-canvas-16x9 { width: 100%; max-width: 960px; }
+  .slide-canvas-16x9 { width: 100%; max-width: 960px; font-size: 15px; }
 }
 .slide-canvas-16x9.slide-canvas-title-slide {
   align-items: center;
@@ -6428,7 +6429,26 @@ html.dark .ai-model-card.active,
     container-type: inline-size;
     flex-shrink: 0;
     box-sizing: border-box;
+    /* Present-mode model: the em-based layouts (cards/stats/quote/table/
+       agenda/faq/comparison/profiles/free blocks) resolve against this
+       base font, so it must scale with the slide width — 20px at the
+       1280px design width, 15px at 960px, ~5.6px on a 360px phone —
+       instead of staying at the inherited ~15-16px, which made em text
+       ~3x too big (overlapping/clipped) on mobile. --fit multiplies the
+       base too, so _fitSlideCanvas shrinks cqw title/bullets and em
+       content together by one factor, exactly like present mode. */
+    font-size: calc(var(--sw) / 64 * var(--fit));
   }
+  /* Nothing inside may force the canvas wider/taller: long words wrap
+     instead of overlapping the next card/column or clipping (same rules
+     present mode already had, now shared by the editor canvas). */
+  .slide-canvas-16x9 > * { max-width: 100%; min-width: 0; }
+  .slide-canvas-16x9 :is(div, span, li, td, th, blockquote) {
+    overflow-wrap: anywhere;
+  }
+  .slide-canvas-16x9 .ss-card,
+  .slide-canvas-16x9 .ss-stat,
+  .slide-canvas-16x9 .ss-profile { min-width: 0; min-height: 0; overflow: hidden; }
   .slide-canvas-16x9 .slide-canvas-accent-bar {
     flex: 0 0 auto; width: 5cqw; height: 0.5cqw; min-height: 3px; margin-bottom: 0;
   }
@@ -6457,7 +6477,8 @@ html.dark .ai-model-card.active,
     margin-top: 0.6em;
   }
   .slide-canvas-16x9 .slide-bullet-del { font-size: calc(1.8cqw * var(--fit)); }
-  .slide-canvas-16x9 .slide-canvas-visual { flex: 1 1 auto; min-height: 16cqw; }
+  .slide-canvas-16x9 .slide-canvas-visual { flex: 1 1 auto; min-height: 0; }
+  .slide-canvas-16x9 .slide-canvas-visual svg { max-width: 100%; max-height: 100%; }
 }
 
 @media (max-width: 760px) {
@@ -6519,7 +6540,8 @@ html.dark .ai-model-card.active,
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: pan-y;
+  touch-action: none;
+  overscroll-behavior: none;
 }
 .slide-present-canvas-wrap {
   position: absolute;
@@ -6649,7 +6671,7 @@ html.dark .ai-model-card.active,
 }
 /* Narrow screens: no side gutter is reserved, so the arrows move into
    the reserved bottom gutter instead of overlaying the slide edges. */
-@media (max-width: 759px) {
+@media (max-width: 759px) and (orientation: portrait) {
   .slide-present-arrow {
     top: auto;
     bottom: 4px;
@@ -6666,6 +6688,9 @@ html.dark .ai-model-card.active,
 @media (max-height: 499px) {
   .slide-present-close { width: 32px; height: 32px; top: 4px; }
   .slide-present-counter { bottom: 6px; padding: 2px 10px; }
+  .slide-present-arrow { width: 40px; height: 40px; font-size: 1.5rem; }
+  .slide-present-arrow-left { left: 6px; }
+  .slide-present-arrow-right { right: 6px; }
 }
 
 /* Removed decorative blue accent bars (above content titles / under title-slide titles). */
@@ -6786,14 +6811,14 @@ html.dark .ai-model-card.active,
   .slide-studio-body { flex-direction: column !important; min-height: 0; }
   .slide-main-view { order: 1; flex: 1 1 0 !important; padding: 8px !important; min-height: 0; }
   .slide-thumbnail-rail {
-    order: 2; flex: 0 0 auto !important; width: 100% !important; height: 84px;
+    order: 2; flex: 0 0 auto !important; width: 100% !important; height: 118px;
     flex-direction: row !important; overflow-x: auto !important; overflow-y: hidden !important;
     padding: 6px 8px !important; gap: 8px !important;
     border-right: 0 !important; border-top: 1px solid var(--border-color);
     -webkit-overflow-scrolling: touch; scrollbar-width: none;
   }
   .slide-thumbnail-rail::-webkit-scrollbar { display: none; }
-  .slide-thumb-row { flex: 0 0 132px !important; width: 132px; }
+  .slide-thumb-row { flex: 0 0 176px !important; width: 176px; }
   .slide-thumb { height: 100%; }
   .slide-thumb-title { -webkit-line-clamp: 2 !important; }
   .slide-edit-toolbar { padding: 6px 8px !important; scrollbar-width: none; }

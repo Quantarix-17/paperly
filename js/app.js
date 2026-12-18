@@ -403,21 +403,37 @@ function _syncBlankActiveTabToCreationMode(mode) {
 // TAB_MANAGER._persist().
 //
 // A brand-new blank slide tab (createBlankSlideTab() / closeAllTabsWithConfirm()
-// in Slides mode) is given one placeholder "Untitled Deck" title slide with
-// no bullets/visual just so the Slides view has something to render — this
-// is the slide-deck equivalent of the A4 editor's "Start typing here..."
-// placeholder and must NOT count as real generated content, or the format
-// dropdown locks itself the instant such a tab is created and can never be
-// switched back to PDF mode again. _isBlankSlideDeck() recognizes exactly
-// that untouched placeholder shape.
+// in Slides mode) is given one placeholder title slide with no bullets/visual
+// just so the Slides view has something to render — this is the slide-deck
+// equivalent of the A4 editor's "Start typing here..." placeholder and must
+// NOT count as real generated content, or the format dropdown locks itself
+// the instant such a tab is created, Share/Download appear on the home
+// empty state, and the PDF|স্লাইড toggle disappears. The placeholder title
+// differs by creation path ('শিরোনামহীন Slide' from tab-manager's
+// _defaultSlideDeck, 'Untitled Deck' from _syncBlankActiveTabToCreationMode,
+// 'নতুন Slide' from addSlideAfterCurrent) — recognize every one.
+const _BLANK_SLIDE_TITLES = ['', 'Untitled Deck', 'Untitled Slide', 'Untitled',
+  'শিরোনামহীন Slide', 'শিরোনামহীন', 'নতুন Slide'];
 function _isBlankSlideDeck(deck) {
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) return true;
-  return deck.slides.every(s=>{
-    if(!s) return true;
-    const t=String(s.title||'').trim();
-    if(t && t!=='Untitled Deck') return false;
-    const keys=['bullets','cards','stats','items','rows','columns','quote','text','body','subtitle','notes','visual','visualSVG','image','chart','table','icon_row','icons'];
-    return !keys.some(k=>{const v=s[k];return Array.isArray(v)?v.length>0:(v&&typeof v==='object'?Object.keys(v).length>0:!!String(v||'').trim());});
+  const hasVal = v => {
+    if (Array.isArray(v)) return v.some(hasVal);
+    if (v && typeof v === 'object') return Object.keys(v).some(k => hasVal(v[k]));
+    if (typeof v === 'number' || typeof v === 'boolean') return !!v;
+    return !!String(v || '').trim();
+  };
+  return deck.slides.every(s => {
+    if (!s) return true;
+    const t = String(s.title || '').trim();
+    if (_BLANK_SLIDE_TITLES.indexOf(t) === -1) return false;
+    // Every content-bearing layout field (agenda/faq/steps/comparison/
+    // profiles/blocks/stat were missing, so a deck using only those
+    // layouts read as blank). bg/align/layout alone are not content.
+    const keys = ['bullets', 'cards', 'stats', 'stat', 'steps', 'agenda', 'faq',
+      'comparison', 'profiles', 'blocks', 'columns', 'table', 'quote', 'items',
+      'rows', 'text', 'body', 'subtitle', 'caption', 'notes', 'visual',
+      'visualSVG', 'visualChartData', 'elements', 'icons', 'image', 'chart'];
+    return !keys.some(k => hasVal(s[k]));
   });
 }
 
@@ -429,17 +445,24 @@ function _tabHasGeneratedContent(tab) {
   const html = tab.htmlContent || '';
   // Cover-only / placeholder page is NOT a created file (Share/Download
   // must stay hidden, mode must stay unlocked until real content exists).
-  // Cover detection is by the data-blank-cover attribute only: real text that
-  // merely mentions those lines is content, not a placeholder.
-  const isCoverOnly = /data-blank-cover/.test(html);
-  const text = (isCoverOnly ? '' : html)
+  // Strip only the cover element itself: cover + real pages IS a file, and
+  // real text that merely mentions the cover lines is content too. A
+  // snapshot can also carry the exact cover lines without the attribute —
+  // those alone are still just the placeholder cover, not a file.
+  const htmlNoCover = html.replace(/<div[^>]*data-blank-cover[^>]*>[\s\S]*?<\/div>/gi, ' ');
+  let text = htmlNoCover
     .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/Start typing here[^\n]*|এখানে লেখা শুরু করো[^\n]*|অথবা বাম পাশে AI-কে বলো[^\n]*/g, ' ')
     .replace(/Page \d+ of \d+|পৃষ্ঠা [\d০-৯]+ \/ [\d০-৯]+/g, ' ')
     .replace(/\s+/g, ' ').trim();
-  const hasVisual = /<(img|table|svg|canvas)[\s>]/i.test(html) && !isCoverOnly;
+  const coverLines = (typeof _getCoverLines === 'function') ? _getCoverLines()
+    : ['Created by Tamim Hossen Emon', 'Department of Statistics and Data Science',
+       'Session:2025-2026', 'Islamic University,Kushtia'];
+  const squash = str => String(str || '').replace(/[\s\u00a0]+/g, '').toLowerCase();
+  if (text && squash(text) === squash(coverLines.join(' '))) text = '';
+  const hasVisual = /<(img|table|svg|canvas)[\s>]/i.test(htmlNoCover);
   const hasContent = text.length > 0 || hasVisual;
   return { hasContent, type: hasContent ? 'pdf' : null };
 }

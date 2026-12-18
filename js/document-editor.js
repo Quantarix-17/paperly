@@ -1332,6 +1332,13 @@ function pageHasContent(page) {
     const exactPlaceholders = promptPhrases.map(_squashText);
     exactPlaceholders.push(_squashText('Start typing here or ask AI on the left to generate notes'));
     exactPlaceholders.push(_squashText('এখানে লেখা শুরু করো বাম পাশে AI-কে বলো'));
+    // The actual blank-tab placeholder (tab-manager _createBlankState) is
+    // longer than the phrases above; without its exact text a brand-new
+    // empty page counted as generated content (Share/Download on the home
+    // empty state, PDF|স্লাইড toggle hidden).
+    exactPlaceholders.push(_squashText('এখানে লেখা শুরু করো... অথবা বাম পাশে AI-কে বলো — নোট, MCQ প্রশ্ন বা চার্ট বানিয়ে দেবে!'));
+    exactPlaceholders.push(_squashText('Start typing here...'));
+    exactPlaceholders.push(_squashText('এখানে লেখা শুরু করো...'));
     const coverExact = _squashText(_getCoverLines().join(' '));
     const isExactPlaceholder = (coverExact && squashed === coverExact) ||
       exactPlaceholders.includes(squashed) || squashed === 'page1' || squashed === 'page1of1';
