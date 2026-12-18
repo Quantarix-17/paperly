@@ -1483,3 +1483,21 @@ window.paperlyStarter = paperlyStarter;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+
+// Quick actions: only Skill / Copy / Copy & Refine stay as buttons.
+window.paperlyQuickCopy = function (id) {
+  if (typeof attemptAddAtCommand === 'function') {
+    attemptAddAtCommand({ id: id, category: 'intent', label: id, icon: id });
+  }
+  var ta = document.getElementById('chat-input-textarea');
+  if (ta) {
+    ta.placeholder = id === 'copy_refine'
+      ? 'File attach করো, বা লেখা paste করে পাঠাও'
+      : 'লেখা paste করে পাঠাও, হুবহু copy হবে';
+    ta.focus();
+  }
+  if (typeof displayToastNotification === 'function') {
+    displayToastNotification(id === 'copy_refine' ? 'Copy & Refine: file attach বা লেখা paste করো' : 'Copy: লেখা paste করে পাঠাও');
+  }
+};

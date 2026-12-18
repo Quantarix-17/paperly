@@ -544,6 +544,11 @@
       <div id="at-command-menu" role="listbox" aria-label="Select AI intent command">
         <button id="at-command-menu-close" onclick="closeAtCommandMenu()" aria-label="Close menu"></button>
       </div>
+      <div id="paperly-quick-actions" style="display:flex;gap:8px;padding:8px 12px 0;flex-wrap:wrap">
+        <button type="button" class="topbar-btn" onclick="if(window.PaperlySkills)PaperlySkills.open()">Skill</button>
+        <button type="button" class="topbar-btn" onclick="paperlyQuickCopy('copy_text')">Copy</button>
+        <button type="button" class="topbar-btn" onclick="paperlyQuickCopy('copy_refine')">Copy &amp; Refine</button>
+      </div>
       <form id="chat-form" action="javascript:void(0);" onsubmit="handleChatFormSubmit(event)" novalidate>
         <label class="icon-btn" for="file-upload-input" id="file-attach-btn" title="Attach files" aria-label="Attach files">
           <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
