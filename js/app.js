@@ -6206,6 +6206,7 @@ async function _sendChatPromptInner() {
           : (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ? 'create_slides' : null,
         manualChip: [_manualIntentChips.map(c => c.id).join(', '), APP_STATE._starterKind ? 'starter:' + APP_STATE._starterKind : ''].filter(Boolean).join(', ') || null,
         hasMarkdown: _mdEntries.length > 0,
+        attachments: Object.values(APP_STATE.attachedFiles || {}).filter(Boolean).map(f => String(f.name || f.kind || 'file')).slice(0, 6),
         hasDocument: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'pdf'),
         hasDeck: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'slides')
       });
