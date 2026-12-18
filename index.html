@@ -459,6 +459,13 @@
         </select>
       </div>
     </div>
+    <div id="paperly-mode-toggle" role="group" aria-label="PDF নাকি স্লাইড"
+      style="display:inline-flex;border:1px solid var(--line,#e5e7eb);border-radius:999px;padding:3px;gap:2px">
+      <button type="button" data-mode="pdf" onclick="paperlySetMode('pdf')"
+        style="border:0;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer;background:var(--brand,#1d4ed8);color:#fff">PDF</button>
+      <button type="button" data-mode="slides" onclick="paperlySetMode('slides')"
+        style="border:0;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer;background:transparent;color:inherit">স্লাইড</button>
+    </div>
     <button type="button" class="topbar-btn" id="paperly-theme-btn" title="Theme" aria-label="Theme"
       onclick="paperlyThemePicker()" style="display:inline-flex;align-items:center;gap:7px;padding:6px 10px">
       <span id="paperly-theme-swatch" class="at-format-swatch default" style="width:20px;height:20px;border-radius:6px;display:inline-block;border:1px solid var(--line,#e5e7eb)"></span>

@@ -1681,3 +1681,23 @@ window.paperlyPlusMenu = function () {
     });
   }, 0);
 };
+
+
+// ===== Manual PDF / Slide toggle in header =====
+window.paperlySetMode = function (mode) {
+  if (typeof setCreationMode === 'function') setCreationMode(mode);
+  window.paperlySyncModeToggle();
+};
+window.paperlySyncModeToggle = function () {
+  var mode = (window.APP_STATE && APP_STATE.creationMode === 'slides') ? 'slides' : 'pdf';
+  document.querySelectorAll('#paperly-mode-toggle [data-mode]').forEach(function (b) {
+    var on = b.dataset.mode === mode;
+    b.style.background = on ? 'var(--brand,#1d4ed8)' : 'transparent';
+    b.style.color = on ? '#fff' : 'inherit';
+  });
+};
+(function () {
+  function init() { window.paperlySyncModeToggle(); setInterval(window.paperlySyncModeToggle, 2000); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
