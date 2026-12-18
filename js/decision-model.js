@@ -1,7 +1,7 @@
 // ========================================================================
 // GEMINI DECISION 2 — the decision layer for the whole app.
 // Every "decide, don't write" call (clarify-vs-proceed gates, intent
-// routing when no command is chosen) goes through
+// routing) goes through
 // gemini-decision-2 using the USER's own Gemini API key, exactly like
 // remote model control: the key never leaves the device, only the
 // model name is set by Paperly (remote-models.json > decision.model).
@@ -73,7 +73,8 @@
   var _INTENTS = ['create_pdf', 'create_slides', 'exam', 'edit', 'add', 'convert_markdown', 'chat'];
   function _fallback() {
     return { intent: 'chat', explicitFormat: null, continuesClarify: false,
-             hasTopic: false, examScope: null, confidence: 0, source: 'fallback' };
+             hasTopic: false, examScope: null, needsSetup: false,
+             setupLength: null, setupLanguage: null, confidence: 0, source: 'fallback' };
   }
   window.paperlyDecideIntent = async function (text, context) {
     context = context || {};
@@ -85,8 +86,8 @@
       'Existing document in editor: ' + (context.hasDocument ? 'yes' : 'no') +
         '. Existing slide deck: ' + (context.hasDeck ? 'yes' : 'no') + '.',
       'Attached Markdown (.md) file: ' + (context.hasMarkdown ? 'yes' : 'no') + '.',
-      context.manualChip ? 'User manually picked this action chip before typing: ' + context.manualChip +
-        ' (a strong hint of intent, but a greeting/question typed with it is still chat).' : 'No manually picked action chip.'
+      context.manualChip ? 'User picked this action in the + menu before typing: ' + context.manualChip +
+        ' (a strong hint of intent, but a greeting/question typed with it is still chat).' : 'No + menu action picked.'
     ];
     if (context.pendingClarify) {
       ctxLines.push('PENDING CLARIFY: Paperly previously asked a clarifying question for an unfinished ' +
@@ -105,6 +106,7 @@
           'Your ONLY job: decide what the user wants from THIS message, using the context. Reply ONLY as JSON: ' +
           '{"intent":"create_pdf|create_slides|exam|edit|add|convert_markdown|chat","explicitFormat":"slides|pdf|null","continuesClarify":true|false,"hasTopic":true|false,"examScope":"exam|questions|omr|null","confidence":0.0-1.0}. No other text.\n' +
           'explicitFormat = the format the user EXPLICITLY named in this message ("স্লাইড বানাও"→"slides", "PDF বানাও"→"pdf"), else null. examScope only for exam intent: "omr" = ONLY an OMR/bubble answer sheet, no questions; "questions" = question paper explicitly without OMR; "exam" = question paper (OMR allowed/default); else null. hasTopic = the message names an actual subject/topic (false for a bare "একটা PDF বানাও" / "make slides" with nothing about what).\n' +
+          'SETUP (create_pdf only): YOU decide whether the fine-tune wizard (length + language) is shown. needsSetup=true ONLY when the request states no length/language preference AND the choice genuinely matters. If length/language is already stated, or balanced defaults are clearly right, needsSetup=false and report the setupLength/setupLanguage you inferred (null = balanced default / user language). Never ask what the user already said.\n' +
           'GOLDEN RULE: create ONLY when the user clearly asks to MAKE something. Greetings, small talk, thanks, opinions and questions are chat — even if a PDF/Slide toggle is selected. The toggle only picks the format of a creation request; it never turns conversation into creation. When unsure between chat and create, choose chat.\n' +
           'INTENTS:\n' +
           '1. chat — greeting/small talk ("হাই", "হাই কেমন আছো", "কি খবর", "আসসালামু আলাইকুম", "ধন্যবাদ", "hi", "kemon acho", "thanks", "bye"), a question ABOUT something ("স্লাইডে কি আছে?", "probability কী?", "MCQ কী?"), asking to explain/understand ("বুঝিয়ে দাও", "সহজ করে বোঝাও", "explain photosynthesis", "bujhiye daw"), a capability question with no topic ("তুমি কি pptx বানাতে পারো?"), or any conversation with nothing to make. A greeting PLUS a real request is NOT chat: "হাই, probability নিয়ে স্লাইড বানাও" = create_slides.\n' +
@@ -139,6 +141,9 @@
         explicitFormat: (json.explicitFormat === 'slides' || json.explicitFormat === 'pdf') ? json.explicitFormat : null,
         continuesClarify: continues,
         hasTopic: !!json.hasTopic,
+        needsSetup: !!json.needsSetup,
+        setupLength: ['short_pdf','normal','long_pdf'].indexOf(json.setupLength) >= 0 ? json.setupLength : null,
+        setupLanguage: ['default','english','bengali','english_bengali_explain'].indexOf(json.setupLanguage) >= 0 ? json.setupLanguage : null,
         examScope: ['exam','questions','omr'].indexOf(json.examScope) >= 0 ? json.examScope : null,
         confidence: confidence,
         source: 'decision'

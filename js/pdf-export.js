@@ -176,7 +176,7 @@ function _collectRenderableEditorPages() {
 }
 
 // ===== ACTIVE DOCUMENT THEME (visual format) FOR THE EXPORT =====
-// The themes picked in the command menu live on the editor pages as a `pdf-format-<id>` class. The export pages are
+// The themes picked in the header live on the editor pages as a `pdf-format-<id>` class. The export pages are
 // rebuilt from scratch (className reset, background forced white), so the class has to be re-applied explicitly or
 // every download silently comes out in the default theme. Returns '' for the default theme or monochrome mode.
 function _pdfActiveFormatClass() {

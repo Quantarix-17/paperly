@@ -36,76 +36,6 @@ const UI_ICONS = Object.freeze({
 });
 
 // ========================================================================
-// @ COMMANDS (exam and question types removed)
-// ========================================================================
-
-const AT_COMMANDS = [
-  { id: 'create_pdf', label: 'তৈরি করো', icon: 'document', category: 'intent',
-    description: 'ডকুমেন্টের লেখা তৈরি করো, যোগ করো, অথবা বদলে দাও', autoParent: null },
-  { id: 'create_slides', label: 'স্লাইড তৈরি করো', icon: 'slides', category: 'intent',
-    description: 'নতুন Slide deck/presentation বানাও (শিরোনাম + bullet point, PowerPoint হিসেবে Download করা যাবে)', autoParent: null, requiresDocument: false },
-  { id: 'add', label: 'যোগ করো', icon: 'long', category: 'intent',
-    description: 'তোমার বলা অনুযায়ী আরো নোট, লেখা, অথবা পৃষ্ঠা যোগ করো', autoParent: null, requiresDocument: false },
-  { id: 'edit', label: 'ঠিক করো', icon: 'edit', category: 'intent',
-    description: 'এখনকার ডকুমেন্টের বেছে নেওয়া পৃষ্ঠা/অংশ বদলাও', autoParent: null, requiresDocument: true },
-  { id: 'refine', label: 'সাজিয়ে দাও', icon: 'refine', category: 'intent',
-    description: 'কাজের তথ্য রেখে চাওয়া লেখাটা আরো ভালো করো', autoParent: null, requiresDocument: true },
-  { id: 'refine_equation', label: 'সমীকরণ ঠিক করো', icon: 'equation', category: 'intent',
-    description: 'শুধু সমীকরণ, LaTeX/KaTeX আর গণিত দেখানোটা ঠিক করো', autoParent: null, requiresDocument: true },
-  { id: 'redesign_diagram', label: 'ছবি সাজাও', icon: 'diagram', category: 'intent',
-    description: 'chart, ডায়াগ্রাম, concept map, flowchart, অথবা SVG ছবি/শিল্পকর্ম (গাছ, মানুষ, প্রাণী, প্রকৃতির দৃশ্য, জিনিস ইত্যাদি) নতুন করে বানাও/বদলে দাও', autoParent: null, requiresDocument: true },
-  { id: 'beautify', label: 'সুন্দর করো', icon: 'beautify', category: 'intent',
-    description: 'শুধু layout, লেখার ধরন আর দেখার সাজটা ভালো করো', autoParent: null, requiresDocument: true },
-  { id: 'refine_pagination', label: 'পৃষ্ঠা সাজাও [N]', icon: 'pagination', category: 'intent',
-    hasParam: true, insertText: '@refine_pagination:', paramPattern: /@refine_pagination:(\d+)\b/i,
-    description: 'শুধু বলা পৃষ্ঠাটার page-break/পৃষ্ঠা ভাগ ঠিক করো', autoParent: null, requiresDocument: true },
-  { id: 'long_pdf', label: 'বিস্তারিত', icon: 'long', category: 'length', modes: ['pdf'],
-    description: 'সত্যিই লম্বা, গভীর ডকুমেন্ট বানাও — বিস্তারিত ব্যাখ্যা, derivation আর করা গণিতের উদাহরণসহ; লম্বা কতটা হবে তা বিষয়টা কতটা গভীরে যাওয়া যায় তার ওপর ঠিক হয়, নির্দিষ্ট পৃষ্ঠা সংখ্যায় না। শুধু @তৈরি করোর সাথে ব্যবহার করো',
-    autoParent: 'create_pdf', requiresParent: 'create_pdf' },
-  { id: 'short_pdf', label: 'সংক্ষেপে', icon: 'short', category: 'length', modes: ['pdf'],
-    description: 'শুধু দরকারি ধারণা আর উদাহরণসহ ছোট সংস্করণ; শুধু @তৈরি করোর সাথে ব্যবহার করো',
-    autoParent: 'create_pdf', requiresParent: 'create_pdf' },
-  // Slide-deck counterparts of Long/Short PDF. A page-count concept like
-  // "Long PDF" doesn't mean anything for a slide deck, so these replace
-  // long_pdf/short_pdf whenever the header's creation-mode dropdown is set
-  // to Slides (see getModeFilteredAtCommands() in command-menu.js, which
-  // reads the `modes` field on every command).
-  { id: 'long_slides', label: 'বিস্তারিত স্লাইড', icon: 'long', category: 'length', modes: ['slides'],
-    description: 'প্রতি বিষয়ে আরো গভীর ছোট point, উদাহরণ আর সহায়ক বিস্তারিতসহ বেশি Slide — এক Slide-এ একটাই ধারণা, কিছু ঠেসে ভরা না। শুধু @স্লাইড তৈরি করোর সাথে ব্যবহার করো',
-    autoParent: 'create_pdf', requiresParent: 'create_pdf' },
-  { id: 'short_slides', label: 'সংক্ষেপে স্লাইড', icon: 'short', category: 'length', modes: ['slides'],
-    description: 'কম Slide-এর গোছানো deck, প্রতিটায় শুধু দরকারি কথাটা — বাড়তি Slide নেই। শুধু @স্লাইড তৈরি করোর সাথে ব্যবহার করো',
-    autoParent: 'create_pdf', requiresParent: 'create_pdf' },
-  { id: 'page', label: 'পৃষ্ঠা [N ...]', icon: 'page', category: 'target', hasParam: true,
-    autoParent: null, insertText: '@page:', paramPattern: /@page\s*:?\s*(\d+(?:\s*[, ]\s*\d+)*)/i,
-    description: 'একটা বা বেশি পৃষ্ঠা বেছে নাও, যেমন @page 5 10 11; ঠিক করো/সাজিয়ে দাওর সাথে ব্যবহার করো' },
-  { id: 'language', label: 'ভাষা [X]', icon: 'language', category: 'language',
-    hasParam: true, autoParent: null, insertText: '@language:', paramPattern: /@language:([a-zA-Z\u0980-\u09FF]+)\b/i,
-    description: 'উত্তরের ভাষা বেছে নাও, যেমন @language:bangla' },
-  { id: 'canvas', label: 'ছবি/ডায়াগ্রাম', icon: 'canvas', category: 'visual', autoParent: null,
-    description: 'উত্তরে অন্তত একটা ভিজ্যুয়াল থাকবেই: table/ডায়াগ্রাম/concept map/SVG ছবি/chart সবসময় যোগ হবে, শুধু কাজে লাগলেই না' },
-  { id: 'chat', label: 'চ্যাট', icon: 'chat', category: 'intent',
-    description: 'সাধারণ কথা; ডকুমেন্ট বদলায় না' }
-];
-
-// ========================================================================
-// AT COMMAND CATEGORIES
-// ========================================================================
-
-const AT_COMMAND_CATEGORIES = [
-  { id: 'chat', label: 'চ্যাট', icon: 'chat', description: 'কথাবার্তা' },
-  { id: 'create_edit', label: 'তৈরি ও বদল', icon: 'document', description: 'ডকুমেন্ট তৈরি করো, বদলাও আর আরো ভালো করো' },
-  { id: 'views', label: 'দেখার ধরন', icon: 'canvas', description: 'PDF, লেখা আর দেখানোর অপশন' }
-];
-
-const AT_COMMAND_PRIORITY = {
-  chat: 0,
-  create_pdf: 10,
-  create_slides: 15,
-  edit: 40
-};
-
-// ========================================================================
 // PDF VISUAL & TEXT FORMATS
 // ========================================================================
 
@@ -151,36 +81,6 @@ const VALID_AUTOWRAP_LATEX_COMMANDS = new Set([
 function getUIIcon(name, cls = '') {
   const svg = UI_ICONS[name] || UI_ICONS.document;
   return `<span class="ui-icon ${cls}" aria-hidden="true">${svg}</span>`;
-}
-
-function renderCommandIcon(name) {
-  return UI_ICONS[name] || UI_ICONS.document;
-}
-
-function getAtCommandById(id) {
-  return AT_COMMANDS.find(c => c.id === id) || null;
-}
-
-function getOrderedAtCommands(commands) {
-  return [...commands].sort((a, b) =>
-    (AT_COMMAND_PRIORITY[a.id] ?? 100) - (AT_COMMAND_PRIORITY[b.id] ?? 100)
-  );
-}
-
-function getCommandsForCategory(category) {
-  return AT_COMMANDS.filter(c => getCommandCategoryKey(c) === category);
-}
-
-function getCommandCategoryKey(cmd) {
-  if (!cmd) return 'views';
-  if (cmd.id === 'chat') return 'chat';
-  if (['add', 'edit', 'refine', 'refine_equation', 'redesign_diagram', 'beautify', 'refine_pagination'].includes(cmd.id)) {
-    return 'create_edit';
-  }
-  if (cmd.id === 'create_pdf' || cmd.id === 'create_slides' || cmd.category === 'length' || cmd.id === 'language' || cmd.id === 'canvas' || cmd.id === 'page') {
-    return 'create_edit';
-  }
-  return 'views';
 }
 
 function isKnownLatexCommand(cmd) {

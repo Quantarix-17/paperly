@@ -28,7 +28,7 @@ const configured = !!(CFG.apiKey && CFG.projectId && CFG.appId);
 // ---------- what gets backed up ----------
 const SECRET_KEYS = ['aiModelsConfig_v1', 'OCR_PREFERRED_MODEL_ID'];   // holds API keys
 const PREF_KEYS = ['aiPdfStudio.visualFormat', 'aiPdfStudio.textFormat', 'aiPdfStudio.languageFormat', 'aiStudioCreationMode_v1',
-  'atCommandRecents_v1', 'aipdf_slide_auto_background_mode', 'aipdf_slide_auto_background_enabled', 'paperly_theme',
+  'aipdf_slide_auto_background_mode', 'aipdf_slide_auto_background_enabled', 'paperly_theme',
   'paperly_instruction_v1',   // "Instruction" (how the AI should answer) — backed up with the other preferences
   'aiModelAutoSwitchEnabled_v1',   // Settings > Auto-switch on error (default ON) — plain pref, so it is backed up without the PIN
   'paperly_studio_settings_v1',   // Settings panel switches: Use AI Vision, Keep figures as images, Show quotes (see tab-manager.js)

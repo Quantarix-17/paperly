@@ -187,21 +187,6 @@
         if (modal) modal.style.display = 'none';
     };
     
-    var toggleAtCommandMenu = function() {
-        var menu = document.getElementById('at-command-menu');
-        var backdrop = document.getElementById('at-command-menu-backdrop');
-        if (menu) {
-            var isOpen = menu.classList.toggle('open');
-            if (backdrop) backdrop.classList.toggle('open', isOpen);
-        }
-    };
-    
-    var closeAtCommandMenu = function() {
-        var menu = document.getElementById('at-command-menu');
-        var backdrop = document.getElementById('at-command-menu-backdrop');
-        if (menu) menu.classList.remove('open');
-        if (backdrop) backdrop.classList.remove('open');
-    };
   </script>
   <!-- =================================================== -->
 
@@ -583,11 +568,6 @@
       <div id="attachment-bar"></div>
       <div id="paste-chip-bar"></div>
       <div id="copy-mode-chip-bar"></div>
-      <div id="at-command-chips"></div>
-      <div id="at-command-menu-backdrop" onclick="closeAtCommandMenu()"></div>
-      <div id="at-command-menu" role="listbox" aria-label="কী করতে চাও, বেছে নাও">
-        <button id="at-command-menu-close" onclick="closeAtCommandMenu()" aria-label="মেনু বন্ধ করো"></button>
-      </div>
       <div id="paperly-quick-actions" style="display:none">
         <button type="button" class="topbar-btn" onclick="if(window.PaperlySkills)PaperlySkills.open()">Skill</button>
         <button type="button" class="topbar-btn" onclick="paperlyQuickCopy('copy_text')">Copy</button>
@@ -600,7 +580,6 @@
             <path d="M14 3.5V7h3.5M9 11h5.5M9 14.5h5.5M9 18h3.5"/>
           </svg>
         </label>
-        <button type="button" class="icon-btn" id="at-command-btn" style="display:none" title="কী করতে চাও, বেছে নাও" aria-label="কী করতে চাও, বেছে নাও" onclick="toggleAtCommandMenu()">@</button>
         <button type="button" class="icon-btn" id="paperly-plus-btn" title="যোগ করো" aria-label="যোগ করো"
           style="font-size:1.35rem;line-height:1">+</button>
         <textarea id="chat-input-textarea" aria-label="Paperly-কে জিজ্ঞেস করো" rows="1" placeholder="Paperly-কে জিজ্ঞেস করো…" oninput="handleChatInputChanged(this, event)" onkeydown="handleChatKeyPress(event)"></textarea>
@@ -1080,7 +1059,7 @@
   <script src="js/tab-manager.js"></script>
   <script src="js/ai-models.js"></script>
   <script src="js/remote-model-control.js"></script>
-  <script src="js/command-menu.js"></script>
+  <script src="js/intent-state.js"></script>
   <script src="js/math-renderer.js"></script>
   <script src="js/document-editor.js"></script>
   <script src="js/markdown-import.js"></script>

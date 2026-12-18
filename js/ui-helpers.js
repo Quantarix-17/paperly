@@ -1488,9 +1488,9 @@ function paperlyStarter(kind) {
   // adds NO chip — local intent routing sends it to chat, and a pinned
   // chat chip would trap every later creation request.
   try {
-    if (window.APP_STATE && Array.isArray(APP_STATE.selectedCommands)) {
-      APP_STATE.selectedCommands = APP_STATE.selectedCommands.filter(function (c) { return c.category !== 'intent'; });
-      if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+    if (window.APP_STATE && Array.isArray(APP_STATE.decisionOptions)) {
+      APP_STATE.decisionOptions = APP_STATE.decisionOptions.filter(function (c) { return c.category !== 'intent'; });
+      if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
     }
   } catch (_) {}
   if (t.mode && typeof setCreationMode === 'function') { try { setCreationMode(t.mode); } catch (_) {} }
@@ -1680,11 +1680,11 @@ window.paperlyUndoToast = function (msg, undoFn) {
 
 // Quick actions: only Skill / Copy / Copy & Refine stay as buttons.
 window.paperlyQuickCopy = function (id) {
-  if (typeof attemptAddAtCommand === 'function') {
-    attemptAddAtCommand({ id: id, category: 'intent', label: id, icon: id });
+  if (typeof setDecisionOption === 'function') {
+    setDecisionOption({ id: id, category: 'intent', label: id, icon: id });
   }
   // Copy mode chip-টা input-এর উপরে দেখাও (× দিয়ে বন্ধ করা যায়)।
-  if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+  if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
   var ta = document.getElementById('chat-input-textarea');
   if (ta) {
     ta.placeholder = id === 'copy_refine'
@@ -2784,7 +2784,7 @@ window.paperlyShareFile = async function (btn) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  // ---- send flow-এর জন্য API (app.js / command-menu.js / tab-manager.js ব্যবহার করে) ----
+  // ---- send flow-এর জন্য API ----
   // Typed লেখা আগে, তারপর chip-গুলো paste-এর ক্রমে। Chip না থাকলে typed লেখা হুবহু ফেরত।
   window.paperlyComposeChatText = function (typedText) {
     var typed = String(typedText == null ? '' : typedText);

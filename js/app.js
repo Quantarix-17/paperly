@@ -16,7 +16,7 @@ let APP_STATE = {
   projectVersion: 0,
   fileObjects: {},
   activeSessionId: 0,
-  selectedCommands: [],
+  decisionOptions: [],
   pdfLanguageFormat: 'default',
   suppressDocumentAIChat: false,
   pendingEditPages: null,
@@ -336,21 +336,8 @@ function setCreationMode(mode) {
   APP_STATE.creationMode = mode;
   try { localStorage.setItem(CREATION_MODE_STORAGE_KEY, mode); } catch (_) { /* best-effort only */ }
   applyCreationModeVisibility();
-  // If "New document" (create_pdf) is already selected as an command chip
-  // when the dropdown is flipped, refresh its stored label/icon immediately
-  // (e.g. "Create PDF" -> "Create Slides") instead of leaving it stale until
-  // the command happens to get re-picked.
-  const existingCreatePdfChip = (APP_STATE.selectedCommands || []).find(c => c.id === 'create_pdf');
-  if (existingCreatePdfChip) {
-    existingCreatePdfChip.label = (mode === 'slides') ? 'Slide তৈরি করো' : 'PDF তৈরি করো';
-    existingCreatePdfChip.icon = (mode === 'slides') ? 'slides' : 'document';
-  }
-  // A Long/Short PDF (or Detailed/Compact Deck) chip only makes sense for
-  // the mode it was picked in — drop it if the dropdown just flipped past it
-  // (see pruneDependentAtCommandSelections in command-menu.js).
-  if (typeof pruneDependentAtCommandSelections === 'function') pruneDependentAtCommandSelections();
-  if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
-  if (typeof AT_MENU_STATE !== 'undefined' && AT_MENU_STATE.open && typeof renderAtCommandMenuList === 'function') renderAtCommandMenuList();
+  pruneDecisionOptions();
+  renderDecisionOptions();
 
   // The dropdown only reaches this far when the active tab is still blank
   // (the lock check above returns early otherwise), so flipping PDF <->
@@ -513,14 +500,9 @@ function getSectionModeEnabled() {
 window.getSectionModeEnabled = getSectionModeEnabled;
 
 // ===== TOAST HELPER =====
-function showAtCommandToast(msg) {
+function showIntentToast(msg) {
   if (typeof displayToastNotification === 'function') displayToastNotification(msg);
-  const btn = document.getElementById('at-command-btn');
-  if (btn) {
-    btn.style.animation = 'none';
-    void btn.offsetWidth;
-    btn.style.animation = 'shakeError 0.4s var(--ease)';
-  }
+  if (typeof shakeChatInputField === 'function') shakeChatInputField();
 }
 
 // ===== SANITIZATION HELPERS =====
@@ -723,10 +705,10 @@ function appendChatMessageToUI(role, messageText, recordHistory = true) {
   messageDiv.innerHTML = role === 'user' ? `<div class="message-role-label">তুমি</div>${messageValue.replace(/\n/g, '<br>')}` : messageText;
   if (role === 'user') {
     messageDiv.dataset.prompt = messageValue;
-    messageDiv.dataset.commandState = JSON.stringify((APP_STATE.selectedCommands || []).map(command => ({
-      id: command.id,
-      param: command.param || null,
-      implicit: !!command.implicit
+    messageDiv.dataset.intentState = JSON.stringify((APP_STATE.decisionOptions || []).map(opt => ({
+      id: opt.id, category: opt.category,
+      param: opt.param || null,
+      implicit: !!opt.implicit
     })));
 
     const actions = document.createElement('div');
@@ -780,24 +762,16 @@ function appendChatMessageToUI(role, messageText, recordHistory = true) {
   return messageDiv;
 }
 
-function restoreChatMessageCommandState(messageDiv) {
+function restoreChatMessageIntentState(messageDiv) {
   if (!messageDiv || !window.APP_STATE) return;
   let saved = [];
-  try { saved = JSON.parse(messageDiv.dataset.commandState || '[]'); } catch (_) {}
+  try { saved = JSON.parse(messageDiv.dataset.intentState || '[]'); } catch (_) {}
   if (!Array.isArray(saved)) saved = [];
-  if (typeof getAtCommandById !== 'function') return;
-  APP_STATE.selectedCommands = saved.filter(c => c && c.id !== 'chat').map(savedCommand => {
-    const command = getAtCommandById(savedCommand.id);
-    return command ? {
-      id: command.id,
-      category: command.category,
-      label: command.label,
-      icon: command.icon,
-      param: savedCommand.param || null,
-      implicit: !!savedCommand.implicit
-    } : null;
-  }).filter(Boolean);
-  if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+  APP_STATE.decisionOptions = saved
+    .filter(c => c && c.id && c.id !== 'chat')
+    .map(c => ({ id: c.id, category: c.category || 'intent', label: c.id, icon: c.id,
+                 param: c.param || null, implicit: !!c.implicit }));
+  if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
 }
 
 async function copySentChatMessage(messageDiv) {
@@ -814,7 +788,7 @@ async function copySentChatMessage(messageDiv) {
 function editSentChatMessage(messageDiv) {
   const input = document.getElementById('chat-input-textarea');
   if (!input) return;
-  restoreChatMessageCommandState(messageDiv);
+  restoreChatMessageIntentState(messageDiv);
   input.value = messageDiv?.dataset.prompt || '';
   if (typeof autoResizeTextarea === 'function') autoResizeTextarea(input);
   input.focus();
@@ -827,7 +801,7 @@ function retrySentChatMessage(messageDiv) {
   const blankHTML = blankState?.htmlContent || '<h1>Start typing here...</h1>';
   if (typeof setDocumentHTMLAndPaginate === 'function') setDocumentHTMLAndPaginate(blankHTML, false);
   if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
-  restoreChatMessageCommandState(messageDiv);
+  restoreChatMessageIntentState(messageDiv);
   input.value = messageDiv?.dataset.prompt || '';
   if (typeof autoResizeTextarea === 'function') autoResizeTextarea(input);
   if (typeof displayToastNotification === 'function') displayToastNotification('ডকুমেন্ট reset হয়েছে — অনুরোধটা আবার পাঠানো হচ্ছে');
@@ -2610,11 +2584,11 @@ async function generateTopicPlan(promptText, fileContextString, isMonochromeMode
   _generationLockedModelConfig = null;
 
   const outputLang = intentPayload && intentPayload.language ? intentPayload.language : detectOutputLanguage(promptText);
-  const atCommandInstruction = typeof buildAtCommandInstructionText === 'function' ? buildAtCommandInstructionText(intentPayload) : '';
+  const intentInstruction = typeof buildIntentInstructionText === 'function' ? buildIntentInstructionText(intentPayload) : '';
   const _needsPlan = _computePromptNeeds(promptText, { stage: 'write' });
   _originalRulesFull = buildSharedRules(isMonochromeMode, outputLang, { needs: _needsPlan });
   _originalRulesLean = _needsPlan ? buildSharedRules(isMonochromeMode, outputLang, { needs: _expansionNeeds(_needsPlan) }) : _originalRulesFull;
-  _originalSystemPrompt = `You are an AI Document Assistant. MODE: ${isMonochromeMode ? 'MONOCHROME' : 'COLORFUL'}.\n${_originalRulesFull}\n${atCommandInstruction}${_bnOrderFinalReminder()}`;
+  _originalSystemPrompt = `You are an AI Document Assistant. MODE: ${isMonochromeMode ? 'MONOCHROME' : 'COLORFUL'}.\n${_originalRulesFull}\n${intentInstruction}${_bnOrderFinalReminder()}`;
   _originalUserMessages = [{ role: 'system', content: _originalSystemPrompt }, { role: 'user', content: await buildAIUserContent(promptText, fileContextString) }];
 
   return { docTitle, depth, estimatedPages, estimatedTokens, sections: useSections ? sections.map(s => s.title) : [], sectionDetails: useSections ? sections : [], useSections, reason: planJson.reason || '' };
@@ -3107,7 +3081,7 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
       `Return ONLY the complete document content as raw HTML. Do NOT return JSON, markdown fences, chat commentary, an outline-only response, or an action wrapper. Do not ask any clarifying question — that decision has already been made; write the complete document now.\n` +
       `${_languageLine(outputLanguage)}\n` +
       `${_rulesFull}\n` +
-      `${typeof buildAtCommandInstructionText === 'function' ? buildAtCommandInstructionText({ intent: 'create_pdf', length: null, language: outputLanguage, sectionMode: false, visual: (intentPayload && intentPayload.visual) || null }) : ''}\n` +      (pdfOutlineApproved ? `APPROVED PDF OUTLINE — follow this structure exactly and cover EVERY section and point in the final document:\n${_formatPDFOutlineForPrompt(intentPayload.pdfOutline)}\n` : '') +
+      `${typeof buildIntentInstructionText === 'function' ? buildIntentInstructionText({ intent: 'create_pdf', length: null, language: outputLanguage, sectionMode: false, visual: (intentPayload && intentPayload.visual) || null }) : ''}\n` +      (pdfOutlineApproved ? `APPROVED PDF OUTLINE — follow this structure exactly and cover EVERY section and point in the final document:\n${_formatPDFOutlineForPrompt(intentPayload.pdfOutline)}\n` : '') +
       `DEFAULT DIRECT RULES: create the complete requested document in one continuous generation flow at a STANDARD length — follow the DOCUMENT LENGTH AND DEPTH rule and the standing Instruction's length rule. Do not extend it with extra topics, repetition or filler, and do not shorten it by dropping what the request needs. Go long only if the user explicitly asked for a detailed, comprehensive or long document. Use natural headings, definitions, explanations, formulas, worked examples, tables and useful visuals where they materially improve the document.\n` +
       `OUTPUT SAFETY: the result must contain substantial visible explanatory content, not just a title or outline. Use semantic HTML suitable for the existing A4 pagination engine.` + _bnOrderFinalReminder();
 
@@ -3317,7 +3291,7 @@ async function generateExplicitLengthPDFDirectMode(promptText, fileContextString
       `Return ONLY the complete document content as raw HTML. Do NOT return JSON, markdown fences, chat commentary, an outline-only response, or an action wrapper. Do not ask any clarifying question — that decision has already been made; write the complete document now.\n` +
       `${_languageLine(outputLanguage)}\n` +
       `${_rulesFull}\n` +
-      `${typeof buildAtCommandInstructionText === 'function' ? buildAtCommandInstructionText({ intent: 'create_pdf', length: isLong ? 'long_pdf' : 'short_pdf', extraDetail: !!(isLong && _extraDetailOn(intentPayload)), language: outputLanguage, sectionMode: false, visual: (intentPayload && intentPayload.visual) || null }) : ''}\n` +      (pdfOutlineApproved ? `APPROVED PDF OUTLINE — follow this structure exactly and cover EVERY section and point in the final document:\n${_formatPDFOutlineForPrompt(intentPayload.pdfOutline)}\n` : '') +
+      `${typeof buildIntentInstructionText === 'function' ? buildIntentInstructionText({ intent: 'create_pdf', length: isLong ? 'long_pdf' : 'short_pdf', extraDetail: !!(isLong && _extraDetailOn(intentPayload)), language: outputLanguage, sectionMode: false, visual: (intentPayload && intentPayload.visual) || null }) : ''}\n` +      (pdfOutlineApproved ? `APPROVED PDF OUTLINE — follow this structure exactly and cover EVERY section and point in the final document:\n${_formatPDFOutlineForPrompt(intentPayload.pdfOutline)}\n` : '') +
       (isLong ? `LONG DIRECT RULES: write a genuinely comprehensive, clearly-longer-than-standard document (about double a standard note, at least 2-3 worked math examples per key concept with step-by-step calculations, and a practice set with answers near the end). There is NO fixed page target — cover the full requested scope with definitions, concepts, formulas, properties, derivations, multiple worked/solved math examples per concept, applications, comparisons, common mistakes, summaries and useful tables/diagrams where appropriate. Let the true length be however many A4 pages this topic's real depth requires. Never pad with repetition, and never cut a topic short just to save space.${_extraDetailRule(intentPayload)}\n` : `SHORT DIRECT RULES: produce a compact but complete document, normally about 2–5 A4 pages. Preserve the essential concepts, key formulas/facts, representative examples and a concise summary. Do not return only a title or outline.\n`) +
       `OUTPUT SAFETY: the result must contain substantial visible explanatory content. Use semantic HTML suitable for the existing A4 pagination engine.` + _bnOrderFinalReminder();
 
@@ -3435,7 +3409,7 @@ async function generateLongPDFDirectMode(promptText, fileContextString, isMonoch
     `Include necessary definitions, explanations, derivations, formulas, multiple worked/solved math examples per concept, applications, comparisons, common mistakes, tables, exercises and useful visuals where relevant.${_extraDetailRule()}\n` +
     `Do not answer with only a title, outline, plan, summary, or table of contents. The response itself must contain the substantive document content.\n` +
     `${_rulesFullL}\n` +
-    `${typeof buildAtCommandInstructionText === 'function' ? buildAtCommandInstructionText({ intent: 'create_pdf', length: 'long_pdf', extraDetail: _extraDetailOn(), language: outputLanguage, visual: APP_STATE.canvasIllustrationsEnabled === true ? 'canvas' : null }) : ''}\n` +
+    `${typeof buildIntentInstructionText === 'function' ? buildIntentInstructionText({ intent: 'create_pdf', length: 'long_pdf', extraDetail: _extraDetailOn(), language: outputLanguage, visual: APP_STATE.canvasIllustrationsEnabled === true ? 'canvas' : null }) : ''}\n` +
     `OUTPUT FORMAT: return ONLY the document HTML fragment. Do NOT return JSON. Do NOT wrap it in markdown fences. Do NOT include chat_summary or commentary outside the HTML.`;
 
   const userContent = await buildAIUserContent(promptText, fileContextString || '(none)', keepExisting ? `\nCURRENT DOCUMENT (preserve useful existing content; add/expand only as requested):\n${existingHTML.slice(-18000)}` : '\nCURRENT DOCUMENT: empty — create the complete document from scratch.');
@@ -4094,11 +4068,10 @@ async function handleRefineAction(promptText, intentPayload, pageContext, models
 }
 
 // ============================================================
-// SPECIAL TEXT COMMAND: "copy"
+// SPECIAL TEXT FLOW: "copy"
 // ============================================================
-function isCopyStyleCommand(rawInputValue) {
-  const stripped = typeof parseAndStripInlineCommandTokens === 'function' ?
-    parseAndStripInlineCommandTokens(rawInputValue).trim() : String(rawInputValue || '').trim();
+function isCopyStyleRequest(rawInputValue) {
+  const stripped = String(rawInputValue || '').trim();
   return /^copy$/i.test(stripped);
 }
 
@@ -4608,7 +4581,7 @@ function _buildCopyLanguageConversionRules(fmt) {
 function _shouldCopyCreateSlides(fromTypedText) {
   // The Format dropdown (creationMode) is the source of truth, for typed text AND attached files.
   // The explicit @Create Slides chip still works as before.
-  return (APP_STATE.selectedCommands || []).some(c => c.id === 'create_slides') ||
+  return (APP_STATE.decisionOptions || []).some(c => c.id === 'create_slides') ||
     APP_STATE.creationMode === 'slides';
 }
 
@@ -4826,7 +4799,7 @@ async function _copyCleanChatterChunked(text, chatterRules) {
 //                  where the source is the text typed in the chat box).
 // opts.userMessage / opts.restoreText -> chat bubble text / text put back in the
 //                  box if generation fails.
-async function handleCopyStyleCommand(inputField, opts = {}) {
+async function handleCopyStyleFlow(inputField, opts = {}) {
   const fromTypedText = Array.isArray(opts.entries);
   const userInstruction = String(opts.instruction || '').trim();
   const attachedEntries = fromTypedText ? opts.entries : Object.entries(APP_STATE.attachedFiles || {})
@@ -4860,16 +4833,15 @@ async function handleCopyStyleCommand(inputField, opts = {}) {
   const isRefine = !!opts.refine;
   // Format menu selected (EN/BN, BN/EN, EN+Bengali Explained...): Copy keeps the ORIGINAL text verbatim and may ADD translation / explanation.
   const copyLanguageFormat = _rawCopyLanguageFormat;
-  const canvasOn = (APP_STATE.selectedCommands || []).some(c => c.id === 'canvas' || c.category === 'visual');
+  const canvasOn = (APP_STATE.decisionOptions || []).some(c => c.id === 'canvas' || c.category === 'visual');
   if (isRefine) APP_STATE.canvasIllustrationsEnabled = canvasOn;
 
   inputField.value = '';
   inputField.style.height = 'auto';
   if (typeof paperlyClearPasteChipsForSend === 'function') opts._clearedPasteChips = paperlyClearPasteChipsForSend();
   if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('user', opts.userMessage || (fromTypedText ? 'copy' : 'copy'));
-  APP_STATE.selectedCommands = APP_STATE.selectedCommands.filter(c => c.id === 'chat');
-  if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
-  if (typeof closeAtCommandMenu === 'function') closeAtCommandMenu();
+  APP_STATE.decisionOptions = APP_STATE.decisionOptions.filter(c => c.id === 'chat');
+  if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
 
   APP_STATE.isAIGenerating = true;
   const sendBtn = document.getElementById('send-message-btn');
@@ -4877,7 +4849,7 @@ async function handleCopyStyleCommand(inputField, opts = {}) {
   let loadingElement = typeof appendChatMessageToUI === 'function' ?
     appendChatMessageToUI('ai', `<div class="loading-dots"><span></span><span></span><span></span></div>`, false) : null;
 
-  if (wantsSlides && typeof handleCopyToSlidesCommand === 'function') {
+  if (wantsSlides && typeof handleCopyToSlidesFlow === 'function') {
     let slideEntries = attachedEntries;
     if (isRefine) {
       // Slides: only the "remove AI chatter" half of Refine applies (figures in a deck
@@ -4892,7 +4864,7 @@ async function handleCopyStyleCommand(inputField, opts = {}) {
     }
     const _slideLangText = _buildCopyLanguageConversionText(copyLanguageFormat);
     const slideInstruction = [userInstruction, _slideLangText ? `FORMAT CONVERSION: ${_slideLangText}` : ''].filter(Boolean).join('\n\n');
-    await handleCopyToSlidesCommand(slideEntries, loadingElement, sendBtn, inputField, slideInstruction);
+    await handleCopyToSlidesFlow(slideEntries, loadingElement, sendBtn, inputField, slideInstruction);
     return;
   }
 
@@ -5063,21 +5035,21 @@ async function handleCopyStyleCommand(inputField, opts = {}) {
 // ============================================================
 // @Copy uses typed text as source. @Copy & Refine prefers attached files and
 // treats any typed text as an optional instruction for those files.
-function isCopyTextCommandSelected() {
-  return (APP_STATE.selectedCommands || []).some(c => c.id === 'copy_text' || c.id === 'copy_refine');
+function isCopyTextModeSelected() {
+  return (APP_STATE.decisionOptions || []).some(c => c.id === 'copy_text' || c.id === 'copy_refine');
 }
 
-async function handleCopyTextCommand(inputField) {
+async function handleCopyTextMode(inputField) {
   const typedText = String(inputField.value || '');
   let text = (typeof paperlyComposeChatText === 'function' ? paperlyComposeChatText(typedText) : typedText).trim();
   if (/^copy( & refine)?$/i.test(typedText.trim()) && typeof paperlyPasteChipsText === 'function' && paperlyPasteChipsText()) {
     text = paperlyPasteChipsText().trim();
   }
-  const refine = (APP_STATE.selectedCommands || []).some(c => c.id === 'copy_refine');
+  const refine = (APP_STATE.decisionOptions || []).some(c => c.id === 'copy_refine');
   const hasAttachedFiles = typeof hasAttachedCopyRefineFile === 'function' && hasAttachedCopyRefineFile();
   if (refine && hasAttachedFiles) {
     const instruction = text || 'Copy & Refine';
-    await handleCopyStyleCommand(inputField, {
+    await handleCopyStyleFlow(inputField, {
       userMessage: instruction,
       instruction,
       restoreText: typedText,
@@ -5091,7 +5063,7 @@ async function handleCopyTextCommand(inputField) {
   const _copyMin = typeof COPY_TEXT_MIN_CHARS === 'number' ? COPY_TEXT_MIN_CHARS : 500;
   const _typedChars = Array.from(text).length;
   if (!refine && hasAttachedFiles && (!text || /^copy$/i.test(text) || _typedChars < _copyMin)) {
-    await handleCopyStyleCommand(inputField, {
+    await handleCopyStyleFlow(inputField, {
       userMessage: 'Copy',
       instruction: '',
       restoreText: 'Copy',
@@ -5103,12 +5075,12 @@ async function handleCopyTextCommand(inputField) {
   const _needChars = refine ? (typeof COPY_REFINE_TEXT_MIN_CHARS === 'number' ? COPY_REFINE_TEXT_MIN_CHARS : 1) : _copyMin;
   if (!text || _typedChars < _needChars) {
     const _msg = `${refine ? 'Copy & Refine' : 'Copy'}-এর জন্য attach করা ফাইল অথবা বাক্সে অন্তত ${_needChars} অক্ষর লাগবে (এখন ${_typedChars}টি আছে)।`;
-    if (typeof showAtCommandToast === 'function') showAtCommandToast(_msg);
+    if (typeof showIntentToast === 'function') showIntentToast(_msg);
     else if (typeof displayToastNotification === 'function') displayToastNotification(_msg);
     if (typeof shakeChatInputField === 'function') shakeChatInputField();
     return;
   }
-  await handleCopyStyleCommand(inputField, {
+  await handleCopyStyleFlow(inputField, {
     entries: [['typed-text', { name: 'Typed text', content: text, order: 0, raw: true }]],
     userMessage: text,
     restoreText: typedText,
@@ -5166,24 +5138,13 @@ function _enforceTumiForm(text) {
 }
 window._enforceTumiForm = _enforceTumiForm;
 
-// Re-selects the given command (by id) as the single active chip, so the
-// next message the user sends is still interpreted as that same intent
-// (create_pdf / create_slides) instead of reverting to plain Chat. Uses
-// getAtCommandById() when available (the app's own command registry) so
-// the chip's real label/icon are restored; falls back to a minimal object
-// with the same shape used elsewhere (see the "Edit" re-add above).
-function _rePinIntentCommandForClarify(intentId) {
+// Keep the decided intent pinned while its clarifying question is open,
+// so the answer continues the same request (decision model confirms).
+function _rePinIntentForClarify(intentId) {
   if (!intentId) return;
-  APP_STATE.selectedCommands = (APP_STATE.selectedCommands || []).filter(c => c.id !== intentId);
-  let meta = null;
-  if (typeof getAtCommandById === 'function') meta = getAtCommandById(intentId);
-  if (!meta) {
-    meta = intentId === 'create_slides'
-      ? { id: 'create_slides', category: 'intent', label: 'Slide তৈরি করো', icon: 'slides' }
-      : { id: 'create_pdf', category: 'intent', label: 'PDF তৈরি করো', icon: 'pdf' };
-  }
-  APP_STATE.selectedCommands.push(Object.assign({}, meta));
-  if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+  APP_STATE.decisionOptions = (APP_STATE.decisionOptions || []).filter(c => c.id !== intentId);
+  APP_STATE.decisionOptions.push({ id: intentId, category: 'intent', label: intentId, icon: intentId, param: null, implicit: false });
+  if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
 }
 
 // Renders the AI's clarifying question as a chat bubble with clickable
@@ -5459,9 +5420,9 @@ function _clarifyCancelButton(wrap) {
   btn.textContent = 'বাদ দাও';
   btn.addEventListener('click', () => {
     _clearPendingClarify();
-    APP_STATE.selectedCommands = (APP_STATE.selectedCommands || [])
+    APP_STATE.decisionOptions = (APP_STATE.decisionOptions || [])
       .filter(c => !['create_pdf', 'create_slides', 'exam'].includes(c.id));
-    if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+    if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
     wrap.querySelectorAll('.clarify-option-btn').forEach(b => { b.disabled = true; });
     btn.classList.add('clarify-option-selected');
     _unlockChatInput();
@@ -5686,7 +5647,7 @@ function appendSlideOutlineToUI(result) {
     btn.disabled = true;
     btn.classList.add('clarify-option-selected');
     pend.approveNow = true;
-    _rePinIntentCommandForClarify('create_slides');
+    _rePinIntentForClarify('create_slides');
     const inputField = document.getElementById('chat-input-textarea');
     const savedDraft = inputField && inputField.value !== 'ডেক বানাও' ? inputField.value : '';
     if (inputField) inputField.value = 'ডেক বানাও';
@@ -5876,7 +5837,7 @@ function appendPDFOutlineToUI(result) {
     btn.classList.add('clarify-option-selected');
 
     pending.approveNow = true;
-    _rePinIntentCommandForClarify('create_pdf');
+    _rePinIntentForClarify('create_pdf');
 
     const inputField = document.getElementById('chat-input-textarea');
     const savedDraft = inputField && inputField.value !== 'PDF তৈরি করো' ? inputField.value : '';
@@ -6098,7 +6059,7 @@ function appendSuggestionMessageToUI(message, suggestions) {
         btn.classList.add('clarify-option-selected');
         const savedDraft = APP_STATE._clarifySavedDraft || '';
         _unlockChatInput();
-        if (typeof removeSelectedAtCommand === 'function') removeSelectedAtCommand('chat');
+        if (typeof removeDecisionOption === 'function') removeDecisionOption('chat');
         const inputField = document.getElementById('chat-input-textarea');
         if (inputField) inputField.value = String(sg.prompt || sg.label);
         if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
@@ -6141,7 +6102,7 @@ async function sendChatPromptToAI() {
     }
     const typedInputValue = inputField.value;
     let rawInputValue = typeof paperlyComposeChatText === 'function' ? paperlyComposeChatText(typedInputValue) : typedInputValue;
-    const _selCopyCmd = (APP_STATE.selectedCommands || []).find(c => c.id === 'copy_refine' || c.id === 'copy_text');
+    const _selCopyCmd = (APP_STATE.decisionOptions || []).find(c => c.id === 'copy_refine' || c.id === 'copy_text');
     const fileCopyRefineSelected = !!_selCopyCmd &&
       typeof hasAttachedCopyRefineFile === 'function' && hasAttachedCopyRefineFile();
     if (!rawInputValue.trim() && fileCopyRefineSelected) {
@@ -6152,15 +6113,15 @@ async function sendChatPromptToAI() {
     if (!rawInputValue.trim()) return;
     if (APP_STATE.isAIGenerating) return;
 
-    // @Copy menu option: the typed text itself is the source to copy + restyle.
-    if (isCopyTextCommandSelected()) {
-      await handleCopyTextCommand(inputField);
+    // Copy mode (+ menu): typed text itself is the source to copy + restyle.
+    if (isCopyTextModeSelected()) {
+      await handleCopyTextMode(inputField);
       return;
     }
 
-    if (isCopyStyleCommand(typedInputValue) && typeof paperlyPasteChipsText === 'function' && paperlyPasteChipsText()) {
+    if (isCopyStyleRequest(typedInputValue) && typeof paperlyPasteChipsText === 'function' && paperlyPasteChipsText()) {
       // Box-এ শুধু "copy" লিখে বড় লেখা chip-এ থাকলে chip-এর লেখাটাই copy হবে
-      await handleCopyStyleCommand(inputField, {
+      await handleCopyStyleFlow(inputField, {
         entries: [['typed-text', { name: 'Typed text', content: paperlyPasteChipsText(), order: 0, raw: true }]],
         userMessage: rawInputValue,
         restoreText: typedInputValue,
@@ -6169,13 +6130,13 @@ async function sendChatPromptToAI() {
       return;
     }
 
-    if (isCopyStyleCommand(rawInputValue)) {
-      await handleCopyStyleCommand(inputField);
+    if (isCopyStyleRequest(rawInputValue)) {
+      await handleCopyStyleFlow(inputField);
       return;
     }
 
-    let promptText = typeof parseAndStripInlineCommandTokens === 'function' ? parseAndStripInlineCommandTokens(rawInputValue).trim() : rawInputValue.trim();
-    if (!promptText) promptText = APP_STATE.selectedCommands.length > 0 ? 'নির্বাচিত সেটিংস প্রয়োগ করো।' : '';
+    let promptText = rawInputValue.trim();
+    if (!promptText) promptText = APP_STATE.decisionOptions.length > 0 ? 'নির্বাচিত সেটিংস প্রয়োগ করো।' : '';
 
     // AI-DECISION ROUTING ONLY (2026-12-18): no keyword heuristics.
     // gemini-decision-2 reads the message + context (toggle, pending
@@ -6183,12 +6144,12 @@ async function sendChatPromptToAI() {
     // chat / create_pdf / create_slides / exam / edit / add /
     // convert_markdown. Decision unavailable = safe chat fallback.
     // Legacy chat-mode chip auto-clear: it must never block creation.
-    APP_STATE.selectedCommands = (APP_STATE.selectedCommands || []).filter(c => c.id !== 'chat');
+    APP_STATE.decisionOptions = (APP_STATE.decisionOptions || []).filter(c => c.id !== 'chat');
     const _manualMode = APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf';
     if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
     APP_STATE.pendingClarify = _validatePendingClarify(APP_STATE.pendingClarify);
     if (!APP_STATE.pendingClarify) { try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {} }
-    const _manualIntentChips = (APP_STATE.selectedCommands || [])
+    const _manualIntentChips = (APP_STATE.decisionOptions || [])
       .filter(c => c.category === 'intent' && !c.autoRouted);
     const _mdEntries = Object.values(APP_STATE.attachedFiles || {})
       .filter(f => f && (f.kind === 'markdown' || (typeof paperlyIsMarkdownFile === 'function' && paperlyIsMarkdownFile(f.name))))
@@ -6234,7 +6195,7 @@ async function sendChatPromptToAI() {
       try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
     }
     const _pendingIntent = _continuesClarify ? APP_STATE.pendingClarify.intent : null;
-    APP_STATE.selectedCommands = (APP_STATE.selectedCommands || []).filter(c => c.category !== 'intent');
+    APP_STATE.decisionOptions = (APP_STATE.decisionOptions || []).filter(c => c.category !== 'intent');
     let _autoIntent = _pendingIntent || _decision.intent || 'chat';
     // MANUAL TOGGLE IS FINAL: routing never overrides the selected format.
     // Only the user explicitly naming the other format (decision reports
@@ -6250,12 +6211,12 @@ async function sendChatPromptToAI() {
     const _manualMatch = _manualIntentChips.find(c => c.id === _cmdId);
     if (_manualMatch) {
       _manualMatch.autoRouted = true;
-      APP_STATE.selectedCommands.push(_manualMatch);
-    } else if (typeof attemptAddAtCommand === 'function') {
-      attemptAddAtCommand({ id: _cmdId, category: 'intent', label: _cmdId, icon: _cmdId });
-      (APP_STATE.selectedCommands || []).forEach(c => { if (c.category === 'intent') c.autoRouted = true; });
+      APP_STATE.decisionOptions.push(_manualMatch);
+    } else if (typeof setDecisionOption === 'function') {
+      setDecisionOption({ id: _cmdId, category: 'intent', label: _cmdId, icon: _cmdId });
+      (APP_STATE.decisionOptions || []).forEach(c => { if (c.category === 'intent') c.autoRouted = true; });
     }
-    if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+    if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
     let intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
     if (intentPayload) {
       if (_autoIntent === 'create_slides') intentPayload.intent = 'create_slides';
@@ -6264,9 +6225,9 @@ async function sendChatPromptToAI() {
     }
     if (!intentPayload) {
       // Decision model could not route it: treat as plain chat, never block.
-      if (typeof attemptAddAtCommand === 'function') {
-        attemptAddAtCommand({ id: 'chat', category: 'intent', label: 'chat', icon: 'chat' });
-        (APP_STATE.selectedCommands || []).forEach(c => { if (c.category === 'intent') c.autoRouted = true; });
+      if (typeof setDecisionOption === 'function') {
+        setDecisionOption({ id: 'chat', category: 'intent', label: 'chat', icon: 'chat' });
+        (APP_STATE.decisionOptions || []).forEach(c => { if (c.category === 'intent') c.autoRouted = true; });
       }
       intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
       if (!intentPayload) return;
@@ -6286,14 +6247,14 @@ async function sendChatPromptToAI() {
         const _carry = {
           attachedFiles: APP_STATE.attachedFiles, fileObjects: APP_STATE.fileObjects,
           pendingClarify: APP_STATE.pendingClarify, pendingPDFOutline: APP_STATE.pendingPDFOutline,
-          pendingExamOutline: APP_STATE.pendingExamOutline, selectedCommands: APP_STATE.selectedCommands
+          pendingExamOutline: APP_STATE.pendingExamOutline, decisionOptions: APP_STATE.decisionOptions
         };
         if (_wantMode === 'slides' && typeof TAB_MANAGER.createBlankSlideTab === 'function') TAB_MANAGER.createBlankSlideTab();
         else if (typeof TAB_MANAGER.createBlankTab === 'function') TAB_MANAGER.createBlankTab();
         Object.assign(APP_STATE, _carry);
         if (typeof setCreationMode === 'function') setCreationMode(_wantMode);
         if (typeof renderAttachmentBar === 'function') renderAttachmentBar();
-        if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+        if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
         const _rebuilt = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
         if (_rebuilt) { _rebuilt.intent = intentPayload.intent; intentPayload = _rebuilt; }
       }
@@ -6303,11 +6264,11 @@ async function sendChatPromptToAI() {
       const pages = typeof openEditPageModal === 'function' ? await openEditPageModal() : null;
       if (!pages || pages.length === 0) { if (typeof displayToastNotification === 'function') displayToastNotification('Edit বাতিল করা হয়েছে।'); return; }
       const pageString = pages.join(' ');
-      const editCmd = APP_STATE.selectedCommands.find(c => c.id === 'edit');
-      if (editCmd) { editCmd.param = pageString; } else if (typeof attemptAddAtCommand === 'function') {
-        attemptAddAtCommand({ id: 'edit', category: 'intent', label: 'Edit করো', icon: 'edit' }, pageString);
+      const editCmd = APP_STATE.decisionOptions.find(c => c.id === 'edit');
+      if (editCmd) { editCmd.param = pageString; } else if (typeof setDecisionOption === 'function') {
+        setDecisionOption({ id: 'edit', category: 'intent', label: 'Edit করো', icon: 'edit' }, pageString);
       }
-      if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+      if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
       intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
       if (!intentPayload) { if (typeof displayToastNotification === 'function') displayToastNotification('Edit বেছে নেওয়ার পর কাজটা শুরু করা যায়নি।'); return; }
     }
@@ -6320,16 +6281,20 @@ async function sendChatPromptToAI() {
       (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ||
       (typeof _isTypedOutlineApproval === 'function' && _isTypedOutlineApproval(promptText) &&
         (APP_STATE.pendingPDFOutline || APP_STATE.pendingExamOutline)));
+    // Wizard-ও decision model-এর সিদ্ধান্তে: needsSetup বললেই fine-tune
+    // wizard দেখাবে; না বললে decision-এর inferred length/language-ই চলবে।
     if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !intentPayload.examDecision && _decision.hasTopic &&
         typeof paperlyPdfSetup === 'function') {
-      const _setup = await paperlyPdfSetup(promptText);
+      const _setup = _decision.needsSetup
+        ? await paperlyPdfSetup(promptText)
+        : { length: _decision.setupLength || 'normal', language: _decision.setupLanguage || 'default' };
       if (_setup==='cancel') return;
       APP_STATE._pdfSetupDoneChain = true;
       if (_setup) {
-        if (_setup.length==='normal') APP_STATE.selectedCommands=(APP_STATE.selectedCommands||[]).filter(c=>c.category!=='length');
+        if (_setup.length==='normal') APP_STATE.decisionOptions=(APP_STATE.decisionOptions||[]).filter(c=>c.category!=='length');
         if ((_setup.length === 'long_pdf' || _setup.length === 'short_pdf') &&
-            typeof attemptAddAtCommand === 'function') {
-          attemptAddAtCommand({ id: _setup.length, category: 'length', label: _setup.length, icon: _setup.length });
+            typeof setDecisionOption === 'function') {
+          setDecisionOption({ id: _setup.length, category: 'length', label: _setup.length, icon: _setup.length });
         }
         if (typeof choosePDFLanguageFormat === 'function') choosePDFLanguageFormat(_setup.language);
         if (typeof window.setPDFLanguageFormatPreference === 'function') window.setPDFLanguageFormatPreference(_setup.language);
@@ -6450,20 +6415,18 @@ async function sendChatPromptToAI() {
     // per the slide-scoped AI editing feature (see slide-studio.js).
     {
   
-      // Persist explicit @language command-menu choices as well. This does not
-      // persist the automatically inferred conversation language.
+      // Persist an explicit language option; not inferred language.
       try {
-        const _languageCmd = APP_STATE.selectedCommands.find(c => c && (c.id === 'language' || c.category === 'language'));
+        const _languageCmd = APP_STATE.decisionOptions.find(c => c && c.category === 'language');
         const _languageFromCommand = _languageCmd && _languageCmd.param ? _languageCodeToPDFFormat(_languageCmd.param) : 'default';
         if (_languageFromCommand !== 'default') _savePDFLanguageFormatPreference(_languageFromCommand);
       } catch (_) {}
-    const _before = APP_STATE.selectedCommands.slice();
-      APP_STATE.selectedCommands = _before.filter(c => typeof keepAtCommandAfterSend === 'function'
-        ? keepAtCommandAfterSend(c, _before)
+    const _before = APP_STATE.decisionOptions.slice();
+      APP_STATE.decisionOptions = _before.filter(c => typeof keepOptionAfterSend === 'function'
+        ? keepOptionAfterSend(c, _before)
         : (c.id === 'chat' || c.id === 'edit_slide' || c.id === 'custom_background'));
     }
-    if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
-    if (typeof closeAtCommandMenu === 'function') closeAtCommandMenu();
+    if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
     APP_STATE.isAIGenerating = true;
     document.getElementById('send-message-btn').disabled = true;
     const loadingElement = typeof appendChatMessageToUI === 'function' ? appendChatMessageToUI('ai', `<div class="loading-dots"><span></span><span></span><span></span></div>`, false) : null;
@@ -6492,7 +6455,7 @@ async function sendChatPromptToAI() {
         ? (askInBengali ? 'কোন বিষয়ে স্লাইড/প্রেজেন্টেশন বানাতে চাও? বিষয়টি লিখে পাঠাও।' : 'কোন বিষয়ে স্লাইড/প্রেজেন্টেশন বানাতে চাও? বিষয়টি লিখে পাঠাও।')
         : (askInBengali ? 'কোন বিষয়ে পিডিএফ/ডকুমেন্ট বানাতে চাও? বিষয়টি লিখে পাঠাও।' : 'কোন বিষয়ে পিডিএফ/ডকুমেন্ট বানাতে চাও? বিষয়টি লিখে পাঠাও।');
       _setPendingClarifyState(intentPayload.intent, _clarifyOriginalPromptForThisTurn, topicQuestion);
-      if (typeof _rePinIntentCommandForClarify === 'function') _rePinIntentCommandForClarify(intentPayload.intent);
+      if (typeof _rePinIntentForClarify === 'function') _rePinIntentForClarify(intentPayload.intent);
       if (typeof appendClarifyMessageToUI === 'function') appendClarifyMessageToUI(topicQuestion, []);
       APP_STATE.isAIGenerating = false;
       document.getElementById('send-message-btn').disabled = false;
@@ -6509,7 +6472,7 @@ async function sendChatPromptToAI() {
       let placement = (intentPayload.pageNumbers && intentPayload.pageNumbers.length)
         ? { mode: 'pages', pages: intentPayload.pageNumbers.slice() }
         : _detectAddPlacement(_clarifyRawAnswer);
-      const docHasContent = typeof hasDocumentContentForAtCommands === 'function' ? hasDocumentContentForAtCommands() : true;
+      const docHasContent = typeof hasDocumentContent === 'function' ? hasDocumentContent() : true;
       if (!placement && docHasContent && !_hasAttachedFiles0()) {
         if (_isPendingClarifyContinuation) {
           placement = { mode: 'free' };
@@ -6519,7 +6482,7 @@ async function sendChatPromptToAI() {
           const bn = /[\u0980-\u09FF]/.test(_clarifyRawAnswer);
           const q = bn ? 'এটা কোথায় যোগ করতে চাও? একটি অপশন বেছে নাও।' : 'এটা কোথায় যোগ করতে চাও? একটি অপশন বেছে নাও।';
           _setPendingClarifyState('add', _clarifyOriginalPromptForThisTurn, q);
-          if (typeof _rePinIntentCommandForClarify === 'function') _rePinIntentCommandForClarify('add');
+          if (typeof _rePinIntentForClarify === 'function') _rePinIntentForClarify('add');
           appendAddPlacementClarifyToUI(q, Math.max(1, _getDocPageCount()), bn);
           APP_STATE.isAIGenerating = false;
           document.getElementById('send-message-btn').disabled = false;
@@ -6599,7 +6562,7 @@ async function sendChatPromptToAI() {
             _setPendingClarifyState('create_pdf',
               (_pdfPending && (_pdfPending.originalPrompt || _pdfPending.resolvedPrompt)) || _clarifyOriginalPromptForThisTurn,
               outlineResult.clarify.question, lang);
-            _rePinIntentCommandForClarify('create_pdf');
+            _rePinIntentForClarify('create_pdf');
             if (loadingElement && loadingElement.isConnected) loadingElement.remove();
             appendClarifyMessageToUI(outlineResult.clarify.question, outlineResult.clarify.options, outlineResult.clarify);
           } else if (outlineResult && outlineResult.outline) {
@@ -6613,7 +6576,7 @@ async function sendChatPromptToAI() {
                 || _getCreationConversationLanguage(intentPayload, _clarifyOriginalPromptForThisTurn),
               approveNow: false
             };
-            _rePinIntentCommandForClarify('create_pdf');
+            _rePinIntentForClarify('create_pdf');
             if (loadingElement && loadingElement.isConnected) loadingElement.remove();
             appendPDFOutlineToUI(outlineResult);
           } else if (!outlineResult || !outlineResult.aborted) {
@@ -6794,9 +6757,9 @@ async function sendChatPromptToAI() {
               return;
             }
             targetPages = pages;
-            const cmd = APP_STATE.selectedCommands.find(c => c.id === intentPayload.intent);
+            const cmd = APP_STATE.decisionOptions.find(c => c.id === intentPayload.intent);
             if (cmd) cmd.param = pages.join(' ');
-            if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+            if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
             intentPayload.editPages = pages;
           }
           const result = await handleRefineAction(promptText, intentPayload, pageContext, modelsUsed);
@@ -6846,8 +6809,8 @@ async function sendChatPromptToAI() {
         const deck = APP_STATE.slideDeck;
         if (!slideNumber || !deck || !Array.isArray(deck.slides) || !deck.slides[slideNumber - 1]) {
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'ওই Slide-টা আর edit করা যাবে না।');
-          APP_STATE.selectedCommands = APP_STATE.selectedCommands.filter(c => c.id === 'chat');
-          if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+          APP_STATE.decisionOptions = APP_STATE.decisionOptions.filter(c => c.id === 'chat');
+          if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
           APP_STATE.suppressDocumentAIChat = false;
           APP_STATE.isAIGenerating = false;
           document.getElementById('send-message-btn').disabled = false;
@@ -6890,15 +6853,15 @@ async function sendChatPromptToAI() {
       // Scoped to either every slide or just one, per intentPayload.bgEditTarget
       // ("all" or a 1-based slide number) — set by the "Same on all slides /
       // Different per slide" toolbar toggle at the moment the chip was pinned
-      // (see slide-studio.js:startCustomSlideBackgroundCommand).
+      // (see slide-studio.js:startCustomSlideBackground).
       if (intentPayload.intent === 'custom_background') {
         if (loadingElement && loadingElement.isConnected) loadingElement.remove();
         const bgTarget = intentPayload.bgEditTarget;
         const deck = APP_STATE.slideDeck;
         if (!bgTarget || !deck || !Array.isArray(deck.slides) || !deck.slides.length) {
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'Style করার মতো কোনো Slide deck নেই।');
-          APP_STATE.selectedCommands = APP_STATE.selectedCommands.filter(c => c.id === 'chat');
-          if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+          APP_STATE.decisionOptions = APP_STATE.decisionOptions.filter(c => c.id === 'chat');
+          if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
           APP_STATE.suppressDocumentAIChat = false;
           APP_STATE.isAIGenerating = false;
           document.getElementById('send-message-btn').disabled = false;
@@ -6980,7 +6943,7 @@ async function sendChatPromptToAI() {
           // but rendered as 4 fixed checkbox choices + "type my own" instead
           // of AI-authored option pills (see appendCategoryClarifyMessageToUI).
           _setPendingClarifyState('create_slides', _clarifyOriginalPromptForThisTurn, slideResult.clarifyCategory.question);
-          _rePinIntentCommandForClarify('create_slides');
+          _rePinIntentForClarify('create_slides');
           appendCategoryClarifyMessageToUI(slideResult.clarifyCategory.question, slideResult.clarifyCategory.categories);
         } else if (slideResult && slideResult.clarify) {
           // The AI needs one quick answer before it can generate — pin the
@@ -6988,7 +6951,7 @@ async function sendChatPromptToAI() {
           // one-shot command) so the next message stays scoped to THIS
           // request, and show the question as tappable options.
           _setPendingClarifyState('create_slides', _clarifyOriginalPromptForThisTurn, slideResult.clarify.question);
-          _rePinIntentCommandForClarify('create_slides');
+          _rePinIntentForClarify('create_slides');
           appendClarifyMessageToUI(slideResult.clarify.question, slideResult.clarify.options);
         } else if (slideResult && slideResult.outline) {
           // Outline is awaiting review (or a revision / failed-build retry).
@@ -6996,7 +6959,7 @@ async function sendChatPromptToAI() {
           // outline feedback, and keep the @Create Slides chip pinned so it
           // routes back into generateSlideDeckDirectMode().
           _clearPendingClarify();
-          _rePinIntentCommandForClarify('create_slides');
+          _rePinIntentForClarify('create_slides');
           appendSlideOutlineToUI(slideResult);
         } else if (slideResult && slideResult.ok) {
           _clearPendingClarify();
@@ -7093,7 +7056,7 @@ async function sendChatPromptToAI() {
           btn.disabled = true;
           btn.classList.add('clarify-option-selected');
           pending.approveNow = true;
-          _rePinIntentCommandForClarify('create_pdf');
+          _rePinIntentForClarify('create_pdf');
           const inputField = document.getElementById('chat-input-textarea');
           if (inputField) inputField.value = scopeTxt.input;
           if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
@@ -7332,7 +7295,7 @@ async function sendChatPromptToAI() {
                 clarifyRounds: Math.max(intentPayload._clarifyRounds || 0, _approvedSrc.clarifyRounds || 0)
               }
             });
-            _rePinIntentCommandForClarify('create_pdf');
+            _rePinIntentForClarify('create_pdf');
             appendClarifyMessageToUI(examResult.clarify.question, examResult.clarify.options, examResult.clarify);
           } else if (examResult && examResult.ok) {
             _clearPendingClarify();
@@ -7373,11 +7336,11 @@ async function sendChatPromptToAI() {
               approveNow: false
             };
             _clearPendingClarify();
-            _rePinIntentCommandForClarify('create_pdf');
+            _rePinIntentForClarify('create_pdf');
             appendExamOutlineToUI(revisionResult);
           } else if (revisionResult && revisionResult.clarify) {
             _setPendingClarifyState('create_pdf', pendingExamOutline.originalPrompt || pendingExamOutline.resolvedPrompt || promptText, revisionResult.clarify.question, pendingExamOutline.language);
-            _rePinIntentCommandForClarify('create_pdf');
+            _rePinIntentForClarify('create_pdf');
             appendClarifyMessageToUI(revisionResult.clarify.question, revisionResult.clarify.options, revisionResult.clarify);
           } else if (revisionResult && !revisionResult.aborted) {
             const reason = revisionResult.message || 'পরীক্ষার outline-এ অজানা ত্রুটি।';
@@ -7404,7 +7367,7 @@ async function sendChatPromptToAI() {
           _setPendingClarifyState('create_pdf', _clarifyOriginalPromptForThisTurn, outlineResult.clarify.question, outlineResult.language || _getCreationConversationLanguage(intentPayload, _clarifyOriginalPromptForThisTurn), {
             examAnswers: _mergeExamAnswers(_examAnswersFrom(_clarifyOriginalPromptForThisTurn), outlineResult.examAnswers, intentPayload.examAnswers)
           });
-          _rePinIntentCommandForClarify('create_pdf');
+          _rePinIntentForClarify('create_pdf');
           appendClarifyMessageToUI(outlineResult.clarify.question, outlineResult.clarify.options, outlineResult.clarify);
         } else if (outlineResult && outlineResult.outline) {
           _clearPendingClarify();
@@ -7419,7 +7382,7 @@ async function sendChatPromptToAI() {
             clarifyRounds: intentPayload._clarifyRounds || 0,
             approveNow: false
           };
-          _rePinIntentCommandForClarify('create_pdf');
+          _rePinIntentForClarify('create_pdf');
           appendExamOutlineToUI(outlineResult);
         } else if (outlineResult && !outlineResult.aborted) {
           const _examFailBn = _getCreationConversationLanguage(intentPayload, _clarifyOriginalPromptForThisTurn) === 'bn';
@@ -7470,7 +7433,7 @@ async function sendChatPromptToAI() {
         if (precomputedGenerationPlan && precomputedGenerationPlan.clarify) {
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();
           _setPendingClarifyState('create_pdf', _clarifyOriginalPromptForThisTurn, precomputedGenerationPlan.clarify.question);
-          _rePinIntentCommandForClarify('create_pdf');
+          _rePinIntentForClarify('create_pdf');
           appendClarifyMessageToUI(precomputedGenerationPlan.clarify.question, precomputedGenerationPlan.clarify.options);
           APP_STATE.suppressDocumentAIChat = false;
           APP_STATE.isAIGenerating = false;
@@ -7498,7 +7461,7 @@ async function sendChatPromptToAI() {
         if (directResult && directResult.clarify) {
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();
           _setPendingClarifyState('create_pdf', _clarifyOriginalPromptForThisTurn, directResult.clarify.question);
-          _rePinIntentCommandForClarify('create_pdf');
+          _rePinIntentForClarify('create_pdf');
           appendClarifyMessageToUI(directResult.clarify.question, directResult.clarify.options);
           APP_STATE.suppressDocumentAIChat = false;
           APP_STATE.isAIGenerating = false;
@@ -7536,7 +7499,7 @@ async function sendChatPromptToAI() {
         if (directSuccess && directSuccess.clarify) {
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();
           _setPendingClarifyState('create_pdf', _clarifyOriginalPromptForThisTurn, directSuccess.clarify.question);
-          _rePinIntentCommandForClarify('create_pdf');
+          _rePinIntentForClarify('create_pdf');
           appendClarifyMessageToUI(directSuccess.clarify.question, directSuccess.clarify.options);
           APP_STATE.suppressDocumentAIChat = false;
           APP_STATE.isAIGenerating = false;
@@ -7577,7 +7540,7 @@ async function sendChatPromptToAI() {
         if (success && success.clarify) {
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();
           _setPendingClarifyState('create_pdf', _clarifyOriginalPromptForThisTurn, success.clarify.question);
-          _rePinIntentCommandForClarify('create_pdf');
+          _rePinIntentForClarify('create_pdf');
           appendClarifyMessageToUI(success.clarify.question, success.clarify.options);
           APP_STATE.suppressDocumentAIChat = false;
           APP_STATE.isAIGenerating = false;
@@ -7618,7 +7581,7 @@ async function sendChatPromptToAI() {
       const systemPrompt =
         `You are an AI Document Assistant. MODE: ${isMonochromeMode ? 'MONOCHROME' : 'COLORFUL'}.\n${typeof buildSharedRules === 'function' ? buildSharedRules(isMonochromeMode, outputLanguageSingle || 'en', { needs: _computePromptNeeds(promptText, { stage: 'write' }) }) : ''}${strategyContextSingle}\n` +
         `CRITICAL INSTRUCTION FOR FLOWCHARTS: NEVER EVER create decision branches with "Yes" / "No" labels or coding logic. Generate simple step-by-step process flow.\n` +
-        `JSON STRUCTURE OPTIONS:\n1. Append (Add to end): {"action": "append_content", "html_content": "...", "chat_summary": "..."}\n2. Update Specific Section: {"action": "update_section", "target_heading": "Exact Heading from Canvas", "new_html": "...", "chat_summary": "..."}\n3. Prepend (Add to top): {"action": "prepend_content", "html_content": "...", "chat_summary": "..."}\n4. Replace ALL: {"action": "replace_all", "html_content": "...", "chat_summary": "..."}\n5. Update ONE specific page: {"action": "update_page", "page_number": <integer>, "new_html": "...", "chat_summary": "..."}\n6. Update MULTIPLE pages: {"action": "update_pages", "updates": [{"page_number": 1, "new_html": "..."}], "chat_summary": "..."}\n7. Just reply: {"action": "chat_reply", "message": "..."}\n${intentPayload.intent === 'create_pdf' ? `8. Ask ONE clarifying question with tick-style options INSTEAD of generating — use ONLY if the topic itself is missing or two completely different documents are equally likely. Otherwise generate directly with sensible defaults (audience=student, depth=normal); do not ask about audience/depth/tone/scope: {"action": "clarify", "question": "one short specific question", "options": ["short option A", "short option B", "short option C"]} — "options" is 2 to 5 short concrete phrases (not full sentences); do NOT add a "write my own"/"other" option yourself, the app adds that automatically. If this message already answers the ambiguity (including a prior clarifying question's answer folded into this request), generate the document directly instead.\n` : ''}${headingWarningSingle}${typeof buildAtCommandInstructionText === 'function' ? buildAtCommandInstructionText(intentPayload) : ''}`;
+        `JSON STRUCTURE OPTIONS:\n1. Append (Add to end): {"action": "append_content", "html_content": "...", "chat_summary": "..."}\n2. Update Specific Section: {"action": "update_section", "target_heading": "Exact Heading from Canvas", "new_html": "...", "chat_summary": "..."}\n3. Prepend (Add to top): {"action": "prepend_content", "html_content": "...", "chat_summary": "..."}\n4. Replace ALL: {"action": "replace_all", "html_content": "...", "chat_summary": "..."}\n5. Update ONE specific page: {"action": "update_page", "page_number": <integer>, "new_html": "...", "chat_summary": "..."}\n6. Update MULTIPLE pages: {"action": "update_pages", "updates": [{"page_number": 1, "new_html": "..."}], "chat_summary": "..."}\n7. Just reply: {"action": "chat_reply", "message": "..."}\n${intentPayload.intent === 'create_pdf' ? `8. Ask ONE clarifying question with tick-style options INSTEAD of generating — use ONLY if the topic itself is missing or two completely different documents are equally likely. Otherwise generate directly with sensible defaults (audience=student, depth=normal); do not ask about audience/depth/tone/scope: {"action": "clarify", "question": "one short specific question", "options": ["short option A", "short option B", "short option C"]} — "options" is 2 to 5 short concrete phrases (not full sentences); do NOT add a "write my own"/"other" option yourself, the app adds that automatically. If this message already answers the ambiguity (including a prior clarifying question's answer folded into this request), generate the document directly instead.\n` : ''}${headingWarningSingle}${typeof buildIntentInstructionText === 'function' ? buildIntentInstructionText(intentPayload) : ''}`;
 
       const apiMessagesArray = [{ role: 'system', content: systemPrompt }];
       if (shouldUseMemory) apiMessagesArray.push(...APP_STATE.chatHistory.slice(-6));
@@ -7693,7 +7656,7 @@ async function sendChatPromptToAI() {
         if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
         const clarifyOptions = Array.isArray(parsedJson.options) ? parsedJson.options.filter(o => typeof o === 'string' && o.trim()).slice(0, 5).map(o => o.trim()) : [];
         _setPendingClarifyState('create_pdf', _clarifyOriginalPromptForThisTurn, String(parsedJson.question).trim());
-        _rePinIntentCommandForClarify('create_pdf');
+        _rePinIntentForClarify('create_pdf');
         appendClarifyMessageToUI(String(parsedJson.question).trim(), clarifyOptions);
         APP_STATE.suppressDocumentAIChat = false;
         APP_STATE.isAIGenerating = false;
@@ -8021,12 +7984,6 @@ document.addEventListener('keydown', function(e) {
 
 // ===== HANDLE CHAT KEY PRESS =====
 function handleChatKeyPress(event) {
-  if (typeof AT_MENU_STATE !== 'undefined' && AT_MENU_STATE.open) {
-    if (event.key === 'ArrowDown') { event.preventDefault(); if (typeof moveAtCommandHighlight === 'function') moveAtCommandHighlight(1); return; }
-    if (event.key === 'ArrowUp') { event.preventDefault(); if (typeof moveAtCommandHighlight === 'function') moveAtCommandHighlight(-1); return; }
-    if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); if (typeof chooseHighlightedAtCommand === 'function') chooseHighlightedAtCommand(); return; }
-    if (event.key === 'Escape') { event.preventDefault(); if (typeof closeAtCommandMenu === 'function') closeAtCommandMenu(); return; }
-  }
   if (event.key === 'Enter' && !event.shiftKey) {
     if (typeof isTouchOnlyDevice === 'function' && isTouchOnlyDevice()) return;
     event.preventDefault();
@@ -8042,10 +7999,10 @@ function handleChatKeyPress(event) {
 window.handleChatFormSubmit = handleChatFormSubmit;
 window.triggerChatSend = triggerChatSend;
 window.sendChatPromptToAI = sendChatPromptToAI;
-window.isCopyStyleCommand = isCopyStyleCommand;
-window.handleCopyStyleCommand = handleCopyStyleCommand;
-window.handleCopyTextCommand = handleCopyTextCommand;
-window.isCopyTextCommandSelected = isCopyTextCommandSelected;
+window.isCopyStyleRequest = isCopyStyleRequest;
+window.handleCopyStyleFlow = handleCopyStyleFlow;
+window.handleCopyTextMode = handleCopyTextMode;
+window.isCopyTextModeSelected = isCopyTextModeSelected;
 window.handleChatKeyPress = handleChatKeyPress;
 window.appendChatMessageToUI = appendChatMessageToUI;
 window.convertTextToDocumentHTML = convertTextToDocumentHTML;

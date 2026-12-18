@@ -1463,8 +1463,7 @@ const TAB_MANAGER = {
 
     if (window.APP_STATE) window.APP_STATE.selectedPage = null;
     _resetTransientChatState();
-    if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
-    if (typeof closeAtCommandMenu === 'function') closeAtCommandMenu();
+    if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
     if (typeof forceRenderAllEquations === 'function') forceRenderAllEquations();
 
     if (typeof saveStateToLocalStorage === 'function') saveStateToLocalStorage();

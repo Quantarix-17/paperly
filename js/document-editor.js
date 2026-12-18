@@ -7049,7 +7049,6 @@ function choosePDFLanguageFormat(formatId) {
   if (typeof invalidatePDFPreviewCache === 'function') invalidatePDFPreviewCache();
   _refreshPdfPreviewIfVisible();
   if (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER._persist) TAB_MANAGER._persist();
-  if (typeof closeAtCommandMenu === 'function') closeAtCommandMenu();
   if (typeof displayToastNotification === 'function') displayToastNotification('✅ ভাষার ফরম্যাট চালু হলো');
 }
 
@@ -7093,7 +7092,6 @@ function choosePDFVisualFormat(formatId) {
   if (typeof invalidatePDFPreviewCache === 'function') invalidatePDFPreviewCache();
   _refreshPdfPreviewIfVisible();
   if (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER._persist) TAB_MANAGER._persist();
-  if (typeof closeAtCommandMenu === 'function') closeAtCommandMenu();
   if (typeof displayToastNotification === 'function') displayToastNotification('✅ ভিজ্যুয়াল ফরম্যাট চালু হলো');
 }
 
@@ -7103,7 +7101,6 @@ function choosePDFTextFormat(formatId) {
   if (typeof invalidatePDFPreviewCache === 'function') invalidatePDFPreviewCache();
   _refreshPdfPreviewIfVisible();
   if (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER._persist) TAB_MANAGER._persist();
-  if (typeof closeAtCommandMenu === 'function') closeAtCommandMenu();
   if (typeof displayToastNotification === 'function') displayToastNotification('✅ লেখার ফরম্যাট চালু হলো');
 }
 

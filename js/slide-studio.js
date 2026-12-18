@@ -4653,16 +4653,16 @@ async function generateSlideDeckDirectMode(promptText, fileContextString, models
 }
 
 // ============================================================
-// SPECIAL TEXT COMMAND: "copy" (Slides variant)
+// SPECIAL TEXT FLOW: "copy" (Slides variant)
 // ============================================================
-// Mirrors handleCopyStyleCommand() in app.js, but produces a slide deck
+// Mirrors handleCopyStyleFlow() in app.js, but produces a slide deck
 // instead of a document: takes the attached file(s) and restyles ALL of
 // their content into slides — nothing summarized, added, or omitted. Called
-// from app.js's handleCopyStyleCommand() when the @Create Slides chip is the
+// from app.js's handleCopyStyleFlow() when slide mode is the
 // active one at the moment "copy" is typed. attachedEntries/loadingElement/
 // sendBtn/inputField are passed in from there — this function owns the rest
 // of the flow (the actual AI call, the deck being applied, and cleanup).
-async function handleCopyToSlidesCommand(attachedEntries, loadingElement, sendBtn, inputField) {
+async function handleCopyToSlidesFlow(attachedEntries, loadingElement, sendBtn, inputField) {
   const modelsUsed = new Set();
   const autoBgMode = typeof getSlideAutoBackgroundMode === 'function' ? getSlideAutoBackgroundMode() : 'off';
 
@@ -4745,7 +4745,7 @@ async function handleCopyToSlidesCommand(attachedEntries, loadingElement, sendBt
     inputField.focus();
   }
 }
-window.handleCopyToSlidesCommand = handleCopyToSlidesCommand;
+window.handleCopyToSlidesFlow = handleCopyToSlidesFlow;
 
 // ===== TAB PERSISTENCE HOOK =====
 // An inserted image used to be stored twice (raw `visual` and the resolved
@@ -4810,19 +4810,18 @@ function persistSlideDeckToActiveTab(deck) {
 // ========================================================================
 // PER-SLIDE AI EDIT
 // ========================================================================
-function startSlideAIEditCommand(index) {
+function startSlideAIEdit(index) {
   const deck = APP_STATE.slideDeck;
   if (!deck || !Array.isArray(deck.slides) || !deck.slides[index]) return;
   if (!window.APP_STATE) return;
   goToSlide(index);
-  window.APP_STATE.selectedCommands = window.APP_STATE.selectedCommands.filter(c => c.id !== 'chat');
-  const slideNumber = index + 1;
+    const slideNumber = index + 1;
   const cmd = { id: 'edit_slide', category: 'intent', label: `Slide ${slideNumber} এডিট করো`, icon: 'edit' };
-  if (typeof attemptAddAtCommand === 'function') {
-    attemptAddAtCommand(cmd, String(slideNumber));
+  if (typeof setDecisionOption === 'function') {
+    setDecisionOption(cmd, String(slideNumber));
   } else {
-    window.APP_STATE.selectedCommands = [{ id: cmd.id, category: cmd.category, label: cmd.label, icon: cmd.icon, param: String(slideNumber), implicit: false }];
-    if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+    window.APP_STATE.decisionOptions = [{ id: cmd.id, category: cmd.category, label: cmd.label, icon: cmd.icon, param: String(slideNumber), implicit: false }];
+    if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
   }
   const ta = document.getElementById('chat-input-textarea');
   if (ta) { try { ta.focus(); } catch (_) { /* noop */ } }
@@ -5108,7 +5107,7 @@ function setCustomBgScope(isAll) {
   if (panel) panel.innerHTML = _renderBackgroundPickerSwatches(APP_STATE.slideDeck);
 }
 
-function startCustomSlideBackgroundCommand() {
+function startCustomSlideBackground() {
   const deck = APP_STATE.slideDeck;
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
     if (typeof displayToastNotification === 'function') displayToastNotification('আগে একটা Slide ডেক তৈরি করো।');
@@ -5117,18 +5116,18 @@ function startCustomSlideBackgroundCommand() {
   if (!window.APP_STATE) return;
 
   const target = _customBgScopeAll ? 'all' : String(_slideDeckCurrentIndex + 1);
-  window.APP_STATE.selectedCommands = window.APP_STATE.selectedCommands.filter(c => c.id !== 'chat' && c.id !== 'edit_slide');
+  window.APP_STATE.decisionOptions = window.APP_STATE.decisionOptions.filter(c => c.id !== 'chat' && c.id !== 'edit_slide');
   const cmd = {
     id: 'custom_background',
     category: 'intent',
     label: target === 'all' ? 'কাস্টম ব্যাকগ্রাউন্ড (সব Slide)' : `কাস্টম ব্যাকগ্রাউন্ড (Slide ${target})`,
     icon: 'background'
   };
-  if (typeof attemptAddAtCommand === 'function') {
-    attemptAddAtCommand(cmd, target);
+  if (typeof setDecisionOption === 'function') {
+    setDecisionOption(cmd, target);
   } else {
-    window.APP_STATE.selectedCommands = [{ id: cmd.id, category: cmd.category, label: cmd.label, icon: cmd.icon, param: target, implicit: false }];
-    if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+    window.APP_STATE.decisionOptions = [{ id: cmd.id, category: cmd.category, label: cmd.label, icon: cmd.icon, param: target, implicit: false }];
+    if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
   }
 
   _setSlideStudioPanel(null);
@@ -5464,7 +5463,7 @@ function renderSlideDeckPreview(deck) {
       <button type="button" class="slide-thumb-pencil" title="AI দিয়ে শুধু Slide ${i + 1} এডিট করো" aria-label="AI দিয়ে শুধু Slide ${i + 1} এডিট করো"
         style="width:32px;height:32px;min-width:32px;opacity:1;font-size:15px;display:inline-flex;align-items:center;justify-content:center;
         border-radius:12px;background:rgba(79,125,243,.16);color:#4f7df3;border:1.5px solid rgba(79,125,243,.5);cursor:pointer"
-        onmousedown="event.preventDefault()" onclick="event.stopPropagation(); startSlideAIEditCommand(${i})">${typeof getUIIcon === 'function' ? getUIIcon('pencilSlide') : ''}</button>
+        onmousedown="event.preventDefault()" onclick="event.stopPropagation(); startSlideAIEdit(${i})">${typeof getUIIcon === 'function' ? getUIIcon('pencilSlide') : ''}</button>
     </div>`;
   }).join('');
 
@@ -5606,7 +5605,7 @@ function _renderBackgroundPickerSwatches(deck) {
   const isCustomActive = currentBg === 'custom' && current && current.customBg;
   const customSwatchStyle = isCustomActive ? ` style="background:${current.customBg.css};"` : '';
   const customSwatch = `
-    <button type="button" class="slide-bg-swatch slide-bg-swatch-custom${isCustomActive ? ' active' : ''}"${customSwatchStyle} title="নিজের ভাষায় ব্যাকগ্রাউন্ডের বর্ণনা দাও — AI ডিজাইন করে দেবে" onclick="startCustomSlideBackgroundCommand()">
+    <button type="button" class="slide-bg-swatch slide-bg-swatch-custom${isCustomActive ? ' active' : ''}"${customSwatchStyle} title="নিজের ভাষায় ব্যাকগ্রাউন্ডের বর্ণনা দাও — AI ডিজাইন করে দেবে" onclick="startCustomSlideBackground()">
       <span class="slide-bg-swatch-label${isCustomActive && current.customBg.dark ? ' light-text' : ''}">${typeof getUIIcon === 'function' ? getUIIcon('beautify') : ''}${isCustomActive ? _escSlideHtml(current.customBg.label) : 'কাস্টম…'}</span>
     </button>`;
   return `
@@ -8813,9 +8812,9 @@ window.setSlideAutoBackgroundEnabled = function (enabled) { return setSlideAutoB
 window.toggleSlideAutoBackground = toggleSlideAutoBackground;
 window.cycleSlideAutoBackgroundMode = cycleSlideAutoBackgroundMode;
 window.setCustomBgScope = setCustomBgScope;
-window.startCustomSlideBackgroundCommand = startCustomSlideBackgroundCommand;
+window.startCustomSlideBackground = startCustomSlideBackground;
 window.applyCustomSlideBackgroundViaAI = applyCustomSlideBackgroundViaAI;
-window.startSlideAIEditCommand = startSlideAIEditCommand;
+window.startSlideAIEdit = startSlideAIEdit;
 window.editSingleSlideViaAI = editSingleSlideViaAI;
 window.triggerSlideImageUpload = triggerSlideImageUpload;
 window.handleSlideImageFileSelected = handleSlideImageFileSelected;

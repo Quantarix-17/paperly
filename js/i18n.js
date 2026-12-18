@@ -282,7 +282,7 @@
     'এখনো কোনো model যোগ করা হয়নি।': 'No model added yet.',
     'দিয়ে একটা যোগ করো।': 'to add one.',
     'আনা যায়নি:': 'Could not import:',
-    // command menu (@ menu) labels & hints
+    // action labels & hints
     'কাজ': 'Action', 'ছবি': 'Image', 'ডিজাইন': 'Design',
     'সবকিছু': 'Everything', 'সমীকরণ': 'Equations', 'আধুনিক': 'Modern',
     'একাডেমিক': 'Academic', 'ফরম্যাট': 'Format', 'সংক্ষেপে': 'Brief',
@@ -728,7 +728,7 @@
   // Chrome roots whose text + attributes may be translated.
   var ROOTS = [
     '#topbar', '#mobile-nav-bar', '#chat-empty-state', '#chat-form',
-    '#at-command-menu', '#at-command-chips', '#paperly-quick-actions',
+    '#paperly-quick-actions',
     '#preview-tabs', '#preview-tabs-desktop', '#editor-toolbar',
     '#mobile-back-to-chat-btn', '.slide-empty-state', '#pdf-preview-loading',
     '#global-progress-overlay', '#toast-notification', '#export-menu-panel',

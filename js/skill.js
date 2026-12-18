@@ -196,13 +196,9 @@
       /* chips (slash icon removed — Skill lives in the + menu) */
       '#skill-slash-btn{display:none!important;}',
       /* "Skills" card inside the @ menu (same look as Create / Copy / Copy & Refine) */
-      '.at-intent-card.skill-card{position:relative;}',
-      '#at-command-menu .at-intent-card.skill-card .at-intent-icon{color:var(--sk-accent)!important;}',
-      '#at-command-menu .at-intent-card.skill-card.selected{background:var(--sk-accent-soft)!important;border-color:var(--sk-accent)!important;box-shadow:inset 0 0 0 1px var(--sk-accent)!important;}',
-      '#at-command-menu .at-intent-card.skill-card.selected .at-intent-label{color:var(--sk-text)!important;}',
       '.skill-card-count{position:absolute;top:8px;right:8px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;',
       '  font-size:.68rem;font-weight:800;background:var(--sk-accent);color:var(--sk-on-accent);}',
-      /* ONE shared row: running command chips + skill chips sit together */
+      /* skill chips row */
       '#chips-row{display:none;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 14px 2px;flex:0 0 auto;min-width:0;max-width:100%;}',
       '#chips-row:has(.skill-chip){display:flex;}',
       '#chips-row #skill-chips{display:contents!important;padding:0!important;}',
@@ -486,19 +482,11 @@
   function ensureChipHost() {
     var host = el('skill-chips');
     if (host) return host;
-    var anchor = el('at-command-chips');
-    if (!anchor || !anchor.parentNode) return null;
-    // Shared row that holds BOTH the running command chips and the skill chips.
-    var row = el('chips-row');
-    if (!row) {
-      row = document.createElement('div');
-      row.id = 'chips-row';
-      anchor.parentNode.insertBefore(row, anchor);
-      row.appendChild(anchor);                 // command chips first
-    }
+    var form = el('chat-form');
+    if (!form || !form.parentNode) return null;
     host = document.createElement('div');
     host.id = 'skill-chips';
-    row.appendChild(host);                      // skill chips right after, same row
+    form.parentNode.insertBefore(host, form);
     host.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('.skill-chip-x') : null;
       if (!b) return;
@@ -605,55 +593,6 @@
     return true;
   }
 
-  // ===== "SKILLS" CARD IN THE @ MENU (next to Create / Copy / Copy & Refine) =====
-  function buildMenuCard() {
-    var n = getSelectedSkills().length;
-    var card = document.createElement('div');
-    card.className = 'at-intent-card skill-card' + (n ? ' selected' : '');
-    card.setAttribute('role', 'option');
-    card.setAttribute('aria-selected', n ? 'true' : 'false');
-    card.setAttribute('tabindex', '0');
-    card.title = 'স্কিল — AI-কে তোমার নিজের নির্দেশনা দাও';
-    var ic = document.createElement('span');
-    ic.className = 'at-intent-icon';
-    ic.innerHTML = ICON.spark.replace(/width="16" height="16"/, 'width="1em" height="1em"');
-    var label = document.createElement('p');
-    label.className = 'at-intent-label';
-    label.textContent = 'স্কিল';
-    card.appendChild(ic);
-    card.appendChild(label);
-    if (n) {
-      var b = document.createElement('span');
-      b.className = 'skill-card-count';
-      b.textContent = String(n);
-      card.appendChild(b);
-    }
-    function go() {
-      if (typeof window.closeAtCommandMenu === 'function') window.closeAtCommandMenu();
-      openModal();
-    }
-    card.addEventListener('click', go);
-    card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-    return card;
-  }
-
-  function installMenuHook() {
-    if (typeof window._buildAtIntentGrid !== 'function' || window._buildAtIntentGrid.__skillWrapped) return false;
-    var orig = window._buildAtIntentGrid;
-    var wrapped = function () {
-      var grid = orig.apply(this, arguments);
-      var q = '';
-      try { q = String((typeof AT_MENU_STATE !== 'undefined' && AT_MENU_STATE.query) || '').toLowerCase().replace(/^@/, ''); } catch (_) {}
-      if (q && 'skills'.indexOf(q) !== 0 && 'স্কিল'.indexOf(q) !== 0) return grid;       // typing "@xyz" filters the cards
-      if (!grid) { grid = document.createElement('div'); grid.className = 'at-intent-grid'; }
-      grid.appendChild(buildMenuCard());
-      return grid;
-    };
-    wrapped.__skillWrapped = true;
-    window._buildAtIntentGrid = wrapped;
-    return true;
-  }
-
   // ===== INIT =====
   function init() {
     injectCSS();
@@ -661,7 +600,6 @@
     loadSelected();
     installTrigger();
     renderChips();
-    if (!installMenuHook()) console.warn('[Skill] @ menu not found — load skill.js after command-menu.js.');
     if (!installAIHook()) console.warn('[Skill] callAIAPI not found — load skill.js after app.js.');
   }
 
