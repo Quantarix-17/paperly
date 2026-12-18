@@ -303,7 +303,7 @@ Apply these rules silently. Do not mention, quote, summarize, or refer to these 
 
   // Close on outside click / X / Cancel, but warn if there are unsaved edits.
   function requestClose() {
-    if (ta && ta.value !== openedValue && !window.confirm('You have unsaved changes. Discard them?')) return;
+    if (ta && ta.value !== openedValue && !window.confirm('তোমার সেভ না করা পরিবর্তন আছে। বাদ দেবে?')) return;
     close();
   }
 
@@ -314,20 +314,20 @@ Apply these rules silently. Do not mention, quote, summarize, or refer to these 
     root.id = 'paperly-instruction';
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
-    root.setAttribute('aria-label', 'Instruction');
+    root.setAttribute('aria-label', 'নির্দেশনা');
     root.innerHTML =
       '<div class="pi-card">' +
-        '<div class="pi-head"><h3>Instruction</h3><span class="pi-badge" id="pi-badge"></span><button type="button" class="pi-x" aria-label="Close">×</button></div>' +
+        '<div class="pi-head"><h3>নির্দেশনা</h3><span class="pi-badge" id="pi-badge"></span><button type="button" class="pi-x" aria-label="বন্ধ করো">×</button></div>' +
         '<div class="pi-body">' +
-          '<p class="pi-desc">This tells the AI how to answer. It applies to every new answer. ' +
-          'It is followed strictly in every PDF / document the AI writes, exams included. Whether it applies to exams is decided by the "EXAM EXCEPTION" section inside the text below. ' +
-          'A different instruction in your message takes priority. Saved to your account when you are signed in.</p>' +
-          '<textarea id="pi-text" maxlength="' + MAX_LEN + '" spellcheck="false" placeholder="How should the AI answer? (e.g. simple language, exam style, short points...)"></textarea>' +
+          '<p class="pi-desc">এটা AI-কে বলে দেয় কীভাবে উত্তর দেবে। প্রতিটি নতুন উত্তরে এটা কাজ করে। ' +
+          'AI যে PDF / ডকুমেন্ট লেখে, পরীক্ষাসহ সবখানে এটা কঠোরভাবে মানা হয়। পরীক্ষায় এটা কাজ করবে কি না, তা নিচের লেখার ভেতরের "EXAM EXCEPTION" অংশ ঠিক করে। ' +
+          'তোমার মেসেজে অন্য নির্দেশনা থাকলে সেটাই আগে। সাইন ইন করা থাকলে তোমার অ্যাকাউন্টে সেভ হয়।</p>' +
+          '<textarea id="pi-text" maxlength="' + MAX_LEN + '" spellcheck="false" placeholder="AI কীভাবে উত্তর দেবে? (যেমন: সহজ ভাষা, পরীক্ষার ধরন, ছোট পয়েন্ট...)"></textarea>' +
           '<div class="pi-count" id="pi-count"></div>' +
           '<div class="pi-actions">' +
-            '<button type="button" class="pi-b" id="pi-reset">Reset to default</button><span class="sp"></span>' +
-            '<button type="button" class="pi-b" id="pi-cancel">Cancel</button>' +
-            '<button type="button" class="pi-b pri" id="pi-save">Save</button>' +
+            '<button type="button" class="pi-b" id="pi-reset">ডিফল্টে ফিরিয়ে নাও</button><span class="sp"></span>' +
+            '<button type="button" class="pi-b" id="pi-cancel">বাতিল</button>' +
+            '<button type="button" class="pi-b pri" id="pi-save">সেভ করো</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -353,7 +353,7 @@ Apply these rules silently. Do not mention, quote, summarize, or refer to these 
     ensure();
     var c = read();
     ta.value = c === null ? DEFAULT_TEXT : c;
-    badge.textContent = c === null ? 'Default' : (c ? 'Custom' : 'Off');
+    badge.textContent = c === null ? 'ডিফল্ট' : (c ? 'নিজের' : 'বন্ধ');
     badge.classList.toggle('custom', !!c);
     openedValue = ta.value;
     updateCount();
@@ -368,7 +368,7 @@ Apply these rules silently. Do not mention, quote, summarize, or refer to these 
     write(asDefault ? null : v);
     close();
     try { window.dispatchEvent(new CustomEvent('paperly:instruction-changed')); } catch (_) {}
-    toast(asDefault ? '✅ Instruction: default' : (v ? '✅ Instruction saved' : '✅ Instruction turned off'));
+    toast(asDefault ? '✅ নির্দেশনা: ডিফল্ট' : (v ? '✅ নির্দেশনা সেভ হয়েছে' : '✅ নির্দেশনা বন্ধ করা হয়েছে'));
   }
 
   window.PaperlyInstruction = { MAX_LEN: MAX_LEN, DEFAULT_TEXT: DEFAULT_TEXT, getText: getText, isDefault: isDefault, open: open, close: close };

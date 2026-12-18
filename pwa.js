@@ -84,7 +84,7 @@
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
       deferredPrompt = e;
-      var btn = makeInstallBtn('Install App', function () {
+      var btn = makeInstallBtn('App Install করো', function () {
         btn.remove();
         deferredPrompt.prompt();
         deferredPrompt.userChoice.finally(function () { deferredPrompt = null; });
@@ -100,7 +100,7 @@
     try { seen = !!localStorage.getItem('pwaIosHintSeen'); } catch (_) {}
     if (isIOS && !seen) {
       window.addEventListener('load', function () {
-        var b = makeInstallBtn('Share → Add to Home Screen', function () {
+        var b = makeInstallBtn('Share → Home Screen-এ যোগ করো', function () {
           try { localStorage.setItem('pwaIosHintSeen', '1'); } catch (_) {}
           b.remove();
         });
@@ -163,10 +163,10 @@
           '<path d="M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8a15 15 0 0 0-8-3.7M5 12.9a10 10 0 0 1 3.3-2M19 12.9a10 10 0 0 0-4.6-2.6M8.5 16.4a5 5 0 0 1 7 0"/>' +
           '<circle cx="12" cy="20" r="1" fill="currentColor"/><path d="M3 3l18 18"/></svg>' +
         '</div>' +
-        '<h2 id="po-title">No Internet Connection</h2>' +
-        '<p>Paper<span class="brand-l">L</span>y needs an internet connection to generate documents and slides. Please check your network and try again.</p>' +
-        '<button type="button" class="po-btn" id="po-retry">Try Again</button>' +
-        '<button type="button" class="po-sub" id="po-dismiss">Continue Offline</button>' +
+        '<h2 id="po-title">Internet Connection নেই</h2>' +
+        '<p>ডকুমেন্ট আর Slide তৈরি করতে Paper<span class="brand-l">L</span>y-এর internet connection দরকার। তোমার network দেখে আবার চেষ্টা করো।</p>' +
+        '<button type="button" class="po-btn" id="po-retry">আবার চেষ্টা করো</button>' +
+        '<button type="button" class="po-sub" id="po-dismiss">Offline-এই চালিয়ে যাও</button>' +
         '<div class="po-status" id="po-status" aria-live="polite"></div>' +
       '</div>';
     document.body.appendChild(modal);
@@ -191,7 +191,7 @@
     if (!t) {
       t = document.createElement('div');
       t.id = 'paperly-online-toast';
-      t.textContent = 'You\'re back online';
+      t.textContent = 'তুমি আবার online এসেছো';
       document.body.appendChild(t);
     }
     void t.offsetWidth;
@@ -215,13 +215,13 @@
     var btn = document.getElementById('po-retry');
     var status = document.getElementById('po-status');
     btn.disabled = true;
-    btn.textContent = 'Checking…';
+    btn.textContent = 'দেখা হচ্ছে…';
     status.textContent = '';
     pingInternet().then(function (ok) {
       btn.disabled = false;
-      btn.textContent = 'Try Again';
+      btn.textContent = 'আবার চেষ্টা করো';
       if (ok) { goOnline(); }
-      else { status.textContent = 'Still offline. Please check your connection.'; }
+      else { status.textContent = 'এখনও offline আছো। তোমার connection-টা দেখো।'; }
     });
   }
 

@@ -325,7 +325,7 @@ function _perfProgress(done, total) {
   _perfLastProgress = now;
   try {
     if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) {
-      ProgressUI.setLabel(`Laying out pages… ${Math.min(99, Math.round((done / total) * 100))}%`);
+      ProgressUI.setLabel(`পেজ সাজানো হচ্ছে… ${Math.min(99, Math.round((done / total) * 100))}%`);
     }
   } catch (_) { /* cosmetic only */ }
 }
@@ -1152,7 +1152,9 @@ function pageHasContent(page) {
   const promptPhrases = [
     'start typing here',
     'or ask ai on the left to generate notes',
-    'ask ai to create...'
+    'ask ai to create...',
+    'এখানে লেখা শুরু করো',
+    'বাম পাশে ai-কে বলো'
   ];
   const coverJoined = _getCoverLines().join(' ');
   const placeholders = promptPhrases.concat([coverJoined]).map(_squashText).filter(Boolean);
@@ -1223,7 +1225,7 @@ function _removeTrailingEmptyPages() {
     updatePageFooters();
     const now = Date.now();
     if (now - _lastEmptyRemovalToastAt > 500 && typeof displayToastNotification === 'function') {
-      displayToastNotification(`🧹 Removed ${removedCount} empty page(s)`);
+      displayToastNotification(`🧹 ${removedCount}টা খালি পেজ সরানো হলো`);
       _lastEmptyRemovalToastAt = now;
     }
   }
@@ -1275,14 +1277,14 @@ const HISTORY = {
   async _undoImpl() {
     this._flushPendingSave();
     if (this.undoStack.length <= 1) {
-      if (typeof displayToastNotification === 'function') displayToastNotification("ℹ Nothing to undo.");
+      if (typeof displayToastNotification === 'function') displayToastNotification("ℹ আগের অবস্থায় ফেরার কিছু নেই।");
       return;
     }
     const currentState = this.undoStack.pop();
     this.redoStack.push(currentState);
     const previousState = this.undoStack[this.undoStack.length - 1];
     await setDocumentHTMLAndPaginate(previousState, false);
-    if (typeof displayToastNotification === 'function') displayToastNotification("↶ Undone");
+    if (typeof displayToastNotification === 'function') displayToastNotification("↶ আগের অবস্থায় ফেরানো হলো");
     if (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER.activeId) {
       TAB_MANAGER._persist();
     }
@@ -1290,13 +1292,13 @@ const HISTORY = {
 
   async _redoImpl() {
     if (this.redoStack.length === 0) {
-      if (typeof displayToastNotification === 'function') displayToastNotification("ℹ Nothing to redo.");
+      if (typeof displayToastNotification === 'function') displayToastNotification("ℹ আবার করার কিছু নেই।");
       return;
     }
     const nextState = this.redoStack.pop();
     this.undoStack.push(nextState);
     await setDocumentHTMLAndPaginate(nextState, false);
-    if (typeof displayToastNotification === 'function') displayToastNotification("↷ Redone");
+    if (typeof displayToastNotification === 'function') displayToastNotification("↷ আবার করা হলো");
     if (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER.activeId) {
       TAB_MANAGER._persist();
     }
@@ -1655,7 +1657,7 @@ async function setDocumentHTMLAndPaginate(rawHtml, triggerSave = true, force = f
       } catch (retryErr) {
         console.error('[setDocumentHTMLAndPaginate] retry also failed, keeping plain fallback:', retryErr);
         if (typeof displayToastNotification === 'function') {
-          displayToastNotification('⚠️ Page formatting had an issue. Your content is still shown below — refresh if it looks off.');
+          displayToastNotification('⚠️ পেজ সাজাতে সমস্যা হয়েছে। তোমার লেখা নিচে দেখানো হচ্ছে — অদ্ভুত লাগলে পেজটা রিফ্রেশ করো।');
         }
       } finally {
         _renderInFlight--;
@@ -1791,7 +1793,7 @@ async function _paginateDocumentHTMLCore(rawHtml, triggerSave = true) {
       const tab = TAB_MANAGER.getActive();
       if (tab) {
         const newName = TAB_MANAGER._getTabNameFromHtml(_getLeadingCanvasHTML());
-        if (newName && newName !== 'Untitled') {
+        if (newName && newName !== 'Untitled' && newName !== 'শিরোনামহীন') {
           tab.name = newName;
           TAB_MANAGER._persist();
           TAB_MANAGER.renderTabBar();
@@ -2666,7 +2668,7 @@ async function paginateDocumentCanvasAsync(rawHtml, triggerSave = true, force = 
       } catch (retryErr) {
         console.error('[paginateDocumentCanvasAsync] retry also failed, keeping plain fallback:', retryErr);
         if (typeof displayToastNotification === 'function') {
-          displayToastNotification('⚠️ Page formatting had an issue. Your content is still shown below — refresh if it looks off.');
+          displayToastNotification('⚠️ পেজ সাজাতে সমস্যা হয়েছে। তোমার লেখা নিচে দেখানো হচ্ছে — অদ্ভুত লাগলে পেজটা রিফ্রেশ করো।');
         }
       }
     }
@@ -2792,7 +2794,7 @@ async function _paginateDocumentCanvasAsyncCoreImpl(rawHtml, triggerSave, scratc
       const tab = TAB_MANAGER.getActive();
       if (tab) {
         const newName = TAB_MANAGER._getTabNameFromHtml(_getLeadingCanvasHTML());
-        if (newName && newName !== 'Untitled') {
+        if (newName && newName !== 'Untitled' && newName !== 'শিরোনামহীন') {
           tab.name = newName;
           TAB_MANAGER._persist();
           TAB_MANAGER.renderTabBar();
@@ -3602,7 +3604,7 @@ function getPageIndex(page) {
 function addPageAfterCurrent() {
   const currentPage = getSelectedPage();
   if (!currentPage) {
-    if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ No page selected.");
+    if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ কোনো পেজ বেছে নেওয়া হয়নি।");
     return;
   }
   HISTORY.saveState();
@@ -3615,7 +3617,7 @@ function addPageAfterCurrent() {
   sel.removeAllRanges();
   sel.addRange(range);
   updatePageFooters();
-  if (typeof displayToastNotification === 'function') displayToastNotification("✅ Page added after current page.");
+  if (typeof displayToastNotification === 'function') displayToastNotification("✅ বর্তমান পেজের পরে নতুন পেজ যোগ হলো।");
   HISTORY.saveState();
 }
 
@@ -3623,15 +3625,15 @@ function removeCurrentPage() {
   if (!docContainer) return;
   const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
   if (pages.length <= 1) {
-    if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ Cannot remove the only page.");
+    if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ একমাত্র পেজটা সরানো যাবে না।");
     return;
   }
   const currentPage = getSelectedPage();
   if (!currentPage) {
-    if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ No page selected to remove.");
+    if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ সরানোর জন্য কোনো পেজ বেছে নেওয়া হয়নি।");
     return;
   }
-  if (!confirm(`Remove page ${getPageIndex(currentPage) + 1}? You can undo this with Ctrl+Z.`)) return;
+  if (!confirm(`${getPageIndex(currentPage) + 1} নম্বর পেজটা সরাবে? Ctrl+Z চেপে ফিরিয়ে আনতে পারবে।`)) return;
   HISTORY.saveState();
   const index = getPageIndex(currentPage);
   const nextPage = pages[index + 1] || pages[index - 1];
@@ -3647,7 +3649,7 @@ function removeCurrentPage() {
   }
   updatePageFooters();
   _removeTrailingEmptyPages();
-  if (typeof displayToastNotification === 'function') displayToastNotification(`🗑️ Page ${index + 1} removed.`);
+  if (typeof displayToastNotification === 'function') displayToastNotification(`🗑️ ${index + 1} নম্বর পেজ সরানো হলো।`);
   HISTORY.saveState();
 }
 
@@ -3662,7 +3664,7 @@ async function paginateDocumentCanvas() {
   } else {
     await setDocumentHTMLAndPaginate(currentHTML, true, true);
   }
-  if (typeof displayToastNotification === 'function') displayToastNotification("📄 Document Paginated!");
+  if (typeof displayToastNotification === 'function') displayToastNotification("📄 ডকুমেন্ট পেজে সাজানো হলো!");
 }
 
 // ===== PROGRESSIVE PAGINATE =====
@@ -3676,11 +3678,11 @@ function _setPaginateCompactLevel(n) {
   if (paginateCompactLevel > 0) root.setAttribute('data-paginate-compact', String(paginateCompactLevel));
   else root.removeAttribute('data-paginate-compact');
   document.querySelectorAll('[data-paginate-btn]').forEach(b => {
-    b.textContent = paginateCompactLevel > 0 ? `Paginate ${paginateCompactLevel}/${PAGINATE_COMPACT_MAX}` : 'Paginate';
+    b.textContent = paginateCompactLevel > 0 ? `পেজ সাজাও ${paginateCompactLevel}/${PAGINATE_COMPACT_MAX}` : 'পেজ সাজাও';
     b.classList.toggle('paginate-active', paginateCompactLevel > 0);
     b.title = paginateCompactLevel >= PAGINATE_COMPACT_MAX
-      ? 'Maximum compaction reached'
-      : 'Click again to compact and polish the layout further';
+      ? 'সর্বোচ্চ সংকুচিত করা হয়ে গেছে'
+      : 'আরও সংকুচিত করে লেআউট গোছাতে আবার চাপ দাও';
   });
   document.querySelectorAll('[data-paginate-reset]').forEach(b => b.classList.toggle('show', paginateCompactLevel > 0));
 }
@@ -3784,7 +3786,7 @@ async function paginateDocumentProgressive() {
     if (typeof displayToastNotification === 'function') {
       const lvl = `${paginateCompactLevel}/${PAGINATE_COMPACT_MAX}`;
       displayToastNotification(wasMax
-        ? `📄 সর্বোচ্চ সংকুচিত (${lvl}) — ${after} পেজ। আগের অবস্থায় ফিরতে ↺ চাপুন`
+        ? `📄 সর্বোচ্চ সংকুচিত (${lvl}) — ${after} পেজ। আগের অবস্থায় ফিরতে ↺ চাপ দাও`
         : (after < before ? `📄 লেভেল ${lvl}: ${before} → ${after} পেজ` : `📄 লেভেল ${lvl}: ${after} পেজ, লেআউট আরও গোছানো হলো`));
     }
   } catch (err) {
@@ -3915,7 +3917,7 @@ function checkForDuplicateHeadings() {
     }
   }
   if (duplicates.length > 0) {
-    const msg = `⚠️ Possible duplicate section(s) detected: "${duplicates.slice(0, 3).join('", "')}"${duplicates.length > 3 ? ' and more' : ''} — please review.`;
+    const msg = `⚠️ একই নামের অংশ একাধিকবার থাকতে পারে: "${duplicates.slice(0, 3).join('", "')}"${duplicates.length > 3 ? ' আরও আছে' : ''} — একটু দেখে নাও।`;
     if (typeof displayToastNotification === 'function') displayToastNotification(msg);
   }
 }
@@ -4365,19 +4367,19 @@ Return ONLY the JSON array, no other text.`;
     if (applied > 0) {
       HISTORY.saveState();
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification(`✅ Fixed ${applied} page(s) with AI.`);
+        displayToastNotification(`✅ AI দিয়ে ${applied}টা পেজ ঠিক করা হলো।`);
       }
       return true;
     } else {
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification('⚠️ AI could not fix any broken pages.');
+        displayToastNotification('⚠️ AI কোনো নষ্ট পেজ ঠিক করতে পারল না।');
       }
       return false;
     }
   } catch (error) {
     console.error('fixBrokenPagesWithAI error:', error);
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification('Error fixing pages: ' + (error.message || 'unknown'));
+      displayToastNotification('পেজ ঠিক করতে সমস্যা: ' + (error.message || 'অজানা সমস্যা'));
     }
     return false;
   }
@@ -4387,11 +4389,11 @@ Return ONLY the JSON array, no other text.`;
 async function beautifyDocument(options = {}) {
   const currentFullHTML = typeof getCanvasSnapshotHTML === 'function' ? getCanvasSnapshotHTML() : '';
   if (!currentFullHTML) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('⚠️ Document is empty.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('⚠️ ডকুমেন্ট খালি।');
     return;
   }
   if (window.APP_STATE && window.APP_STATE.isAIGenerating && !options.allowDuringAIGeneration) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('⏳ Please wait for the current AI task to finish first.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('⏳ চলতি AI-এর কাজটা শেষ হওয়া পর্যন্ত একটু অপেক্ষা করো।');
     return;
   }
 
@@ -4430,7 +4432,7 @@ async function beautifyDocument(options = {}) {
   if (hasAIModel && brokenIndices.length > 0) {
     try {
       if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-        ProgressUI.show('Fixing broken pages...', `Detected ${brokenIndices.length} page(s) with rendering issues.`);
+        ProgressUI.show('নষ্ট পেজ ঠিক করা হচ্ছে...', `${brokenIndices.length}টা পেজে দেখানোর সমস্যা পাওয়া গেছে।`);
         ProgressUI.startAutoEstimate(8);
       }
       const fixed = await fixBrokenPagesWithAI(brokenIndices, modelsUsed);
@@ -4446,10 +4448,10 @@ async function beautifyDocument(options = {}) {
         if (typeof ProgressUI !== 'undefined' && ProgressUI.finish) ProgressUI.finish();
         setTimeout(() => { if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide(); }, 300);
         if (typeof displayToastNotification === 'function') {
-          displayToastNotification('✅ Fixed broken pages and applied local polish.');
+          displayToastNotification('✅ নষ্ট পেজ ঠিক করে নিজে নিজে গোছানো হলো।');
         }
         if (typeof appendChatMessageToUI === 'function') {
-          appendChatMessageToUI('ai', `✅ Fixed ${brokenIndices.length} page(s) with rendering issues and polished locally.`);
+          appendChatMessageToUI('ai', `✅ দেখানোর সমস্যাওয়ালা ${brokenIndices.length}টা পেজ ঠিক করে নিজে নিজে গোছানো হলো।`);
         }
         if (window.APP_STATE) window.APP_STATE.isAIGenerating = false;
         if (sendBtn) sendBtn.disabled = false;
@@ -4461,14 +4463,14 @@ async function beautifyDocument(options = {}) {
           if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
           if (typeof setDocumentHTMLAndPaginate === 'function') await setDocumentHTMLAndPaginate(localPolished, false);
           if (typeof displayToastNotification === 'function') {
-            displayToastNotification('✅ Applied local polish (AI fix failed).');
+            displayToastNotification('✅ নিজে নিজে গোছানো হলো (AI দিয়ে ঠিক করা যায়নি)।');
           }
           if (typeof appendChatMessageToUI === 'function') {
-            appendChatMessageToUI('ai', '⚠️ AI fix failed; applied local polish only.');
+            appendChatMessageToUI('ai', '⚠️ AI দিয়ে ঠিক করা যায়নি; শুধু নিজে নিজে গোছানো হলো।');
           }
         } else {
           if (typeof displayToastNotification === 'function') {
-            displayToastNotification('⚠️ No changes made – broken pages could not be fixed.');
+            displayToastNotification('⚠️ কোনো বদল হয়নি – নষ্ট পেজগুলো ঠিক করা যায়নি।');
           }
         }
         if (window.APP_STATE) window.APP_STATE.isAIGenerating = false;
@@ -4478,7 +4480,7 @@ async function beautifyDocument(options = {}) {
     } catch (brokenErr) {
       console.error('[beautifyDocument] broken-page repair failed:', brokenErr);
       if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
-      if (typeof displayToastNotification === 'function') displayToastNotification('⚠️ Could not repair pages. Please try again.');
+      if (typeof displayToastNotification === 'function') displayToastNotification('⚠️ পেজ ঠিক করা যায়নি। আবার চেষ্টা করো।');
     } finally {
       if (window.APP_STATE) window.APP_STATE.isAIGenerating = false;
       if (typeof sendBtn !== 'undefined' && sendBtn) sendBtn.disabled = false;
@@ -4489,7 +4491,7 @@ async function beautifyDocument(options = {}) {
   if (!hasAIModel) {
     try {
       if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-        ProgressUI.show('Beautifying…', 'Local formatting (no AI model configured)…');
+        ProgressUI.show('সাজানো হচ্ছে…', 'নিজে নিজে ফরম্যাট করা হচ্ছে (কোনো AI মডেল সেট করা নেই)…');
         ProgressUI.startAutoEstimate(3);
       }
       const polished = localBeautifyHTML(currentFullHTML) || currentFullHTML;
@@ -4498,20 +4500,20 @@ async function beautifyDocument(options = {}) {
         if (typeof setDocumentHTMLAndPaginate === 'function') await setDocumentHTMLAndPaginate(polished, false);
         if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
         if (typeof displayToastNotification === 'function') {
-          displayToastNotification('✅ Local beautify applied.');
+          displayToastNotification('✅ নিজে নিজে সাজানো হলো।');
         }
         if (typeof appendChatMessageToUI === 'function') {
-          appendChatMessageToUI('ai', '✅ Document polished locally.');
+          appendChatMessageToUI('ai', '✅ ডকুমেন্ট নিজে নিজে গোছানো হলো।');
         }
       } else {
         if (typeof displayToastNotification === 'function') {
-          displayToastNotification('ℹ Document already looks good.');
+          displayToastNotification('ℹ ডকুমেন্টটা এমনিতেই ভালো দেখাচ্ছে।');
         }
       }
     } catch (localErr) {
       if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification('Error Beautify failed: ' + (localErr && localErr.message ? localErr.message : 'unknown'));
+        displayToastNotification('সাজাতে সমস্যা: ' + (localErr && localErr.message ? localErr.message : 'অজানা সমস্যা'));
       }
     } finally {
       if (window.APP_STATE) window.APP_STATE.isAIGenerating = false;
@@ -4532,19 +4534,19 @@ async function beautifyDocument(options = {}) {
     if (window.APP_STATE) window.APP_STATE.isAIGenerating = false;
     if (sendBtn) sendBtn.disabled = false;
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification('Error Beautify failed: ' + (prepErr && prepErr.message ? prepErr.message : 'unknown'));
+      displayToastNotification('সাজাতে সমস্যা: ' + (prepErr && prepErr.message ? prepErr.message : 'অজানা সমস্যা'));
     }
     return;
   }
 
   if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-    ProgressUI.show('Beautifying…', 'Single-pass full-document formatting…');
+    ProgressUI.show('সাজানো হচ্ছে…', 'একবারে পুরো ডকুমেন্ট ফরম্যাট করা হচ্ছে…');
     ProgressUI.startAutoEstimate(18);
   }
 
   try {
-    if (requestSessionId !== window.APP_STATE?.activeSessionId) throw new Error('Beautify session changed.');
-    if (typeof callAIAPI !== 'function') throw new Error('AI API unavailable');
+    if (requestSessionId !== window.APP_STATE?.activeSessionId) throw new Error('সাজানোর সময় ডকুমেন্ট বদলে গেছে।');
+    if (typeof callAIAPI !== 'function') throw new Error('AI API পাওয়া যাচ্ছে না');
 
     const systemPrompt =
       `You are a Document Beautification AI. MODE: ${isMonochromeMode ? 'MONOCHROME' : 'COLORFUL'}.\n` +
@@ -4561,15 +4563,15 @@ async function beautifyDocument(options = {}) {
       { role: 'user', content: `Beautify the full document below. Preserve every element. Return complete html_content in one shot.\n\n${source}` }
     ], { forceJson: true, modelsUsedSet: modelsUsed, maxTokens });
 
-    if (requestSessionId !== window.APP_STATE?.activeSessionId) throw new Error('Beautify session changed.');
-    if (!result) throw new Error('Empty AI response');
+    if (requestSessionId !== window.APP_STATE?.activeSessionId) throw new Error('সাজানোর সময় ডকুমেন্ট বদলে গেছে।');
+    if (!result) throw new Error('AI খালি উত্তর দিয়েছে');
 
     let html = extractBeautifyHtmlFromAIResponse(result.content);
 
     if (result.finishReason === 'length' && html && typeof generateHtmlContentWithAutoContinue === 'function') {
       try {
         if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) {
-          ProgressUI.setLabel('Beautifying… continuing long output…');
+          ProgressUI.setLabel('সাজানো হচ্ছে… লম্বা লেখার বাকিটা আসছে…');
         }
         html = await generateHtmlContentWithAutoContinue(
           'Continue beautifying the remaining HTML. Output only the continuation of html_content (valid HTML fragment). Do not repeat already returned content. Keep all facts and structure.',
@@ -4596,20 +4598,20 @@ async function beautifyDocument(options = {}) {
     if (usedLocal) {
       await applyResult(
         safeHtml,
-        '✅ Beautify applied (local polish — AI output was incomplete).',
-        `✅ Document polished locally after AI safety check.${modelNames.length ? ' Models tried: ' + modelNames.join(', ') : ''}`
+        '✅ সাজানো হলো (নিজে নিজে গোছানো — AI-এর উত্তর অসম্পূর্ণ ছিল)।',
+        `✅ AI-এর নিরাপত্তা যাচাইয়ের পর ডকুমেন্ট নিজে নিজে গোছানো হলো।${modelNames.length ? ' যেসব মডেল চেষ্টা করা হয়েছে: ' + modelNames.join(', ') : ''}`
       );
     } else {
       await applyResult(
         safeHtml,
-        '✅ Beautify completed successfully!',
-        `✅ Document beautified${modelNames.length ? ' using ' + modelNames.join(', ') : ''}.`
+        '✅ সাজানো শেষ!',
+        `✅ ডকুমেন্ট সাজানো হলো${modelNames.length ? ' — ব্যবহৃত মডেল: ' + modelNames.join(', ') : ''}।`
       );
     }
   } catch (error) {
     if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
-    if (error && error.message === 'Beautify session changed.') {
-      if (typeof displayToastNotification === 'function') displayToastNotification('ℹ️ Beautify cancelled (document changed).');
+    if (error && error.message === 'সাজানোর সময় ডকুমেন্ট বদলে গেছে।') {
+      if (typeof displayToastNotification === 'function') displayToastNotification('ℹ️ সাজানো বাতিল হলো (ডকুমেন্ট বদলে গেছে)।');
       return;
     }
     try {
@@ -4618,17 +4620,17 @@ async function beautifyDocument(options = {}) {
       if (typeof setDocumentHTMLAndPaginate === 'function') await setDocumentHTMLAndPaginate(polished, false);
       if (typeof scheduleEquationRecovery === 'function') scheduleEquationRecovery(200);
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification('Beautify AI failed — applied local formatting instead.');
+        displayToastNotification('AI দিয়ে সাজানো যায়নি — তার বদলে নিজে নিজে ফরম্যাট করা হলো।');
       }
       if (typeof appendChatMessageToUI === 'function') {
-        appendChatMessageToUI('error', `⚠️ Beautify AI failed: ${error.message}. Local polish applied.`);
+        appendChatMessageToUI('error', `⚠️ AI দিয়ে সাজানো যায়নি: ${error.message}। নিজে নিজে গোছানো হলো।`);
       }
     } catch (e2) {
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification('Error Beautify failed: ' + error.message + ' — original content kept.');
+        displayToastNotification('সাজাতে সমস্যা: ' + error.message + ' — আসল লেখা আগের মতোই আছে।');
       }
       if (typeof appendChatMessageToUI === 'function') {
-        appendChatMessageToUI('error', `⚠️ Beautify failed: ${error.message}`);
+        appendChatMessageToUI('error', `⚠️ সাজানো যায়নি: ${error.message}`);
       }
       if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
       if (typeof setDocumentHTMLAndPaginate === 'function') await setDocumentHTMLAndPaginate(currentFullHTML, false);
@@ -4678,7 +4680,7 @@ async function handleDiagramEditOrRefine(promptText, intentPayload, pageContext,
     }
     HISTORY.saveState();
     if (!(await replaceExistingDiagramBlock(target.element, wrapperHTML))) return { handled: false };
-    return { handled: true, summary: parsed.chat_summary || (recreate ? 'New diagram created successfully.' : 'Diagram updated successfully.') };
+    return { handled: true, summary: parsed.chat_summary || (recreate ? 'নতুন চিত্র তৈরি হয়েছে।' : 'চিত্র আপডেট হয়েছে।') };
   } catch (e) {
     console.warn('[Diagram Edit] specialized flow failed:', e);
     return { handled: false };
@@ -5244,7 +5246,7 @@ function choosePDFLanguageFormat(formatId) {
   _refreshPdfPreviewIfVisible();
   if (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER._persist) TAB_MANAGER._persist();
   if (typeof closeAtCommandMenu === 'function') closeAtCommandMenu();
-  if (typeof displayToastNotification === 'function') displayToastNotification('✅ Language format applied');
+  if (typeof displayToastNotification === 'function') displayToastNotification('✅ ভাষার ফরম্যাট চালু হলো');
 }
 
 function applyPDFVisualFormat(formatId) {
@@ -5288,7 +5290,7 @@ function choosePDFVisualFormat(formatId) {
   _refreshPdfPreviewIfVisible();
   if (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER._persist) TAB_MANAGER._persist();
   if (typeof closeAtCommandMenu === 'function') closeAtCommandMenu();
-  if (typeof displayToastNotification === 'function') displayToastNotification('✅ Visual format applied');
+  if (typeof displayToastNotification === 'function') displayToastNotification('✅ ভিজ্যুয়াল ফরম্যাট চালু হলো');
 }
 
 function choosePDFTextFormat(formatId) {
@@ -5298,7 +5300,7 @@ function choosePDFTextFormat(formatId) {
   _refreshPdfPreviewIfVisible();
   if (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER._persist) TAB_MANAGER._persist();
   if (typeof closeAtCommandMenu === 'function') closeAtCommandMenu();
-  if (typeof displayToastNotification === 'function') displayToastNotification('✅ Text format applied');
+  if (typeof displayToastNotification === 'function') displayToastNotification('✅ লেখার ফরম্যাট চালু হলো');
 }
 
 // ============================================================

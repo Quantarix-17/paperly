@@ -17,16 +17,16 @@ function _loadScriptOnce(src, test) {
     const existing = document.querySelector(`script[data-pdf-lib-src="${src}"]`);
     if (existing && existing.dataset.failed) { existing.remove(); }
     else if (existing) {
-      existing.addEventListener('load', () => test() ? resolve(true) : reject(new Error('PDF library loaded but global is unavailable.')), { once: true });
-      existing.addEventListener('error', () => reject(new Error('Unable to load PDF library.')), { once: true });
+      existing.addEventListener('load', () => test() ? resolve(true) : reject(new Error('PDF library লোড হয়েছে, কিন্তু ব্যবহার করা যাচ্ছে না।')), { once: true });
+      existing.addEventListener('error', () => reject(new Error('PDF library লোড করা যাচ্ছে না।')), { once: true });
       return;
     }
     const script = document.createElement('script');
     script.src = src;
     script.async = true;
     script.dataset.pdfLibSrc = src;
-    script.onload = () => test() ? resolve(true) : reject(new Error('PDF library loaded but global is unavailable.'));
-    script.onerror = () => { script.dataset.failed='1'; script.remove(); reject(new Error('Unable to load PDF library.')); };
+    script.onload = () => test() ? resolve(true) : reject(new Error('PDF library লোড হয়েছে, কিন্তু ব্যবহার করা যাচ্ছে না।'));
+    script.onerror = () => { script.dataset.failed='1'; script.remove(); reject(new Error('PDF library লোড করা যাচ্ছে না।')); };
     document.head.appendChild(script);
   });
 }
@@ -50,8 +50,8 @@ async function ensurePDFRenderLibraries() {
 }
 
 function _assertPDFRenderLibraries(libs, requireRaster = true) {
-  if (!libs || !libs.jsPDFOK) throw new Error('PDF engine is unavailable. Please keep the page online briefly and try again.');
-  if (requireRaster && !libs.htmlOK) throw new Error('Image PDF renderer is unavailable. Please keep the page online briefly and try again.');
+  if (!libs || !libs.jsPDFOK) throw new Error('PDF engine পাওয়া যাচ্ছে না। পেজটা কিছুক্ষণ online রেখে আবার চেষ্টা করো।');
+  if (requireRaster && !libs.htmlOK) throw new Error('Image PDF renderer পাওয়া যাচ্ছে না। পেজটা কিছুক্ষণ online রেখে আবার চেষ্টা করো।');
 }
 
 function _getPDFRenderScale() {
@@ -83,7 +83,7 @@ function _setExportButtonBusy(btn, busy, label) {
     if (!btn.dataset.exportOriginalHtml) btn.dataset.exportOriginalHtml = btn.innerHTML;
     btn.disabled = true;
     btn.classList.add('btn-exporting');
-    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span class="btn-export-label">${label || 'Working'}</span>`;
+    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span class="btn-export-label">${label || 'কাজ চলছে'}</span>`;
   } else {
     btn.disabled = false;
     btn.classList.remove('btn-exporting');
@@ -256,7 +256,7 @@ async function exportToWordDocumentLegacy(btn) {
   if (typeof ensureAllPagesMathRendered === 'function') ensureAllPagesMathRendered();
   const rawContent = typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '';
   if (!rawContent || rawContent.includes('Start typing here')) {
-    if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ Document is empty.");
+    if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ ডকুমেন্ট খালি আছে।");
     return;
   }
 
@@ -317,11 +317,11 @@ async function exportToWordDocumentLegacy(btn) {
     link.download = getDocumentTopicName() + '.doc';
     link.click();
     URL.revokeObjectURL(link.href);
-    if (typeof displayToastNotification === 'function') displayToastNotification("✅ Word Document Saved");
+    if (typeof displayToastNotification === 'function') displayToastNotification("✅ Word ডকুমেন্ট সেভ হয়েছে");
   } catch (e) {
     console.error('[WordExport] failed:', e);
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification('⚠️ Word export failed: ' + (e?.message || 'Unknown error'));
+      displayToastNotification('⚠️ Word export হয়নি: ' + (e?.message || 'অজানা সমস্যা'));
     }
   } finally {
     _setExportButtonBusy(btn, false);
@@ -491,7 +491,7 @@ function _pdfProgressStart(label, btn) {
   document.body.appendChild(el);
   const textEl = el.querySelector('.pp-text'), pctEl = el.querySelector('.pp-pct'), bar = el.querySelector('.pp-bar i');
   let cur = 0, closed = false, timer = null;
-  textEl.textContent = label || 'Preparing PDF';
+  textEl.textContent = label || 'PDF তৈরি হচ্ছে';
   const api = {
     set(p, text) {
       if (closed) return;
@@ -504,7 +504,7 @@ function _pdfProgressStart(label, btn) {
     finish(text) {
       if (closed) return; cur = 100;
       pctEl.textContent = '100%'; bar.style.width = '100%'; el.classList.add('pp-done');
-      textEl.textContent = text || 'PDF downloaded';
+      textEl.textContent = text || 'PDF Download হয়েছে';
       if (btn) _updateExportButtonProgress(btn, '100%');
       closed = true; timer = setTimeout(() => { el.classList.add('pp-hide'); setTimeout(() => el.remove(), 450); }, 1600);
     },
@@ -583,7 +583,7 @@ async function _buildTruePDFPrintHTML(opts) {
   const isDark = false;   // a downloaded PDF is always a light (print) document, whatever the app theme is
   const isMonochrome = document.body.classList.contains('photocopy-mode');
   let html = buildUnifiedPDFPreviewDocument(pageChunks, isMonochrome, isDark, { enforceMargins: !!opts.enforceMargins });
-  if (!html) throw new Error('Print document is empty.');
+  if (!html) throw new Error('Print করার ডকুমেন্ট খালি আছে।');
   const b64 = await _loadKalpurushBase64();
   const inject = `<base href="${document.baseURI.replace(/"/g, '&quot;')}">` +
     (b64 ? `<style>@font-face{font-family:'Kalpurush';src:url(data:font/ttf;base64,${b64}) format('truetype');font-weight:normal;font-style:normal;}</style>` : '');
@@ -600,15 +600,15 @@ async function _printHTMLToPDFBlob(html) {
       res = await fetch(cfg.url, { method: 'POST', signal: ctrl ? ctrl.signal : undefined,
         headers: Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, cfg.headers), body: html });
     } catch (e) {
-      if (e && e.name === 'AbortError') throw new Error('PDF server timed out.');
-      throw new Error('PDF server is unreachable (' + cfg.url + ').');
+      if (e && e.name === 'AbortError') throw new Error('PDF server-এ সময় শেষ হয়ে গেছে।');
+      throw new Error('PDF server-এ পৌঁছানো যাচ্ছে না (' + cfg.url + ').');
     }
     if (!res.ok) {
       let d = ''; try { d = (await res.text()).replace(/\s+/g, ' ').trim().slice(0, 160); } catch (_) { /* ignore */ }
-      throw new Error('PDF server failed (HTTP ' + res.status + (d ? ': ' + d : '') + ').');
+      throw new Error('PDF server কাজ করেনি (HTTP ' + res.status + (d ? ': ' + d : '') + ').');
     }
     const buf = await res.arrayBuffer();
-    if (String.fromCharCode.apply(null, Array.from(new Uint8Array(buf.slice(0, 5)))) !== '%PDF-') throw new Error('PDF server did not return a PDF.');
+    if (String.fromCharCode.apply(null, Array.from(new Uint8Array(buf.slice(0, 5)))) !== '%PDF-') throw new Error('PDF server কোনো PDF ফেরত দেয়নি।');
     return new Blob([buf], { type: 'application/pdf' });
   } finally { if (timer) clearTimeout(timer); }
 }
@@ -629,7 +629,7 @@ async function exportToHighQualityPDF(btn) {
   const toast = (m) => { if (typeof displayToastNotification === 'function') displayToastNotification(m); };
   const pages = _collectRenderableEditorPages();
   if (!pages.length || (typeof docContainer !== 'undefined' && docContainer && docContainer.innerText && docContainer.innerText.includes('Start typing here'))) {
-    toast('⚠️ Document is empty.');
+    toast('⚠️ ডকুমেন্ট খালি আছে।');
     return;
   }
   if (!_getPDFConvertConfig().url) return _exportTruePDFVectorInBrowser(btn);   // default: no server, no dialog
@@ -637,21 +637,21 @@ async function exportToHighQualityPDF(btn) {
   _truePdfRunning = true;
   _setExportButtonBusy(btn, true, 'PDF');
   let fallback = false;
-  const prog = _pdfProgressStart('Preparing PDF', btn);
+  const prog = _pdfProgressStart('PDF তৈরি হচ্ছে', btn);
   try {
     prog.set(5);
     await runPreExportLocalQualityPass();
-    prog.set(20, 'Building document');
+    prog.set(20, 'ডকুমেন্ট তৈরি হচ্ছে');
     const html = await _buildTruePDFPrintHTML();
-    prog.set(40, 'Preparing PDF');
+    prog.set(40, 'PDF তৈরি হচ্ছে');
     const pdfBlob = await _printHTMLToPDFBlob(html);
-    prog.set(90, 'Saving');
+    prog.set(90, 'সেভ হচ্ছে');
     _downloadBlobToDefaultFolder(pdfBlob, (getDocumentTopicName() || 'Document') + '.pdf');
     prog.finish();
-    toast('✅ PDF downloaded — selectable text.');
+    toast('✅ PDF Download হয়েছে — text সিলেক্ট করা যাবে।');
   } catch (error) {
     console.error('True PDF (server) failed:', error);
-    toast('⚠️ ' + (error && error.message ? error.message : 'PDF server error') + ' Using the emergency fallback (no text layer).');
+    toast('⚠️ ' + (error && error.message ? error.message : 'PDF server-এ সমস্যা') + ' জরুরি বিকল্প ব্যবহার করা হচ্ছে (text layer থাকবে না)।');
     fallback = true;
     prog.close();
   } finally {
@@ -681,11 +681,11 @@ async function exportToPDFFast(btn) {
   await _pdfEnsureExportFonts();
   const pages = _collectRenderableEditorPages();
   if (!pages.length || (typeof docContainer !== 'undefined' && docContainer && docContainer.innerText && docContainer.innerText.includes('Start typing here'))) {
-    toast('⚠️ Document is empty.');
+    toast('⚠️ ডকুমেন্ট খালি আছে।');
     return;
   }
   if (!_pdfCanUseNativePrint()) {
-    toast('⚠️ Fast PDF needs the browser Print / Save as PDF engine. Use "Export to PDF (slow)" instead.');
+    toast('⚠️ Fast PDF-এর জন্য browser-এর Print / Save as PDF দরকার। বদলে "Export to PDF (slow)" ব্যবহার করো।');
     return;
   }
 
@@ -698,7 +698,7 @@ async function exportToPDFFast(btn) {
   if (!iframe || !pdfView) {
     _fastPdfRunning = false;
     _setExportButtonBusy(btn, false);
-    toast('Error PDF preview frame is unavailable.');
+    toast('PDF preview frame পাওয়া যাচ্ছে না।');
     return;
   }
 
@@ -763,7 +763,7 @@ async function exportToPDFFast(btn) {
     iframe.srcdoc = printHTML;
   } catch (buildError) {
     console.warn('Fast PDF print document build failed:', buildError);
-    toast('Error Fast PDF preparation failed: ' + (buildError && buildError.message ? buildError.message : 'Unknown error') + '. Try "Export to PDF (slow)".');
+    toast('Fast PDF তৈরি করা যায়নি: ' + (buildError && buildError.message ? buildError.message : 'অজানা সমস্যা') + '. "Export to PDF (slow)" দিয়ে চেষ্টা করো।');
     restoreView();
     return;
   }
@@ -789,7 +789,7 @@ async function exportToPDFFast(btn) {
         safetyId = setTimeout(restoreView, 45000);
       }
     } catch (error) {
-      toast('Error Fast PDF print failed: ' + (error && error.message ? error.message : 'Unknown error') + '. Try "Export to PDF (slow)".');
+      toast('Fast PDF print করা যায়নি: ' + (error && error.message ? error.message : 'অজানা সমস্যা') + '. "Export to PDF (slow)" দিয়ে চেষ্টা করো।');
       restoreView();
     }
   };
@@ -830,7 +830,7 @@ function _vecLoadScript(url) {
     const s = document.createElement('script');
     s.src = url; s.async = true;
     s.onload = () => resolve();
-    s.onerror = () => { delete _vecScriptPromises[url]; s.remove(); reject(new Error('Could not load ' + url)); };
+    s.onerror = () => { delete _vecScriptPromises[url]; s.remove(); reject(new Error('লোড করা যায়নি: ' + url)); };
     document.head.appendChild(s);
   }));
 }
@@ -845,7 +845,7 @@ async function _vecEnsureLibs() {
       .catch(() => _vecLoadScript('https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js'))
       .catch((e) => console.warn('fontkit unavailable — Bengali text layer cannot be built:', e))
   ]);
-  if (!window.PDFLib) throw new Error('pdf-lib failed to load.');
+  if (!window.PDFLib) throw new Error('pdf-lib লোড হয়নি।');
 }
 // Warm everything the export needs while the user is still reading, so the click itself has no download wait.
 function prefetchPDFExportAssets() {
@@ -1496,7 +1496,7 @@ async function _vecMakeFonts(pdfDoc) {
         // Vector Bengali is used ONLY when the font really shaped the conjuncts (ক্ষ ক্র র্ক). If it did not, fontkit is not running the
         // Indic rules for this font and every vowel sign / conjunct would be drawn detached: those words stay in the raster layer.
         // (window.PDF_BENGALI_FORCE_VECTOR = true skips this guard.)
-        if (!d.shaped && window.PDF_BENGALI_FORCE_VECTOR !== true) throw new Error('fontkit does not form Bengali conjuncts for this font (script tried: ' + d.tried.join(', ') + ')');
+        if (!d.shaped && window.PDF_BENGALI_FORCE_VECTOR !== true) throw new Error('এই font-এ fontkit বাংলা যুক্তাক্ষর তৈরি করতে পারছে না (চেষ্টা করা script: ' + d.tried.join(', ') + ')');
         if (d.preFailed.length) console.warn('[PDF] fontkit left the vowel sign in logical order for: ' + d.preFailed.join(' ') + ' (script "' + d.script + '"); the exporter moves it in front of the consonant itself.');
         bn.shape('ক্ষি'); bn.shape('করে, খোঁজে'); bn.shape('কোথায়, বৌদ্ধ, ক্ষেত্রে');   // smoke test (must not throw)
       }
@@ -1625,7 +1625,7 @@ function _pdfEnsureDocFonts() {
 }
 function _pdfWarnIfNoKalpurush() {
   if (window.__pdfBengaliFont && window.__pdfBengaliFont !== 'Kalpurush' && typeof displayToastNotification === 'function') {
-    displayToastNotification('⚠️ Kalpurush font file not found (fonts/kalpurush.ttf). Bengali is using a fallback font.');
+    displayToastNotification('⚠️ Kalpurush font file পাওয়া যায়নি (fonts/kalpurush.ttf)। বাংলায় fallback font ব্যবহার হচ্ছে।');
   }
 }
 
@@ -2254,7 +2254,7 @@ function _vecCanvasHasInk(canvas) {
   } catch (_) { return true; }
 }
 function _vecCanvasToJpeg(canvas, q) {
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? b.arrayBuffer().then((x) => resolve(new Uint8Array(x))) : reject(new Error('Canvas export failed'))), 'image/jpeg', q));
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? b.arrayBuffer().then((x) => resolve(new Uint8Array(x))) : reject(new Error('Canvas export হয়নি'))), 'image/jpeg', q));
 }
 
 
@@ -2339,22 +2339,22 @@ async function _exportTruePDFVectorInBrowser(btn) {
   _setExportButtonBusy(btn, true, 'PDF');
   let renderPages = null, renderHost = null, fallback = false;
   const docName = getDocumentTopicName() || 'Document';   // read BEFORE anything re-renders the editor
-  const prog = _pdfProgressStart('Preparing PDF', btn);
+  const prog = _pdfProgressStart('PDF তৈরি হচ্ছে', btn);
   window.__pdfStrictBottomMargin = true;                   // slow mode only: fixed bottom margin, overflow goes to the next page
   try {
-    prog.set(2, 'Loading PDF engine');
+    prog.set(2, 'PDF engine লোড হচ্ছে');
     await Promise.all([_vecEnsureLibs(), ensurePDFRenderLibraries(), _vecLoadKalpurushBytes()]);
     await _pdfEnsureDocFonts();        // Times New Roman + Kalpurush must be active BEFORE pages are laid out and measured
     await _pdfEnsureKatexFonts();      // KaTeX_Size1-4 (tall brackets/braces) too
     _pdfWarnIfNoKalpurush();
-    prog.set(8, 'Preparing document');
+    prog.set(8, 'ডকুমেন্ট তৈরি হচ্ছে');
     await runPreExportLocalQualityPass();
-    prog.set(14, 'Laying out pages');
+    prog.set(14, 'পেজ সাজানো হচ্ছে');
 
     renderPages = await _buildImagePDFRenderPages();
-    prog.set(26, 'Preparing pages');
+    prog.set(26, 'পেজ তৈরি হচ্ছে');
     const pageList = renderPages.pages || [];     // FIX: declared BEFORE use (was a temporal-dead-zone ReferenceError that aborted the vector export)
-    if (!pageList.length) throw new Error('No renderable pages were produced.');
+    if (!pageList.length) throw new Error('তৈরি করার মতো কোনো পেজ পাওয়া যায়নি।');
     const covSource = _pdfCoverageSource();
     const lostInPages = _pdfCoverageCheck(covSource, pageList.map((pg) => (pg.el ? pg.el.textContent : '')).join(''), 'already missing from the paginated pages');
     try { _pdfStructureCheck(pageList); } catch (_) { /* diagnostic only */ }
@@ -2392,10 +2392,10 @@ async function _exportTruePDFVectorInBrowser(btn) {
         .catch(() => { res.imgFail = true; try { cv.width = 0; cv.height = 0; } catch (_) {} return null; });   // never reject: the page is rescued below
     };
     for (let i = 0; i < pageList.length; i++) {
-      if (!cancelledAtStart && typeof isCancellationRequested !== 'undefined' && isCancellationRequested) { toast(`Stopped at page ${i} – partial PDF saved.`); break; }
+      if (!cancelledAtStart && typeof isCancellationRequested !== 'undefined' && isCancellationRequested) { toast(`${i} নম্বর পেজে থামানো হয়েছে – আংশিক PDF সেভ হয়েছে।`); break; }
       if (i > 0 && i % 3 === 0) await _yieldToBrowser();      // keep the tab responsive (and rAF alive) on long documents
-      prog.set(26 + 54 * (i / pageList.length), `Preparing page ${i + 1} of ${pageList.length}`);
-      if (!pageList[i].el) throw new Error(`Page ${i + 1} has no renderable DOM.`);
+      prog.set(26 + 54 * (i / pageList.length), `পেজ তৈরি হচ্ছে: ${i + 1} / ${pageList.length}`);
+      if (!pageList[i].el) throw new Error(`${i + 1} নম্বর পেজ তৈরি করা যাচ্ছে না।`);
       const res = await renderPage(i, false);
       const page = pdfDoc.addPage([PW, PH]);                  // created now so the page order is fixed
       if (res.rasterFailed) rasterFailedPages++;
@@ -2412,7 +2412,7 @@ async function _exportTruePDFVectorInBrowser(btn) {
     }));
     let badKeys = new Set();
     if (uniq.size) {
-      prog.set(82, 'Preparing equations');
+      prog.set(82, 'Equation তৈরি হচ্ছে');
       const t0 = performance.now();
       badKeys = await _vecRenderSprites(Array.from(uniq.values()), spriteScale);
       timing.sprites = performance.now() - t0; timing.equationCount = uniq.size; timing.equationRetryCount = badKeys.size;
@@ -2421,7 +2421,7 @@ async function _exportTruePDFVectorInBrowser(btn) {
     for (const it of items) {
       const ds = it.res.data.sprites || [];
       if (ds.length && ds.some((sp) => badKeys.has(sp.key) || !uniq.get(sp.key).png)) {
-        prog.set(88, `Preparing page ${it.i + 1} of ${pageList.length}`);
+        prog.set(88, `পেজ তৈরি হচ্ছে: ${it.i + 1} / ${pageList.length}`);
         const res = await renderPage(it.i, true);
         renderHost.innerHTML = '';
         it.res = res; it.jpgJob = startJpeg(res);
@@ -2433,7 +2433,7 @@ async function _exportTruePDFVectorInBrowser(btn) {
     // A page can come out empty when its raster layer failed (canvas too large / out of memory / tab throttled) or when
     // nothing could be measured. Such a page is rendered again as one plain full-page picture (text becomes pixels, but
     // the page is never blank). The export is never allowed to silently deliver an empty page.
-    if (!items.length) throw new Error('No pages were rendered.');
+    if (!items.length) throw new Error('কোনো পেজ তৈরি হয়নি।');
     let rescuedPages = 0;
     for (const it of items) {
       it.jpgBytes = it.jpgJob ? await it.jpgJob : null;
@@ -2443,7 +2443,7 @@ async function _exportTruePDFVectorInBrowser(btn) {
       const drawn = (d.words && d.words.length) || (d.ghosts && d.ghosts.length) || (d.markers && d.markers.length) || (d.sprites && d.sprites.length) || (d.boxes && d.boxes.length);
       const broken = (!drawn && !it.jpgBytes) || it.res.rasterFailed || it.res.imgFail;
       if (!hasSrc || !broken) continue;
-      prog.set(88, `Repairing page ${it.i + 1} of ${pageList.length}`);
+      prog.set(88, `পেজ ঠিক করা হচ্ছে: ${it.i + 1} / ${pageList.length}`);
       try {
         const cv = await _renderImagePDFPage(srcEl, renderHost, it.i + 1, Math.min(scale, 1.4));
         const bts = await _vecCanvasToJpeg(cv, 0.86);
@@ -2454,7 +2454,7 @@ async function _exportTruePDFVectorInBrowser(btn) {
     }
     if (rescuedPages) timing.rescuedPages = rescuedPages;
 
-    prog.set(90, 'Assembling pages');
+    prog.set(90, 'পেজ জোড়া দেওয়া হচ্ছে');
     const drawnText = items.map((it) => { const d = it.res.data; return [].concat(d.words.map((w) => w.orig || w.t), (d.ghosts || []).map((g) => g.t), d.markers.map((m) => m.text || '')).join(' '); }).join(' ');
     const lostInPdf = _pdfCoverageCheck(covSource, drawnText, 'not written to the PDF text layer');
     const pngCache = new Map();
@@ -2497,20 +2497,20 @@ async function _exportTruePDFVectorInBrowser(btn) {
     try { console.info('[PDF timing] total ' + Math.round(performance.now() - tStart) + ' ms for ' + pageList.length + ' pages', Object.fromEntries(Object.entries(timing).map(([k, v]) => [k, /(Pages|Count)$/.test(k) ? v : Math.round(v) + ' ms']))); } catch (_) {}
 
     if (fx_missing.size) console.warn('[PDF] These characters are not in the Bengali font, so their words stay as raster images (shaping/spacing can look wrong). Replace them in the text:', Array.from(fx_missing).join(' '));
-    prog.set(95, 'Saving file');
+    prog.set(95, 'ফাইল সেভ হচ্ছে');
     try { await fx.finishBn(); } catch (e) { console.warn('Bengali font finalisation failed:', e); }
     const bytes = await pdfDoc.save();
-    prog.set(98, 'Downloading');
+    prog.set(98, 'Download হচ্ছে');
     _downloadBlobToDefaultFolder(new Blob([bytes], { type: 'application/pdf' }), name + '.pdf');
     prog.finish();
-    if (lostInPages || lostInPdf) toast(`⚠️ ${Math.max(lostInPages, lostInPdf)} text block(s) are missing from the PDF — open the browser console (F12) for the list.`);
-    if (rasterFailedPages) toast(`⚠️ ${rasterFailedPages} page(s): images/equations could not be drawn, text is intact.`);
+    if (lostInPages || lostInPdf) toast(`⚠️ ${Math.max(lostInPages, lostInPdf)} টি text block PDF-এ নেই — তালিকা দেখতে browser console (F12) খোলো।`);
+    if (rasterFailedPages) toast(`⚠️ ${rasterFailedPages} টি পেজে ছবি/equation আঁকা যায়নি, text ঠিক আছে।`);
     toast(keptWords
-      ? `✅ PDF downloaded — selectable text. ${keptWords} word(s) with unsupported glyphs stay as sharp-at-100% images.`
-      : '✅ PDF downloaded — selectable text, sharp at any zoom.');
+      ? `✅ PDF Download হয়েছে — text সিলেক্ট করা যাবে। ${keptWords}টি শব্দ unsupported glyph-এর কারণে 100%-এ স্পষ্ট ছবি হিসেবে আছে।`
+      : '✅ PDF Download হয়েছে — text সিলেক্ট করা যাবে, যেকোনো zoom-এ স্পষ্ট।');
   } catch (error) {
     console.error('True PDF (vector) failed:', error);
-    toast('⚠️ ' + (error && error.message ? error.message : 'Vector PDF failed') + ' Using the emergency fallback (no text layer).');
+    toast('⚠️ ' + (error && error.message ? error.message : 'Vector PDF হয়নি') + ' জরুরি বিকল্প ব্যবহার করা হচ্ছে (text layer থাকবে না)।');
     fallback = true;
     prog.close();
   } finally {
@@ -2539,7 +2539,7 @@ async function exportToImagePDF(btn) {
   if (typeof ensureAllPagesMathRendered === 'function') ensureAllPagesMathRendered();
   const editorPagesBefore = _collectRenderableEditorPages();
   if (!editorPagesBefore.length || (typeof docContainer !== 'undefined' && docContainer && docContainer.innerText && docContainer.innerText.includes('Start typing here'))) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('⚠️ Document is empty.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('⚠️ ডকুমেন্ট খালি আছে।');
     return;
   }
 
@@ -2552,7 +2552,7 @@ async function exportToImagePDF(btn) {
   if (staleHost && staleHost.parentNode) staleHost.parentNode.removeChild(staleHost);
 
   _setExportButtonBusy(btn, true, 'PDF');
-  const prog = _pdfProgressStart('Preparing PDF', btn);
+  const prog = _pdfProgressStart('PDF তৈরি হচ্ছে', btn);
 
   try {
     prog.set(3);
@@ -2561,11 +2561,11 @@ async function exportToImagePDF(btn) {
     await _pdfEnsureDocFonts();
     await _pdfEnsureKatexFonts();
     await runPreExportLocalQualityPass();
-    prog.set(12, 'Laying out pages');
+    prog.set(12, 'পেজ সাজানো হচ্ছে');
 
     renderPages = typeof _buildImagePDFRenderPages === 'function' ? await _buildImagePDFRenderPages() : { pages: [] };
     const pageList = renderPages.pages || [];
-    if (!pageList.length) throw new Error('No renderable pages were produced.');
+    if (!pageList.length) throw new Error('তৈরি করার মতো কোনো পেজ পাওয়া যায়নি।');
 
     renderHost = document.createElement('div');
     renderHost.id = 'image-pdf-render-host';
@@ -2595,13 +2595,13 @@ async function exportToImagePDF(btn) {
     let exportedPages = 0;
     for (let i = 0; i < pageList.length; i++) {
       if (typeof isCancellationRequested !== 'undefined' && isCancellationRequested) {
-        if (typeof displayToastNotification === 'function') displayToastNotification(`Stopped at page ${i} – partial PDF saved.`);
+        if (typeof displayToastNotification === 'function') displayToastNotification(`${i} নম্বর পেজে থামানো হয়েছে – আংশিক PDF সেভ হয়েছে।`);
         break;
       }
 
-      prog.set(15 + 78 * (i / pageList.length), `Preparing page ${i + 1} of ${pageList.length}`);
+      prog.set(15 + 78 * (i / pageList.length), `পেজ তৈরি হচ্ছে: ${i + 1} / ${pageList.length}`);
       const sourcePage = pageList[i].el;
-      if (!sourcePage) throw new Error(`Page ${i + 1} has no renderable DOM.`);
+      if (!sourcePage) throw new Error(`${i + 1} নম্বর পেজ তৈরি করা যাচ্ছে না।`);
 
       const canvas = await _renderImagePDFPage(sourcePage, renderHost, i + 1, _getPDFRenderScale());
       if (i > 0) pdf.addPage('a4', 'portrait');
@@ -2620,13 +2620,13 @@ async function exportToImagePDF(btn) {
       if (i < pageList.length - 1 && i % 2 === 1) await _yieldToBrowser();
     }
 
-    if (!exportedPages) throw new Error('No pages were exported.');
-    prog.set(97, 'Saving file');
+    if (!exportedPages) throw new Error('কোনো পেজ export হয়নি।');
+    prog.set(97, 'ফাইল সেভ হচ্ছে');
     if (window.__paperlyShareCapture) { var _c2=window.__paperlyShareCapture; window.__paperlyShareCapture=null; _c2({blob:pdf.output('blob'),filename:getDocumentTopicName()+'.pdf'}); }
     else pdf.save(getDocumentTopicName() + '.pdf');
     prog.finish();
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification(`✅ Saved Image PDF — raster pages, no text layer — ${exportedPages} page${exportedPages === 1 ? '' : 's'}.`);
+      displayToastNotification(`✅ Image PDF সেভ হয়েছে — raster পেজ, text layer নেই — ${exportedPages}টি পেজ।`);
     }
 
     try {
@@ -2641,7 +2641,7 @@ async function exportToImagePDF(btn) {
     console.error('Image PDF export failed:', error);
     prog.close();
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification('Error Image PDF Error: ' + error.message);
+      displayToastNotification('Image PDF-এ সমস্যা: ' + error.message);
     }
   } finally {
     if (renderHost && renderHost.parentNode) renderHost.parentNode.removeChild(renderHost);
@@ -2851,7 +2851,7 @@ async function _renderImagePDFPage(sourcePage, host, pageNumber, requestedScale,
   if (!_canvasHasVisibleInk(canvas)) {
     canvas.width = 0;
     canvas.height = 0;
-    throw new Error(`Image PDF page ${pageNumber} rendered blank. Export was stopped to prevent a blank PDF.`);
+    throw new Error(`Image PDF-এর ${pageNumber} নম্বর পেজ খালি এসেছে। খালি PDF ঠেকাতে export থামানো হয়েছে।`);
   }
   return canvas;
 }
@@ -3066,7 +3066,7 @@ async function _runLivePDFIframePreview(requestedToken) {
     loadingEl.style.display = 'flex';
   }
   if (loadingStatusEl) {
-    loadingStatusEl.textContent = '📄 Preparing PDF preview...';
+    loadingStatusEl.textContent = '📄 PDF preview তৈরি হচ্ছে...';
   }
   iframe.classList.add('pdf-loading');
   iframe.style.opacity = '0.3';
@@ -3087,11 +3087,11 @@ async function _runLivePDFIframePreview(requestedToken) {
     if (!pageChunks.length) {
       pageChunks = _normalizePDFPageChunks(_buildSimplePDFPageChunksFallback());
     }
-    if (!pageChunks.length) throw new Error('No renderable document pages available.');
+    if (!pageChunks.length) throw new Error('তৈরি করার মতো ডকুমেন্টের কোনো পেজ নেই।');
     if (myToken !== _pdfPreviewGenerationToken) return;
 
     if (loadingStatusEl) {
-      loadingStatusEl.textContent = `📄 Rendering ${pageChunks.length} page${pageChunks.length === 1 ? '' : 's'}...`;
+      loadingStatusEl.textContent = `📄 ${pageChunks.length}টি পেজ তৈরি হচ্ছে...`;
     }
 
     let loadResolve, loadReject;
@@ -3107,7 +3107,7 @@ async function _runLivePDFIframePreview(requestedToken) {
 
     const onError = () => {
       if (myToken !== _pdfPreviewGenerationToken) return;
-      loadReject(new Error('Iframe failed to load'));
+      loadReject(new Error('Preview frame লোড হয়নি'));
     };
 
     iframe.onload = onLoad;
@@ -3119,19 +3119,19 @@ async function _runLivePDFIframePreview(requestedToken) {
       _buildFallbackPreviewHTML(pageChunks, isMonochrome, isDark);
 
     if (!_setPDFPreviewFrameHTML(iframe, previewHTML)) {
-      throw new Error('Unable to initialize PDF preview frame.');
+      throw new Error('PDF preview frame চালু করা যাচ্ছে না।');
     }
 
     await Promise.race([
       loadPromise,
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Preview load timeout')), 12000))
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Preview লোড হতে সময় শেষ')), 12000))
     ]);
 
     _pdfLastRenderedSignature = signature;
     _pdfLastRenderedMode = previewMode;
     _pdfPreviewRetryCount = 0;
 
-    if (loadingStatusEl) loadingStatusEl.textContent = '✅ PDF preview ready';
+    if (loadingStatusEl) loadingStatusEl.textContent = '✅ PDF preview তৈরি';
     if (loadingEl) {
       loadingEl.classList.remove('active');
       loadingEl.style.display = 'none';
@@ -3141,7 +3141,7 @@ async function _runLivePDFIframePreview(requestedToken) {
     iframe.style.opacity = '1';
 
   } catch (error) {
-    const _isEmptyDocError = !!(error && error.message === 'No renderable document pages available.');
+    const _isEmptyDocError = !!(error && error.message === 'তৈরি করার মতো ডকুমেন্টের কোনো পেজ নেই।');
     if (_isEmptyDocError) {
       // Nothing to render (blank project, or Slides mode where the A4 editor
       // is empty) is a normal idle state, not a failure: no retries, no toast.
@@ -3163,7 +3163,7 @@ async function _runLivePDFIframePreview(requestedToken) {
       _pdfPreviewRetryCount++;
       if (_pdfPreviewRetryCount <= MAX_PREVIEW_RETRIES) {
         if (loadingStatusEl) {
-          loadingStatusEl.textContent = `🔄 Retrying preview (${_pdfPreviewRetryCount}/${MAX_PREVIEW_RETRIES})...`;
+          loadingStatusEl.textContent = `🔄 আবার preview চেষ্টা হচ্ছে (${_pdfPreviewRetryCount}/${MAX_PREVIEW_RETRIES})...`;
         }
         setTimeout(() => {
           if (_pdfPreviewGenerationToken === myToken) {
@@ -3179,12 +3179,12 @@ async function _runLivePDFIframePreview(requestedToken) {
         loadingEl.setAttribute('aria-busy', 'false');
       }
       if (loadingStatusEl) {
-        loadingStatusEl.textContent = '⚠️ Preview failed to render. Please try refreshing.';
+        loadingStatusEl.textContent = '⚠️ Preview তৈরি হয়নি। Refresh করে আবার চেষ্টা করো।';
       }
       iframe.classList.remove('pdf-loading');
       iframe.style.opacity = '1';
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification('⚠️ PDF preview failed: ' + (error && error.message ? error.message : 'unknown error'));
+        displayToastNotification('⚠️ PDF preview হয়নি: ' + (error && error.message ? error.message : 'অজানা সমস্যা'));
       }
     }
   } finally {
@@ -3625,7 +3625,7 @@ async function runExportParityCheck(opts) {
     const exDoc = iframe.contentDocument;
     if (exDoc.fonts && exDoc.fonts.ready) { try { await exDoc.fonts.ready; } catch (_) {} }
     const exPage = exDoc.querySelector('.pdf-page');
-    if (!exPage) throw new Error('export page not found');
+    if (!exPage) throw new Error('export পেজ পাওয়া যায়নি');
     const diffs = [];
     for (const tag of tags) {
       const a = edPage.querySelector(tag), b = exPage.querySelector(tag);
@@ -4342,7 +4342,7 @@ function __pdfReflowEngine(cfg) {
   }
   page = pageAt(0);
   while (queue.length) {
-    if (guard++ > 40000) throw new Error('reflow did not finish');
+    if (guard++ > 40000) throw new Error('পেজ সাজানো শেষ হয়নি');
     var b = queue.shift();
     var hasBlocks = blocksOf(page).length > 0;
     if (b.classList.contains('manual-page-break')) { if (hasBlocks) next(false); continue; }          // manual break: what follows starts a new page
@@ -5270,7 +5270,7 @@ function switchPreviewTab(tabName) {
       loadingEl.style.display = 'flex';
       loadingEl.classList.add('active');
       const statusEl = document.getElementById('pdf-preview-loading-status');
-      if (statusEl) statusEl.textContent = '📄 Loading PDF preview...';
+      if (statusEl) statusEl.textContent = '📄 PDF preview লোড হচ্ছে...';
     }
     if (typeof generateLivePDFIframePreview === 'function') generateLivePDFIframePreview();
     _refitPDFIframeSoon();

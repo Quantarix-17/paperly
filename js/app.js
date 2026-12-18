@@ -264,17 +264,17 @@ function _getClarifyUILanguage(question = '') {
 }
 
 function _getLocalizedWriteOwnLabel(question = '') {
-  return _getClarifyUILanguage(question) === 'bn' ? 'নিজের উত্তর লেখো' : 'Write my own answer';
+  return _getClarifyUILanguage(question) === 'bn' ? 'নিজের উত্তর লেখো' : 'নিজের উত্তর লেখো';
 }
 
 function _getLocalizedWriteOwnToast(question = '') {
   return _getClarifyUILanguage(question) === 'bn'
     ? 'নিজের উত্তর লিখে নিচে পাঠাও।'
-    : 'Type your answer and send it below.';
+    : 'নিজের উত্তর লিখে নিচে পাঠাও।';
 }
 
 function _getLocalizedClarifyOwnLabel(question = '') {
-  return _getLocalizedClarifyLanguage(question) === 'bn' ? 'নিজের মতো লেখো' : 'Write my own';
+  return _getLocalizedClarifyLanguage(question) === 'bn' ? 'নিজের মতো লেখো' : 'নিজের মতো লেখো';
 }
 
 function _getLocalizedClarifyLanguage(question = '') {
@@ -342,7 +342,7 @@ function setCreationMode(mode) {
   // the command happens to get re-picked.
   const existingCreatePdfChip = (APP_STATE.selectedCommands || []).find(c => c.id === 'create_pdf');
   if (existingCreatePdfChip) {
-    existingCreatePdfChip.label = (mode === 'slides') ? 'Create Slides' : 'Create PDF';
+    existingCreatePdfChip.label = (mode === 'slides') ? 'Slide তৈরি করো' : 'PDF তৈরি করো';
     existingCreatePdfChip.icon = (mode === 'slides') ? 'slides' : 'document';
   }
   // A Long/Short PDF (or Detailed/Compact Deck) chip only makes sense for
@@ -440,10 +440,10 @@ function updateCreationModeLockUI() {
   if (info.hasContent && info.type) {
     if (APP_STATE) APP_STATE.creationMode = info.type;
     select.disabled = true;
-    select.title = 'This tab already has content, so its format is locked. Click "New" (+) to start a different type.';
+    select.title = 'এই tab-এ ইতিমধ্যে কনটেন্ট আছে, তাই এর format lock করা। অন্য ধরনের কিছু শুরু করতে "New" (+) চাপো।';
   } else {
     select.disabled = false;
-    select.title = "Choose what 'New document' creates";
+    select.title = "'New document' দিয়ে কী তৈরি হবে তা বেছে নাও";
     if (APP_STATE) APP_STATE.creationMode = loadStoredCreationMode();
   }
   applyCreationModeVisibility();
@@ -684,7 +684,7 @@ function appendChatMessageToUI(role, messageText, recordHistory = true) {
   const messageDiv = document.createElement('div');
   messageDiv.className = `chat-message ${role}`;
   const messageValue = String(messageText || '');
-  messageDiv.innerHTML = role === 'user' ? `<div class="message-role-label">You</div>${messageValue.replace(/\n/g, '<br>')}` : messageText;
+  messageDiv.innerHTML = role === 'user' ? `<div class="message-role-label">তুমি</div>${messageValue.replace(/\n/g, '<br>')}` : messageText;
   if (role === 'user') {
     messageDiv.dataset.prompt = messageValue;
     messageDiv.dataset.commandState = JSON.stringify((APP_STATE.selectedCommands || []).map(command => ({
@@ -696,15 +696,15 @@ function appendChatMessageToUI(role, messageText, recordHistory = true) {
     const actions = document.createElement('div');
     actions.className = 'chat-message-actions';
     [
-      ['retry', 'Retry'],
-      ['edit', 'Edit'],
-      ['copy', 'Copy']
+      ['retry', 'আবার চেষ্টা'],
+      ['edit', 'Edit করো'],
+      ['copy', 'Copy করো']
     ].forEach(([action, label]) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = `chat-message-action action-${action}`;
       button.textContent = label;
-      button.setAttribute('aria-label', `${label} message`);
+      button.setAttribute('aria-label', `মেসেজ: ${label}`);
       button.addEventListener('click', event => {
         event.stopPropagation();
         handleChatMessageAction(action, messageDiv);
@@ -768,10 +768,10 @@ async function copySentChatMessage(messageDiv) {
   const text = messageDiv?.dataset.prompt || '';
   try {
     if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
-    else throw new Error('Clipboard API unavailable');
-    if (typeof displayToastNotification === 'function') displayToastNotification('Message copied');
+    else throw new Error('Clipboard API পাওয়া যাচ্ছে না');
+    if (typeof displayToastNotification === 'function') displayToastNotification('মেসেজ Copy হয়েছে');
   } catch (_) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('Could not copy the message.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('মেসেজটা Copy করা যায়নি।');
   }
 }
 
@@ -794,7 +794,7 @@ function retrySentChatMessage(messageDiv) {
   restoreChatMessageCommandState(messageDiv);
   input.value = messageDiv?.dataset.prompt || '';
   if (typeof autoResizeTextarea === 'function') autoResizeTextarea(input);
-  if (typeof displayToastNotification === 'function') displayToastNotification('Document reset — retrying request');
+  if (typeof displayToastNotification === 'function') displayToastNotification('ডকুমেন্ট reset হয়েছে — অনুরোধটা আবার পাঠানো হচ্ছে');
   triggerChatSend();
 }
 
@@ -1020,7 +1020,7 @@ function showThinkingCooldownToast() {
   // Throttled: the wait loop calls this every second, which spammed toasts.
   if (remaining > 0 && Date.now() - _lastCooldownToastAt > 5000 && typeof displayToastNotification === 'function') {
     _lastCooldownToastAt = Date.now();
-    displayToastNotification(`Model cooldown active — retrying is blocked for ${remaining}s.`);
+    displayToastNotification(`Model cooldown চলছে — আরও ${remaining} সেকেন্ড আবার চেষ্টা করা যাবে না।`);
   }
 }
 function _modelSig(m) { return `${m && m.id}:${m && m.apiKey}:${m && m.modelId}`; }
@@ -1032,11 +1032,11 @@ function startThinkingCooldown(reason = '') {
   console.warn(`[Thinking] All model failover cycles exhausted; cooldown started for ${THINKING_COOLDOWN_MS / 1000}s${reason ? `: ${reason}` : ''}`);
   try {
     if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) {
-      ProgressUI.setLabel(`All AI models failed — cooldown ${THINKING_COOLDOWN_MS / 1000}s`);
+      ProgressUI.setLabel(`সব AI model ব্যর্থ হয়েছে — cooldown ${THINKING_COOLDOWN_MS / 1000} সেকেন্ড`);
     }
   } catch (e) {}
   if (typeof displayToastNotification === 'function') {
-    displayToastNotification(`All configured AI models failed. Cooldown started for ${THINKING_COOLDOWN_MS / 1000}s.`);
+    displayToastNotification(`সেট করা সব AI model ব্যর্থ হয়েছে। ${THINKING_COOLDOWN_MS / 1000} সেকেন্ডের cooldown শুরু হয়েছে।`);
   }
   showThinkingCooldownToast();
 }
@@ -1073,7 +1073,7 @@ function _cleanApiKeyForHeader(cfg) {
   const raw = String((cfg && cfg.apiKey) || '');
   const cleaned = raw.replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '');
   if (/[^\x21-\x7E]/.test(cleaned)) {
-    const err = new Error(`The API key saved for "${(cfg && cfg.name) || 'this model'}" contains an invalid (non-English/special) character. Open "AI Models", delete the key and paste it again.`);
+    const err = new Error(`"${(cfg && cfg.name) || 'এই model'}"-এর জন্য সেভ করা API key-তে অবৈধ (non-English/special) অক্ষর আছে। সেটিংস (⋮) → API key-তে গিয়ে key-টা মুছে আবার paste করো।`);
     err.kind = 'config';
     throw err;
   }
@@ -1084,14 +1084,14 @@ async function guardedFetch(url, options) {
   const release = await acquireThinkingRequestSlot();
   try {
     if (isCancellationRequested || options?.signal?.aborted) {
-      const err = new Error('Request cancelled.');
+      const err = new Error('অনুরোধ বাতিল করা হয়েছে।');
       err.kind = 'cancelled';
       err.name = 'AbortError';
       throw err;
     }
     await waitForThinkingCooldown();
     if (isCancellationRequested || options?.signal?.aborted) {
-      const err = new Error('Request cancelled.');
+      const err = new Error('অনুরোধ বাতিল করা হয়েছে।');
       err.kind = 'cancelled';
       err.name = 'AbortError';
       throw err;
@@ -1242,7 +1242,7 @@ async function callAIAPI(messages, opts = {}) {
         // its own; nothing here needs to force that.
         if (modelIndex < models.length - 1) {
           if (typeof displayToastNotification === 'function') {
-            displayToastNotification(`"${cfg.name}" ${describeAIErrorForToast(err)} — trying "${models[modelIndex + 1].name}"`);
+            displayToastNotification(`"${cfg.name}" ${describeAIErrorForToast(err)} — এখন "${models[modelIndex + 1].name}" দিয়ে চেষ্টা করা হচ্ছে`);
           }
         }
       }
@@ -1250,16 +1250,16 @@ async function callAIAPI(messages, opts = {}) {
     if (cycleFailures === models.length) {
       if (cycle < maxCycles) {
         if (typeof displayToastNotification === 'function') {
-          displayToastNotification(` All ${models.length} models failed — starting failover cycle ${cycle + 1}/${maxCycles}`);
+          displayToastNotification(`সব ${models.length}টি model ব্যর্থ হয়েছে — failover cycle ${cycle + 1}/${maxCycles} শুরু হচ্ছে`);
         }
         continue;
       }
       startThinkingCooldown(`All ${models.length} configured models failed in ${maxCycles} complete cycles`);
       console.warn(`[@Thinking] All ${models.length} configured models failed in ${maxCycles} complete cycles. Cooldown is active.`);
-      throw lastErr || new Error(`All ${models.length} configured AI models failed after ${maxCycles} cycles.`);
+      throw lastErr || new Error(`${maxCycles} cycle-এর পরও সেট করা সব ${models.length}টি AI model ব্যর্থ হয়েছে।`);
     }
   }
-  throw lastErr || new Error('All configured AI models failed for this request.');
+  throw lastErr || new Error('এই অনুরোধে সেট করা সব AI model ব্যর্থ হয়েছে।');
 }
 
 // FAST (clarify/proceed gate) calls on OpenAI-compatible endpoints: big
@@ -1280,7 +1280,7 @@ function _fastReasoningParams(cfg) {
 async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig, modelsUsedSet, bypassThinkingCooldown = false, temperature, fast = false } = {}) {
   const cfg = modelConfig || getActiveAIModel();
   if (!cfg) {
-    const err = new Error('No AI model has been added yet.');
+    const err = new Error('এখনো কোনো AI model যোগ করা হয়নি। আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।');
     err.noModelConfigured = true;
     throw err;
   }
@@ -1354,8 +1354,8 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
           signal: controller.signal
         }));
       } catch (netErr) {
-        if (netErr.name === 'AbortError') throw new Error('Request cancelled.');
-        throw new Error(`Network error: ${netErr.message}`);
+        if (netErr.name === 'AbortError') throw new Error('অনুরোধ বাতিল করা হয়েছে।');
+        throw new Error(`Network error — নেটওয়ার্ক সমস্যা: ${netErr.message}`);
       }
     }
 
@@ -1387,18 +1387,18 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
       let detail = '';
       try { const errJson = await response.json();
         detail = errJson.error?.message || JSON.stringify(errJson); } catch (_) { detail = await response.text(); }
-      const _e=new Error(`Gemini API error (${response.status}): ${detail}`); _e.status=response.status; throw _e;
+      const _e=new Error(`Gemini API error (${response.status}) — Gemini API-তে সমস্যা হয়েছে: ${detail}`); _e.status=response.status; throw _e;
     }
 
     const data = await response.json();
     if (!data.candidates || !data.candidates.length) {
       const _br=(data.promptFeedback&&data.promptFeedback.blockReason)||'';
-      const _e=new Error(_br?('Gemini blocked this request ('+_br+'). লেখাটা একটু বদলে আবার চেষ্টা করো।'):'Gemini returned no candidates.'); _e.kind=_br?'safety':'api'; throw _e;
+      const _e=new Error(_br?('Gemini blocked ('+_br+') — এই অনুরোধটা আটকে দেওয়া হয়েছে। লেখাটা একটু বদলে আবার চেষ্টা করো।'):'Gemini কোনো উত্তর দেয়নি। আবার চেষ্টা করো।'); _e.kind=_br?'safety':'api'; throw _e;
     }
     const content = data.candidates[0].content?.parts?.filter(p=>!p.thought).map(p => p.text||'').join('') || '';
     const _fr=data.candidates[0].finishReason||'stop';
     const finishReason = _fr==='MAX_TOKENS'?'length':(_fr==='STOP'?'stop':_fr);
-    if(!content && (_fr==='SAFETY'||_fr==='RECITATION')){const _e=new Error('Gemini blocked this response ('+_fr+'). লেখাটা একটু বদলে আবার চেষ্টা করো।');_e.kind='safety';throw _e;}
+    if(!content && (_fr==='SAFETY'||_fr==='RECITATION')){const _e=new Error('Gemini blocked ('+_fr+') — এই উত্তরটা আটকে দেওয়া হয়েছে। লেখাটা একটু বদলে আবার চেষ্টা করো।');_e.kind='safety';throw _e;}
     const groundingMeta = data.candidates[0].groundingMetadata || null;
     return { content, finishReason, groundingMetadata: groundingMeta };
   }
@@ -1410,7 +1410,7 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
 
   async function doRequest(useJsonMode, useFastOpts = fast) {
     if (isCancellationRequested) {
-      const cancelErr = new Error('Request cancelled.');
+      const cancelErr = new Error('অনুরোধ বাতিল করা হয়েছে।');
       cancelErr.kind = 'cancelled';
       cancelErr.name = 'AbortError';
       throw cancelErr;
@@ -1434,13 +1434,13 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
       response = await (bypassThinkingCooldown ? fetch(req.url, reqInit) : guardedFetch(req.url, reqInit));
     } catch (networkError) {
       if (requestController.signal.aborted || isCancellationRequested || networkError?.name === 'AbortError') {
-        const err = new Error('Request cancelled.');
+        const err = new Error('অনুরোধ বাতিল করা হয়েছে।');
         err.kind = 'cancelled';
         err.name = 'AbortError';
         throw err;
       }
       console.error(`[${cfg.name}] network/CORS error:`, networkError);
-      const err = new Error(`Network/CORS error: could not reach the "${cfg.name}" model's API. Check your internet connection or the API URL.${await _aiExplainNetworkFailure(cfg.apiUrl)}`);
+      const err = new Error(`Network/CORS error — "${cfg.name}" model-এর API-তে পৌঁছানো যায়নি। তোমার internet connection বা API URL-টা দেখে নাও।${await _aiExplainNetworkFailure(cfg.apiUrl)}`);
       err.kind = 'network';
       throw err;
     }
@@ -1453,7 +1453,7 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
         detail = (errorPayload && errorPayload.error && (errorPayload.error.message || errorPayload.error.type || errorPayload.error.code)) || (errorPayload ? JSON.stringify(errorPayload) : '');
       } catch (e) { try { detail = await response.text(); } catch (e2) { detail = ''; } }
       console.error(`[${cfg.name}] API HTTP error:`, response.status, detail);
-      const err = new Error(`API request failed for "${cfg.name}" (HTTP ${response.status}): ${detail || 'no further details returned'}`);
+      const err = new Error(`API error — "${cfg.name}"-এর API অনুরোধ ব্যর্থ হয়েছে (HTTP ${response.status}): ${detail || 'আর কোনো বিবরণ পাওয়া যায়নি'}`);
       err.status = response.status;
       err.detail = detail;
       err.payload = errorPayload;
@@ -1462,13 +1462,13 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
 
     let rawText = '';
     try { rawText = await response.text(); } catch (readError) {
-      const err = new Error(`Could not read the response from "${cfg.name}".`);
+      const err = new Error(`"${cfg.name}"-এর উত্তর পড়া যায়নি।`);
       err.kind = 'malformed_response';
       throw err;
     }
     const parsedReply = parseAIResponseText(rawText); // JSON in any common shape, or a streamed (SSE/NDJSON) body
     if (!parsedReply) {
-      const err = new Error(`Unrecognised response format from "${cfg.name}": ${String(rawText).slice(0, 160)}`);
+      const err = new Error(`"${cfg.name}"-এর উত্তরের format চেনা যায়নি: ${String(rawText).slice(0, 160)}`);
       err.kind = 'malformed_response';
       throw err;
     }
@@ -1478,7 +1478,7 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
       // still detect but we'll continue
     }
     if (!content || !String(content).trim()) {
-      const err = new Error(`Empty or unusable response from "${cfg.name}".`);
+      const err = new Error(`"${cfg.name}" থেকে খালি বা ব্যবহার-অযোগ্য উত্তর এসেছে।`);
       err.kind = 'empty_response';
       throw err;
     }
@@ -2104,7 +2104,7 @@ async function readFileAsDataUrlForAI(file) {
   return await new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error(`Could not read ${file.name} for AI upload.`));
+    reader.onerror = () => reject(new Error(`${file.name} ফাইলটা AI-এর জন্য পড়া যায়নি।`));
     reader.readAsDataURL(file);
   });
 }
@@ -2271,10 +2271,10 @@ function _examScopeText(scope, isBn) {
       hint: 'পরিবর্তন করতে চাইলে লেখো (যেমন “প্রশ্নসংখ্যা বাড়াও” বা “রোল নম্বরের ঘর যোগ করো”), অথবা নিচের বোতাম চাপো।',
       button: 'OMR তৈরি করো', input: 'OMR তৈরি করো', summaryFallback: 'OMR শিট তৈরি হয়েছে।'
     } : {
-      noun: 'OMR', failNoun: 'OMR generation',
-      outlineFresh: 'Review the OMR outline before generation:', outlineUpdated: 'Updated OMR outline:',
-      hint: 'Type a change (for example, “increase the number of questions” or “add a roll-number grid”), or press the button below to build the OMR sheet.',
-      button: 'Generate OMR sheet', input: 'Generate OMR sheet', summaryFallback: 'OMR sheet generated.'
+      noun: 'OMR', failNoun: 'OMR তৈরি',
+      outlineFresh: 'OMR তৈরির আগে outline review করো:', outlineUpdated: 'আপডেট করা OMR outline:',
+      hint: 'পরিবর্তন করতে চাইলে লেখো (যেমন “প্রশ্নসংখ্যা বাড়াও” বা “রোল নম্বরের ঘর যোগ করো”), অথবা নিচের বোতাম চাপো।',
+      button: 'OMR তৈরি করো', input: 'OMR তৈরি করো', summaryFallback: 'OMR শিট তৈরি হয়েছে।'
     };
   }
   if (scope === 'questions') {
@@ -2284,10 +2284,10 @@ function _examScopeText(scope, isBn) {
       hint: 'পরিবর্তন করতে চাইলে লেখো (যেমন “MCQ অংশে আরও কভারেজ যোগ করো”), অথবা নিচের বোতাম চাপো।',
       button: 'প্রশ্নপত্র তৈরি করো', input: 'প্রশ্নপত্র তৈরি করো', summaryFallback: 'প্রশ্নপত্র তৈরি হয়েছে।'
     } : {
-      noun: 'question paper', failNoun: 'question-paper generation',
-      outlineFresh: 'Review the question-paper outline before generation:', outlineUpdated: 'Updated question-paper outline:',
-      hint: 'Type a change (for example, add more MCQ coverage), or press the button below to build the question paper.',
-      button: 'Generate question paper', input: 'Generate question paper', summaryFallback: 'Question paper generated.'
+      noun: 'প্রশ্নপত্র', failNoun: 'প্রশ্নপত্র তৈরি',
+      outlineFresh: 'প্রশ্নপত্র তৈরির আগে outline review করো:', outlineUpdated: 'আপডেট করা প্রশ্নপত্রের outline:',
+      hint: 'পরিবর্তন করতে চাইলে লেখো (যেমন “MCQ অংশে আরও কভারেজ যোগ করো”), অথবা নিচের বোতাম চাপো।',
+      button: 'প্রশ্নপত্র তৈরি করো', input: 'প্রশ্নপত্র তৈরি করো', summaryFallback: 'প্রশ্নপত্র তৈরি হয়েছে।'
     };
   }
   return isBn ? {
@@ -2296,10 +2296,10 @@ function _examScopeText(scope, isBn) {
     hint: 'পরিবর্তন করতে চাইলে লেখো (যেমন “MCQ অংশে আরও কভারেজ যোগ করো” বা “OMR অংশ রাখো”), অথবা নিচের বোতাম চাপো।',
     button: 'পরীক্ষা তৈরি করো', input: 'পরীক্ষা তৈরি করো', summaryFallback: 'পরীক্ষার প্রশ্নপত্র তৈরি হয়েছে।'
   } : {
-    noun: 'exam', failNoun: 'exam generation',
-    outlineFresh: 'Review the exam outline before generation:', outlineUpdated: 'Updated exam outline:',
-    hint: 'Type a change (for example, add more MCQ coverage or keep the OMR section), or press the button below to build the exam.',
-    button: 'Generate exam', input: 'Generate exam', summaryFallback: 'Exam paper generated.'
+    noun: 'পরীক্ষা', failNoun: 'পরীক্ষা তৈরি',
+    outlineFresh: 'পরীক্ষা তৈরির আগে outline review করো:', outlineUpdated: 'আপডেট করা পরীক্ষার outline:',
+    hint: 'পরিবর্তন করতে চাইলে লেখো (যেমন “MCQ অংশে আরও কভারেজ যোগ করো” বা “OMR অংশ রাখো”), অথবা নিচের বোতাম চাপো।',
+    button: 'পরীক্ষা তৈরি করো', input: 'পরীক্ষা তৈরি করো', summaryFallback: 'পরীক্ষার প্রশ্নপত্র তৈরি হয়েছে।'
   };
 }
 function _examScopeRule(scope) {
@@ -2378,7 +2378,7 @@ function isTopiclessCreationRequest(rawText) {
 let intentPayloadForGeneration = null;
 let _topicPlan = null;
 let _topicPlanDetails = [];
-let _topicPlanMeta = { docTitle: 'Document', depth: 'standard', estimatedPages: 0, estimatedTokens: 0, useSections: false, reason: '' };
+let _topicPlanMeta = { docTitle: 'ডকুমেন্ট', depth: 'standard', estimatedPages: 0, estimatedTokens: 0, useSections: false, reason: '' };
 let _currentTopicIndex = 0;
 let _accumulatedHTML = '';
 let _lastModelResponse = '';
@@ -2450,10 +2450,10 @@ async function generateHtmlContentWithAutoContinue(promptText, htmlSoFar, finish
     if (isCancellationRequested) break;
     loops++;
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification(`Token limit reached — continuing generation (part ${loops + 1})...`);
+      displayToastNotification(`Token limit শেষ — তৈরি চালিয়ে যাওয়া হচ্ছে (অংশ ${loops + 1})...`);
     }
     if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) {
-      ProgressUI.setLabel(`Token limit reached — continuing generation (part ${loops + 1} of up to ${maxLoops + 1})...`);
+      ProgressUI.setLabel(`Token limit শেষ — তৈরি চালিয়ে যাওয়া হচ্ছে (অংশ ${loops + 1}, সর্বোচ্চ ${maxLoops + 1})...`);
       ProgressUI._setPercent(Math.min(90, 10 + (loops / maxLoops) * 80));
     }
     const continuationMessages = [
@@ -2544,17 +2544,17 @@ async function generateTopicPlan(promptText, fileContextString, isMonochromeMode
   if (!planJson) {
     const fallbackUseSections = explicitLong && getSectionModeEnabled();
     planJson = {
-      doc_title: promptText.slice(0, 80) || 'Document',
+      doc_title: promptText.slice(0, 80) || 'ডকুমেন্ট',
       depth: explicitLong ? 'very_detailed' : (explicitShort ? 'compact' : 'detailed'),
       use_sections: fallbackUseSections,
       estimated_pages: explicitLong ? _longPdfMinPages() : 4,
       estimated_output_tokens: explicitLong ? (fallbackUseSections ? APP_CONFIG.PDF_TOKEN_BUDGETS.LONG_BATCH : APP_CONFIG.PDF_TOKEN_BUDGETS.LONG_DIRECT) : APP_CONFIG.PDF_TOKEN_BUDGETS.DEFAULT_SINGLE,
-      sections: explicitLong ? [{ title: promptText.slice(0, 80) || 'Document', needed: true, estimated_pages: _longPdfMinPages(), target_depth: 'very_deep', visual: 'none' }] : [],
+      sections: explicitLong ? [{ title: promptText.slice(0, 80) || 'ডকুমেন্ট', needed: true, estimated_pages: _longPdfMinPages(), target_depth: 'very_deep', visual: 'none' }] : [],
       reason: 'Planner recovery'
     };
   }
 
-  const docTitle = planJson.doc_title || promptText.slice(0, 80) || 'Document';
+  const docTitle = planJson.doc_title || promptText.slice(0, 80) || 'ডকুমেন্ট';
   const depth = ['compact', 'standard', 'detailed', 'very_detailed'].includes(planJson.depth) ? planJson.depth : (explicitShort ? 'compact' : (explicitLong ? 'very_detailed' : 'detailed'));
   let estimatedPages = Number(planJson.estimated_pages) || (explicitLong ? _longPdfMinPages() : 4);
   // No artificial floor here: the planner's own depth-based estimate stands as-is
@@ -2666,7 +2666,7 @@ async function generateNextSection(sectionIndex, sectionTitle, modelsUsedSet) {
   }
   sectionHtml = normalizeGeneratedSectionHTML(sectionHtml, sectionTitle);
   if (!sectionHtml || sectionHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length < 100) {
-    const err = new Error(`Section "${sectionTitle}" returned too little usable content.`);
+    const err = new Error(`"${sectionTitle}" সেকশনে ব্যবহারযোগ্য কনটেন্ট খুব কম এসেছে।`);
     err.kind = 'malformed_response';
     throw err;
   }
@@ -2754,7 +2754,7 @@ async function generateSectionBatch(startIndex, batchTitles, modelsUsedSet) {
       }
     }
     if (result.finishReason !== 'length') {
-      const err = new Error(`Incomplete batch response: expected ${batchTitles.length} full sections, received fewer.`);
+      const err = new Error(`অসম্পূর্ণ উত্তর এসেছে: ${batchTitles.length}টি পূর্ণ সেকশন দরকার ছিল, তার চেয়ে কম পাওয়া গেছে।`);
       err.kind = 'empty_response';
       throw err;
     }
@@ -2789,7 +2789,7 @@ async function expandLongDocumentUntilMinimumPages(promptText, modelsUsedSet, mi
     if (isCancellationRequested) return false;
 
     if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) {
-      ProgressUI.setLabel(`Long PDF — checking for more genuine depth to add (round ${round}/${maxRounds}, currently ${currentPages} pages)...`);
+      ProgressUI.setLabel(`বড় PDF — আরও গভীরতা যোগ করা যায় কিনা দেখা হচ্ছে (round ${round}/${maxRounds}, এখন ${currentPages} পেজ)...`);
     }
     const outlineContext = (_topicPlan || []).map((title, i) => `${i + 1}. ${title}`).join('\n');
     const currentHTML = typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '';
@@ -2825,7 +2825,7 @@ async function expandLongDocumentUntilMinimumPages(promptText, modelsUsedSet, mi
         if (typeof paginateDocumentCanvasAsync === 'function') await paginateDocumentCanvasAsync(_accumulatedHTML, false);
         if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
         if (typeof displayToastNotification === 'function') {
-          displayToastNotification(`Long PDF reached the safe page ceiling (${_longPdfMaxPagesHard()} pages); stopping expansion.`);
+          displayToastNotification(`বড় PDF নিরাপদ পেজ-সীমায় (${_longPdfMaxPagesHard()} পেজ) পৌঁছেছে; আর বাড়ানো হচ্ছে না।`);
         }
         return true;
       }
@@ -2854,7 +2854,7 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
   if (precomputedPlan) {
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
     if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-      ProgressUI.show('Preparing document sections...', 'AI is preparing the approved structure...');
+      ProgressUI.show('ডকুমেন্টের সেকশন প্রস্তুত হচ্ছে...', 'AI অনুমোদিত কাঠামোটা প্রস্তুত করছে...');
     }
   }
   try {
@@ -2871,14 +2871,14 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
       // typing bubble for the generation overlay now.
       if (loadingElement && loadingElement.isConnected) loadingElement.remove();
       if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-        ProgressUI.show('Planning document outline...', 'AI is creating the document structure...');
+        ProgressUI.show('ডকুমেন্টের outline পরিকল্পনা হচ্ছে...', 'AI ডকুমেন্টের কাঠামো তৈরি করছে...');
       }
     }
     if (plan && Array.isArray(plan.sections) && plan.sections.length && typeof ProgressUI !== 'undefined' && ProgressUI.setScope) {
-      ProgressUI.setScope(`Total sections: ${plan.sections.length}`);
+      ProgressUI.setScope(`মোট সেকশন: ${plan.sections.length}`);
     }
     if (!plan || !plan.useSections || !plan.sections || plan.sections.length === 0) {
-      if (intentPayload && intentPayload.length === 'long_pdf') throw new Error('Long PDF planner did not produce a usable section outline.');
+      if (intentPayload && intentPayload.length === 'long_pdf') throw new Error('বড় PDF-এর পরিকল্পনায় ব্যবহারযোগ্য সেকশন outline পাওয়া যায়নি।');
       if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
       return false;
     }
@@ -2893,7 +2893,7 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
     _updateLivePageNumberFromCurrentDocument();
 
     if (typeof ProgressUI !== 'undefined' && ProgressUI.startStepEstimate) ProgressUI.startStepEstimate(sections.length);
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) ProgressUI.setLabel(`Writing section 1 of ${sections.length}: ${sections[0]}`);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) ProgressUI.setLabel(`${sections.length}টি সেকশনের ১ নম্বরটা লেখা হচ্ছে: ${sections[0]}`);
 
     let allSectionsSuccess = true;
     for (let i = 0; i < sections.length; i++) {
@@ -2903,8 +2903,8 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
       if (isCancellationRequested) break;
 
       const title = sections[i];
-      if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) ProgressUI.setLabel(`Writing section ${i + 1} of ${sections.length}: ${title}`);
-      if (typeof ProgressUI !== 'undefined' && ProgressUI.setScope) ProgressUI.setScope(`Total sections: ${sections.length}  •  Current: ${i + 1}`);
+      if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) ProgressUI.setLabel(`${sections.length}টি সেকশনের ${i + 1} নম্বরটা লেখা হচ্ছে: ${title}`);
+      if (typeof ProgressUI !== 'undefined' && ProgressUI.setScope) ProgressUI.setScope(`মোট সেকশন: ${sections.length}  •  এখন: ${i + 1}`);
 
       const previousHTML = _accumulatedHTML;
       try {
@@ -2913,14 +2913,14 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
         for (let attempt = 1; attempt <= 3 && !sectionHtml; attempt++) {
           try {
             const generated = await generateNextSection(i, title, modelsUsedSet);
-            if (generated && generated.trim().length >= 100) { sectionHtml = generated.trim(); } else { throw new Error('Section response was empty or too short.'); }
+            if (generated && generated.trim().length >= 100) { sectionHtml = generated.trim(); } else { throw new Error('সেকশনের উত্তর খালি বা খুব ছোট এসেছে।'); }
           } catch (e) {
             lastError = e;
             console.warn(`[StepByStep] Section ${i + 1} attempt ${attempt}/3 failed:`, e);
             if (attempt < 3) await new Promise(r => setTimeout(r, 350 * attempt));
           }
         }
-        if (!sectionHtml) { throw new Error(`Section ${i + 1} could not be generated${lastError ? `: ${lastError.message}` : ''}`); }
+        if (!sectionHtml) { throw new Error(`${i + 1} নম্বর সেকশনটা তৈরি করা যায়নি${lastError ? `: ${lastError.message}` : ''}`); }
 
         _accumulatedHTML = previousHTML + sectionHtml;
         if (typeof paginateDocumentCanvasAsync === 'function') await paginateDocumentCanvasAsync(_accumulatedHTML, false);
@@ -2932,7 +2932,7 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
             _accumulatedHTML = previousHTML;
             if (typeof paginateDocumentCanvasAsync === 'function') await paginateDocumentCanvasAsync(_accumulatedHTML, false);
             if (typeof displayToastNotification === 'function') {
-              displayToastNotification(`Long PDF reached the safe page ceiling (${_longPdfMaxPagesHard()} pages); the last section was not added.`);
+              displayToastNotification(`বড় PDF নিরাপদ পেজ-সীমায় (${_longPdfMaxPagesHard()} পেজ) পৌঁছেছে; শেষ সেকশনটা যোগ করা হয়নি।`);
             }
             allSectionsSuccess = false;
             break;
@@ -2947,8 +2947,8 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
         if (isCancellationRequested) break;
       } catch (e) {
         console.error(`[StepByStep] Section ${i + 1} failed:`, e);
-        const reason = describeAIErrorForToast(e) || (e && e.message) || 'unknown error';
-        if (typeof displayToastNotification === 'function') displayToastNotification(`Section ${i + 1} failed — ${reason}`);
+        const reason = describeAIErrorForToast(e) || (e && e.message) || 'অজানা ত্রুটি';
+        if (typeof displayToastNotification === 'function') displayToastNotification(`${i + 1} নম্বর সেকশন ব্যর্থ হয়েছে — ${reason}`);
         allSectionsSuccess = false;
         if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
         break;
@@ -2961,10 +2961,10 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
       await expandLongDocumentUntilMinimumPages(promptText, modelsUsedSet, _longPdfMinPages(), _longExpansionMaxRounds());
       const finalPages = document.getElementById('document-view-container')?.querySelectorAll('.doc-page-canvas').length || 0;
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification(`Long PDF finished at ${finalPages} pages — length was decided by how much genuine depth the topic supported.`);
+        displayToastNotification(`বড় PDF ${finalPages} পেজে শেষ হয়েছে — বিষয়টা যতটা গভীরতা দিতে পেরেছে, দৈর্ঘ্য ততটাই হয়েছে।`);
       }
     }
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) ProgressUI.setLabel('Checking equations & diagrams...');
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) ProgressUI.setLabel('সমীকরণ ও diagram যাচাই হচ্ছে...');
     if (typeof repairEquationsInNewContent === 'function') await repairEquationsInNewContent(modelsUsedSet);
     _accumulatedHTML = typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '';
     _updateLivePageNumberFromCurrentDocument();
@@ -2973,7 +2973,7 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
       if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
       if (typeof ProgressUI !== 'undefined') { ProgressUI.finish();
         setTimeout(() => { if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide(); }, 500); }
-      if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `"${docTitle}" — notes generated!`);
+      if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `"${docTitle}" — নোট তৈরি হয়েছে!`);
       intentPayloadForGeneration = null;
       _generationLockedModelConfig = null;
       return true;
@@ -2981,7 +2981,7 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
       if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
       if (typeof ProgressUI !== 'undefined') { ProgressUI.finish();
         setTimeout(() => { if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide(); }, 500); }
-      if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `"${docTitle}" — partially generated (some sections skipped).`);
+      if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `"${docTitle}" — আংশিক তৈরি হয়েছে (কিছু সেকশন বাদ গেছে)।`);
       intentPayloadForGeneration = null;
       return true;
     }
@@ -2991,7 +2991,7 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
     if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
     intentPayloadForGeneration = null;
-    if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Error: ${error.message}`);
+    if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `ত্রুটি: ${error.message}`);
     return false;
   }
 }
@@ -3093,8 +3093,8 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
     // visible for the entire time the AI is actually writing.
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
     if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-      ProgressUI.show('Generating PDF...', 'AI is writing the document…');
-      ProgressUI.setStage('AI is writing…', 15, 72);
+      ProgressUI.show('PDF তৈরি হচ্ছে...', 'AI ডকুমেন্ট লিখছে…');
+      ProgressUI.setStage('AI লিখছে…', 15, 72);
     }
 
     const _needsW = _computePromptNeeds(promptText, { stage: 'write' });
@@ -3115,7 +3115,7 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
       maxTokens: undefined
     });
     if (result && result.modelConfig) _generationLockedModelConfig = result.modelConfig;
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Processing AI response…', 72, 84);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('AI-এর উত্তর প্রসেস হচ্ছে…', 72, 84);
     let generated = extractHTML(result);
 
     if (generated && generated.startsWith('{') && generated.includes('"action"')) {
@@ -3144,19 +3144,19 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
 
     if (requestSessionId !== APP_STATE.activeSessionId) return { ok: false, aborted: true };
     if (usableTextLength(generated) < 250) {
-      const msg = 'The AI did not generate any document content. Please try a more specific request, or check your AI model settings.';
+      const msg = 'AI কোনো ডকুমেন্ট কনটেন্ট তৈরি করেনি। আরও নির্দিষ্ট করে অনুরোধ করো, অথবা তোমার AI model সেটিংস দেখে নাও।';
       if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', msg);
       if (typeof displayToastNotification === 'function') displayToastNotification(msg);
       return { ok: false, message: msg };
     }
 
     if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Rendering A4 pages…', 84, 96);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('A4 পেজ সাজানো হচ্ছে…', 84, 96);
     const finalHTML = isEmptyCanvas || isReplaceIntent ? generated : `${existingHTML}<br><br>${generated}`;
     _accumulatedHTML = finalHTML;
     if (typeof setDocumentHTMLAndPaginate === 'function') await setDocumentHTMLAndPaginate(finalHTML, false);
     _updateLivePageNumberFromCurrentDocument();
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Finalizing PDF…', 96, 99);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('PDF চূড়ান্ত করা হচ্ছে…', 96, 99);
 
     const currentPages = document.getElementById('document-view-container')?.querySelectorAll('.doc-page-canvas').length || 0;
     const lastText = typeof getCanvasContentWithLatexSource === 'function' ? getCanvasContentWithLatexSource().slice(-18000) : '';
@@ -3200,20 +3200,20 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
     // here so an error doesn't leave a stuck "typing..." bubble.
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
     console.error('[Default PDF Direct Mode] failed:', e);
-    const errorMsg = (e && e.message) ? String(e.message) : 'Unknown error.';
+    const errorMsg = (e && e.message) ? String(e.message) : 'অজানা ত্রুটি।';
     if (e && e.noModelConfigured) {
       if (typeof appendChatMessageToUI === 'function') {
-        appendChatMessageToUI('error', 'No AI model configured. Please click the "AI Models" button in the top bar, add a model, and try again.');
+        appendChatMessageToUI('error', 'আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।');
       }
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification('No AI model added — please configure one in AI Models.');
+        displayToastNotification('কোনো AI model যোগ করা নেই — সেটিংস (⋮) → API key-তে key বসাও।');
       }
     } else {
       if (typeof appendChatMessageToUI === 'function') {
-        appendChatMessageToUI('error', `PDF generation failed: ${errorMsg}`);
+        appendChatMessageToUI('error', `PDF তৈরি ব্যর্থ হয়েছে: ${errorMsg}`);
       }
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification(`Error: ${errorMsg}`);
+        displayToastNotification(`ত্রুটি: ${errorMsg}`);
       }
     }
     if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
@@ -3305,8 +3305,8 @@ async function generateExplicitLengthPDFDirectMode(promptText, fileContextString
     // visible for the entire time the AI is actually writing.
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
     if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-      ProgressUI.show(`Generating ${modeLabel} PDF...`, isLong ? `Writing a comprehensive document — length is decided by the topic's real depth.` : 'Writing a compact complete document (target about 2–5 A4 pages).');
-      ProgressUI.setStage('AI is writing…', 15, 72);
+      ProgressUI.show(`${isLong ? 'বড়' : 'ছোট'} PDF তৈরি হচ্ছে...`, isLong ? 'বিস্তারিত ডকুমেন্ট লেখা হচ্ছে — দৈর্ঘ্য বিষয়ের আসল গভীরতা অনুযায়ী হবে।' : 'সংক্ষিপ্ত কিন্তু পূর্ণাঙ্গ ডকুমেন্ট লেখা হচ্ছে (লক্ষ্য প্রায় ২–৫ A4 পেজ)।');
+      ProgressUI.setStage('AI লিখছে…', 15, 72);
     }
 
     const _needsW = _computePromptNeeds(promptText, { stage: 'write' });
@@ -3322,12 +3322,12 @@ async function generateExplicitLengthPDFDirectMode(promptText, fileContextString
       `OUTPUT SAFETY: the result must contain substantial visible explanatory content. Use semantic HTML suitable for the existing A4 pagination engine.` + _bnOrderFinalReminder();
 
     let result = await callAIAPI([{ role: 'system', content: writingSystemPrompt }, { role: 'user', content: userPrompt }], { forceJson: false, modelsUsedSet, maxTokens: undefined });
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Processing AI response…', 72, 84);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('AI-এর উত্তর প্রসেস হচ্ছে…', 72, 84);
     let generated = extractHTML(result);
     const minUsefulChars = isLong ? 1200 : 500;
 
     if (textLength(generated) < minUsefulChars) {
-      if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Recovery request…', 72, 84, { indeterminate: true });
+      if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('আবার চেষ্টা করা হচ্ছে…', 72, 84, { indeterminate: true });
       const retry = await callAIAPI([
         { role: 'system', content: writingSystemPrompt + `\nRECOVERY MODE: the previous response was too short or empty. Write the actual complete document now. Do not output only a title, outline, JSON, or explanation. Return substantive HTML only.` },
         { role: 'user', content: userPrompt + `\nIMPORTANT: the final result must contain substantial visible document content.` }
@@ -3342,14 +3342,14 @@ async function generateExplicitLengthPDFDirectMode(promptText, fileContextString
     }
 
     if (textLength(generated) < minUsefulChars) {
-      throw new Error(`${modeLabel} PDF generation returned insufficient document content.`);
+      throw new Error('PDF তৈরিতে যথেষ্ট ডকুমেন্ট কনটেন্ট পাওয়া যায়নি।');
     }
 
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Rendering A4 pages…', 84, 96);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('A4 পেজ সাজানো হচ্ছে…', 84, 96);
     const finalHTML = existingHTML ? `${existingHTML}<br><br>${generated}` : generated;
     if (typeof setDocumentHTMLAndPaginate === 'function') await setDocumentHTMLAndPaginate(finalHTML, false);
     _updateLivePageNumberFromCurrentDocument();
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Finalizing PDF…', 96, 99);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('PDF চূড়ান্ত করা হচ্ছে…', 96, 99);
     if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
 
     if (isLong) {
@@ -3359,7 +3359,7 @@ async function generateExplicitLengthPDFDirectMode(promptText, fileContextString
         if (beforePages >= _longPdfMaxPagesHard()) break;
         if (isCancellationRequested) break;
         if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) {
-          ProgressUI.setLabel(`Checking for more genuine depth to add (round ${round}/${maxExpansionRounds}, currently ${beforePages} pages)...`);
+          ProgressUI.setLabel(`আরও গভীরতা যোগ করা যায় কিনা দেখা হচ্ছে (round ${round}/${maxExpansionRounds}, এখন ${beforePages} পেজ)...`);
         }
         try {
           const expansion = await callAIAPI([
@@ -3385,7 +3385,7 @@ async function generateExplicitLengthPDFDirectMode(promptText, fileContextString
           const afterPages = document.getElementById('document-view-container')?.querySelectorAll('.doc-page-canvas').length || 0;
           if (afterPages > _longPdfMaxPagesHard()) {
             if (typeof displayToastNotification === 'function') {
-              displayToastNotification(`Long PDF reached the safe page ceiling (${_longPdfMaxPagesHard()} pages); stopping expansion.`);
+              displayToastNotification(`বড় PDF নিরাপদ পেজ-সীমায় (${_longPdfMaxPagesHard()} পেজ) পৌঁছেছে; আর বাড়ানো হচ্ছে না।`);
             }
             break;
           }
@@ -3397,7 +3397,7 @@ async function generateExplicitLengthPDFDirectMode(promptText, fileContextString
       }
       const finalPages = document.getElementById('document-view-container')?.querySelectorAll('.doc-page-canvas').length || 0;
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification(`Long PDF finished at ${finalPages} pages based on the topic's actual depth.`);
+        displayToastNotification(`বিষয়ের আসল গভীরতা অনুযায়ী বড় PDF ${finalPages} পেজে শেষ হয়েছে।`);
       }
     }
 
@@ -3448,11 +3448,11 @@ async function generateLongPDFDirectMode(promptText, fileContextString, isMonoch
   intentPayloadForGeneration = { intent: 'create_pdf', length: 'long_pdf', extraDetail: _extraDetailOn(), language: outputLanguage, sectionMode: false, visual: APP_STATE.canvasIllustrationsEnabled === true ? 'canvas' : null };
 
   if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-    ProgressUI.show('Generating Long PDF directly...', `Sections are OFF. Writing one continuous document — length is decided by the topic's real depth.`);
+    ProgressUI.show('বড় PDF সরাসরি তৈরি হচ্ছে...', 'সেকশন বন্ধ আছে। একটানা ডকুমেন্ট লেখা হচ্ছে — দৈর্ঘ্য বিষয়ের আসল গভীরতা অনুযায়ী হবে।');
     ProgressUI.startAutoEstimate(Math.max(APP_CONFIG.SINGLE_SHOT_ESTIMATED_SECONDS * 2, 28));
     // Same fix as the other direct-mode generators — startPct >=25 so this
     // shows "Write" on the modal, not "Plan".
-    ProgressUI.setStage('AI LONG generation in progress…', 26, 72, { indeterminate: true });
+    ProgressUI.setStage('AI বড় PDF তৈরি করছে…', 26, 72, { indeterminate: true });
   }
 
   const extractDirectHTML = (result) => {
@@ -3485,7 +3485,7 @@ async function generateLongPDFDirectMode(promptText, fileContextString, isMonoch
     });
     if (result && result.modelConfig) _generationLockedModelConfig = result.modelConfig;
 
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Processing AI response…', 72, 84);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('AI-এর উত্তর প্রসেস হচ্ছে…', 72, 84);
     let generated = extractDirectHTML(result);
     if (usableTextLength(generated) < 1200) {
       const retryMessages = [{ role: 'system', content: directSystem + `\n\nRECOVERY RULE: Your previous response was too short. Write the actual full document now. Do not output only the title or outline. Return substantive HTML only.` }, { role: 'user', content: userContent + `\n\nIMPORTANT: The final document must contain substantial explanatory content, not just a title.` }];
@@ -3496,14 +3496,14 @@ async function generateLongPDFDirectMode(promptText, fileContextString, isMonoch
     }
 
     if (requestSessionId !== APP_STATE.activeSessionId) return false;
-    if (usableTextLength(generated) < 300) throw new Error('Long PDF direct generation returned no substantive document content.');
+    if (usableTextLength(generated) < 300) throw new Error('বড় PDF সরাসরি তৈরিতে কোনো উল্লেখযোগ্য কনটেন্ট পাওয়া যায়নি।');
 
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Rendering A4 pages…', 84, 96);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('A4 পেজ সাজানো হচ্ছে…', 84, 96);
     baseHTML = keepExisting ? `${existingHTML}<br><br>${generated}` : generated;
     _accumulatedHTML = baseHTML;
     if (typeof setDocumentHTMLAndPaginate === 'function') await setDocumentHTMLAndPaginate(baseHTML, false);
     _updateLivePageNumberFromCurrentDocument();
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Finalizing PDF…', 96, 99);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('PDF চূড়ান্ত করা হচ্ছে…', 96, 99);
 
     let lowGrowthStreak = 0;
     for (let round = 1; round <= maxRounds; round++) {
@@ -3513,7 +3513,7 @@ async function generateLongPDFDirectMode(promptText, fileContextString, isMonoch
       if (currentPages >= _longPdfMaxPagesHard()) break;
 
       if (typeof ProgressUI !== 'undefined' && ProgressUI.setLabel) {
-        ProgressUI.setLabel(`Checking for more genuine depth (round ${round}/${maxRounds}, currently ${currentPages} pages)...`);
+        ProgressUI.setLabel(`আরও গভীরতা আছে কিনা দেখা হচ্ছে (round ${round}/${maxRounds}, এখন ${currentPages} পেজ)...`);
       }
       const currentHTML = typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '';
       const continuationSystem =
@@ -3566,7 +3566,7 @@ async function generateLongPDFDirectMode(promptText, fileContextString, isMonoch
       }
       if (afterPages > _longPdfMaxPagesHard()) {
         if (typeof displayToastNotification === 'function') {
-          displayToastNotification(`Long PDF reached the safe page ceiling (${_longPdfMaxPagesHard()} pages); stopping expansion.`);
+          displayToastNotification(`বড় PDF নিরাপদ পেজ-সীমায় (${_longPdfMaxPagesHard()} পেজ) পৌঁছেছে; আর বাড়ানো হচ্ছে না।`);
         }
         if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
         break;
@@ -3580,7 +3580,7 @@ async function generateLongPDFDirectMode(promptText, fileContextString, isMonoch
     _updateLivePageNumberFromCurrentDocument();
     const finalPages = document.getElementById('document-view-container')?.querySelectorAll('.doc-page-canvas').length || 0;
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification(`Long PDF finished at ${finalPages} pages based on the topic's actual depth.`);
+      displayToastNotification(`বিষয়ের আসল গভীরতা অনুযায়ী বড় PDF ${finalPages} পেজে শেষ হয়েছে।`);
     }
     if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
     if (typeof ProgressUI !== 'undefined') { ProgressUI.finish();
@@ -3751,7 +3751,7 @@ async function computeDocumentAnalytics(startTimestamp, modelsUsedSet) {
 
   const readingTime = Math.max(1, Math.ceil(wordCount / 200));
   const timeTaken = Date.now() - startTimestamp;
-  const timeStr = timeTaken < 60000 ? (timeTaken / 1000).toFixed(1) + 's' : Math.floor(timeTaken / 60000) + 'm ' + Math.floor((timeTaken % 60000) / 1000) + 's';
+  const timeStr = timeTaken < 60000 ? (timeTaken / 1000).toFixed(1) + ' সেকেন্ড' : Math.floor(timeTaken / 60000) + ' মিনিট ' + Math.floor((timeTaken % 60000) / 1000) + ' সেকেন্ড';
   const modelNames = Array.from(modelsUsedSet || new Set()).filter(Boolean);
 
   const headingTexts = h2s.length ? h2s : Array.from(headings).map(h => h.textContent.trim()).filter(Boolean);
@@ -3763,19 +3763,19 @@ async function computeDocumentAnalytics(startTimestamp, modelsUsedSet) {
 function formatAnalyticsChatMessage(analytics) {
   const { totalPages, wordCount, tables, equations, images, photos, illustrations, diagrams, sections, outline, readingTime, timeTaken, modelsUsed, keyTopics } = analytics;
   let html = '<div style="background:var(--primary-light); padding:12px 16px; border-radius:var(--radius-md); margin:4px 0;">';
-  html += `<div style="font-weight:700; font-size:1rem; margin-bottom:6px;">Document Analytics</div>`;
+  html += `<div style="font-weight:700; font-size:1rem; margin-bottom:6px;">ডকুমেন্টের তথ্য</div>`;
   html += `<div style="display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:0.9rem;">`;
-  html += `<span>Pages: ${totalPages}</span>`;
-  html += `<span>Words: ${wordCount.toLocaleString()}</span>`;
-  html += `<span>Reading: ~${readingTime} min</span>`;
-  html += `<span>Sections: ${sections}</span>`;
-  html += `<span>Tables: ${tables}</span>`;
-  html += `<span>Equations: ${equations}</span>`;
-  html += `<span>Images: ${images}${illustrations ? ` <small style="opacity:.7;">(${photos || 0} photo${photos === 1 ? '' : 's'} + ${illustrations} illustration${illustrations === 1 ? '' : 's'})</small>` : ''}</span>`;
-  html += `<span>Diagrams: ${diagrams}</span>`;
-  if (modelsUsed.length) html += `<span style="grid-column:1/-1;">AI models used: ${modelsUsed.join(', ')}</span>`;
-  if (keyTopics && keyTopics.length) html += `<span style="grid-column:1/-1;">Key topics: ${keyTopics.slice(0, 6).join(', ')}</span>`;
-  html += `<span style="grid-column:1/-1;">Working Time taken: ${timeTaken}</span>`;
+  html += `<span>পেজ: ${totalPages}</span>`;
+  html += `<span>শব্দ: ${wordCount.toLocaleString()}</span>`;
+  html += `<span>পড়তে লাগবে: ~${readingTime} মিনিট</span>`;
+  html += `<span>সেকশন: ${sections}</span>`;
+  html += `<span>টেবিল: ${tables}</span>`;
+  html += `<span>সমীকরণ: ${equations}</span>`;
+  html += `<span>ছবি: ${images}${illustrations ? ` <small style="opacity:.7;">(${photos || 0}টি photo + ${illustrations}টি illustration)</small>` : ''}</span>`;
+  html += `<span>Diagram: ${diagrams}</span>`;
+  if (modelsUsed.length) html += `<span style="grid-column:1/-1;">ব্যবহৃত AI model: ${modelsUsed.join(', ')}</span>`;
+  if (keyTopics && keyTopics.length) html += `<span style="grid-column:1/-1;">মূল বিষয়: ${keyTopics.slice(0, 6).join(', ')}</span>`;
+  html += `<span style="grid-column:1/-1;">তৈরিতে লেগেছে: ${timeTaken}</span>`;
   html += `</div>`;
   if (outline && outline.length) html += `<div style="margin-top:6px; font-size:0.85rem; color:var(--text-secondary);">Outline: ${outline.slice(0, 5).join(' → ')}${outline.length > 5 ? ' …' : ''}</div>`;
   html += '</div>';
@@ -3976,7 +3976,7 @@ function validateAIActionHandlers() {
   const missing = Object.entries(required).filter(([, name]) => typeof window[name] !== 'function').map(([action, name]) => `${action} → ${name}`);
   if (missing.length) {
     console.error('[AI Action Self-Check] Missing handlers:', missing);
-    if (typeof displayToastNotification === 'function') displayToastNotification(`AI action handler missing: ${missing[0]}`);
+    if (typeof displayToastNotification === 'function') displayToastNotification(`AI action handler পাওয়া যাচ্ছে না: ${missing[0]}`);
     return false;
   }
   return true;
@@ -3994,7 +3994,7 @@ async function handleRefineAction(promptText, intentPayload, pageContext, models
 
   let pagesToRefine = [];
   const container = document.getElementById('document-view-container');
-  if (!container) { throw new Error('No document container found.'); }
+  if (!container) { throw new Error('ডকুমেন্টের জায়গাটা পাওয়া যায়নি।'); }
   const allPages = Array.from(container.querySelectorAll('.doc-page-canvas'));
   if (targetPages && targetPages.length) {
     pagesToRefine = targetPages.map(n => {
@@ -4005,7 +4005,7 @@ async function handleRefineAction(promptText, intentPayload, pageContext, models
     if (allPages.length) pagesToRefine = [allPages[0]];
   }
   if (!pagesToRefine.length) {
-    throw new Error('No valid pages to refine. Please specify a page number with @page or select a page.');
+    throw new Error('Refine করার মতো কোনো পেজ নেই। @page দিয়ে পেজ নম্বর দাও অথবা একটা পেজ বেছে নাও।');
   }
 
   let contextString = '';
@@ -4042,10 +4042,10 @@ async function handleRefineAction(promptText, intentPayload, pageContext, models
   if (!parsed && result.content && result.content.trim().startsWith('{')) {
     parsed = attemptRepairAndParse(result.content);
   }
-  if (!parsed) throw new Error('AI response could not be parsed as JSON.');
+  if (!parsed) throw new Error('AI-এর উত্তর JSON হিসেবে পড়া যায়নি।');
 
   let applied = false;
-  let summary = parsed.chat_summary || 'Refinement applied.';
+  let summary = parsed.chat_summary || 'Refine করা হয়েছে।';
   if (parsed.action === 'update_pages' && Array.isArray(parsed.updates) && parsed.updates.length) {
     const updates = parsed.updates.map(u => ({
       page_number: parseInt(u.page_number, 10),
@@ -4055,7 +4055,7 @@ async function handleRefineAction(promptText, intentPayload, pageContext, models
     const updateNums = updates.map(u => u.page_number);
     const allCovered = targetNums.every(n => updateNums.includes(n));
     if (!allCovered) {
-      throw new Error('AI did not return updates for all target pages.');
+      throw new Error('AI সব লক্ষ্য পেজের আপডেট দেয়নি।');
     }
     if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
     if (typeof updateSpecificPagesByNumber === 'function') {
@@ -4077,11 +4077,11 @@ async function handleRefineAction(promptText, intentPayload, pageContext, models
       applied = false;
     }
   } else {
-    throw new Error('AI did not return a valid update action.');
+    throw new Error('AI বৈধ কোনো আপডেট দেয়নি।');
   }
 
   if (!applied) {
-    throw new Error('Could not apply refinement updates to the document.');
+    throw new Error('ডকুমেন্টে refine-এর আপডেট প্রয়োগ করা যায়নি।');
   }
 
   if (typeof processMathEquationsInContainer === 'function') processMathEquationsInContainer(container);
@@ -4568,12 +4568,12 @@ function _copyMarkEquationParagraphs(html) {
 // language is translated, output type becomes PDF page(s) or a slide deck.
 // Content (facts, numbers, formulas, code, tables, lists) is never dropped.
 const _COPY_LANGUAGE_FORMAT_LABELS = {
-  english: 'English only',
-  bengali: 'Bengali only',
-  english_bengali: 'English then Bengali',
-  bengali_english: 'Bengali then English',
-  english_bengali_explain: 'English + Bengali Explained',
-  english_bengali_translate_explain: 'English + Translation + Bengali Explained'
+  english: 'শুধু English',
+  bengali: 'শুধু বাংলা',
+  english_bengali: 'English-এর পর বাংলা',
+  bengali_english: 'বাংলার পর English',
+  english_bengali_explain: 'English + বাংলা ব্যাখ্যা',
+  english_bengali_translate_explain: 'English + অনুবাদ + বাংলা ব্যাখ্যা'
 };
 
 function _getCopyLanguageFormat() {
@@ -4732,7 +4732,7 @@ async function _copyInjectFigures(html) {
     if (rec && rec.dataUrl) found.set(tok, rec); else missing++;
   }
   if (missing > 0 && typeof displayToastNotification === 'function') {
-    displayToastNotification(`${missing} picture(s) from the source file are no longer available — please re-attach the file to include them.`);
+    displayToastNotification(`মূল ফাইলের ${missing}টি ছবি আর পাওয়া যাচ্ছে না — ছবিগুলো রাখতে ফাইলটা আবার attach করো।`);
   }
   // token alone in a <p> (possibly inside <b>/<span>): replace the whole paragraph by a figure block
   const alone = new RegExp(`<p[^>]*>\\s*(?:<(?:b|strong|i|em|span|code)[^>]*>\\s*)*(${T})\\s*(?:</(?:b|strong|i|em|span|code)>\\s*)*</p>`, 'g');
@@ -4773,7 +4773,7 @@ async function _copyRestyleChunk(chunk, idx, total, env, depth = 0) {
       if (/429|rate|quota|too many|overload|503|resource.?exhausted/i.test(_msg)) {
         if (env.limit > 1) {
           env.limit = Math.max(1, Math.floor(env.limit * 0.6));
-          if (!env.notifiedSlow && typeof displayToastNotification === 'function') { env.notifiedSlow = true; displayToastNotification('API rate limit reached — slowing down automatically.'); }
+          if (!env.notifiedSlow && typeof displayToastNotification === 'function') { env.notifiedSlow = true; displayToastNotification('API rate limit শেষ — নিজে থেকেই গতি কমানো হচ্ছে।'); }
         }
         await new Promise(r => setTimeout(r, 2500 * (attempt + 1) + Math.random() * 1000));
       } else {
@@ -4837,13 +4837,13 @@ async function handleCopyStyleCommand(inputField, opts = {}) {
     if (typeof displayToastNotification === 'function') {
       const filesStillReading = Object.values(APP_STATE.attachedFiles || {}).some(fileData => fileData && fileData.status === 'queued');
       displayToastNotification(filesStillReading
-        ? 'Please wait until the uploaded file has finished being read.'
-        : 'Attach a readable file first, then use Copy / Copy & Refine.');
+        ? 'আপলোড করা ফাইলটা পড়া শেষ হওয়া পর্যন্ত অপেক্ষা করো।'
+        : 'আগে পড়া যায় এমন একটা ফাইল attach করো, তারপর Copy / Copy & Refine ব্যবহার করো।');
     }
     return;
   }
   if (APP_STATE.isAIGenerating) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('Please wait for the current AI task to finish first.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('চলমান AI কাজটা শেষ হওয়া পর্যন্ত অপেক্ষা করো।');
     return;
   }
 
@@ -4900,8 +4900,8 @@ async function handleCopyStyleCommand(inputField, opts = {}) {
 
   try {
     if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-      ProgressUI.show(isRefine ? 'Copying & refining…' : 'Copying & restyling…', isRefine ? 'Removing AI chatter, restyling, adding helpful figures — content otherwise unchanged.' : 'Reformatting the attached file content — nothing added or removed.');
-      ProgressUI.setStage('AI restyling…', 8, 78, { indeterminate: true });
+      ProgressUI.show(isRefine ? 'Copy ও refine হচ্ছে…' : 'Copy ও সাজানো হচ্ছে…', isRefine ? 'AI-এর বাড়তি কথা সরিয়ে, সাজিয়ে, দরকারি ছবি যোগ করা হচ্ছে — বাকি কনটেন্ট অপরিবর্তিত।' : 'Attach করা ফাইলের কনটেন্ট নতুন করে সাজানো হচ্ছে — কিছু যোগ বা বাদ দেওয়া হচ্ছে না।');
+      ProgressUI.setStage('AI সাজাচ্ছে…', 8, 78, { indeterminate: true });
     }
 
     const sourceBlocks = attachedEntries.map(([, fileData], i) => {
@@ -4944,7 +4944,7 @@ async function handleCopyStyleCommand(inputField, opts = {}) {
       let chatContext = '';
       if (isRefine) {
         // Layer 1 (code) + layer 2 (one small AI call for the unclear turns) run on the WHOLE text, before chunking.
-        if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Cleaning chat text…', 8, 14, { indeterminate: true });
+        if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Chat-এর লেখা পরিষ্কার হচ্ছে…', 8, 14, { indeterminate: true });
         const sm = await _refineCleanSourceSmart(cleaned, _ceTotals, modelsUsed);
         cleaned = sm.text; chatContext = sm.context;
       }
@@ -4957,7 +4957,7 @@ async function handleCopyStyleCommand(inputField, opts = {}) {
         after: isRefine && pi < parts.length - 1 ? flat(parts[pi + 1], 220, false) : ''
       }));
     }
-    if (!chunks.length) throw new Error('The attached file has no readable text.');
+    if (!chunks.length) throw new Error('Attach করা ফাইলে পড়া যায় এমন কোনো লেখা নেই।');
 
     const env = {
       system: copySystem,
@@ -4988,19 +4988,19 @@ async function handleCopyStyleCommand(inputField, opts = {}) {
       doneParts++;
       if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) {
         const pct = 8 + Math.round((doneParts / chunks.length) * 70);
-        ProgressUI.setStage(`AI restyling… part ${doneParts} of ${chunks.length}`, pct, Math.min(78, pct + 1));
+        ProgressUI.setStage(`AI সাজাচ্ছে… ${chunks.length} অংশের ${doneParts} নম্বরটা`, pct, Math.min(78, pct + 1));
       }
       return partHtml;
     });
 
     if (isCancellationRequested && parts.some(p => !p)) {
       env.stats.warnings++;
-      if (typeof displayToastNotification === 'function') displayToastNotification('Stopped early — only the finished parts were inserted.');
+      if (typeof displayToastNotification === 'function') displayToastNotification('আগেই থামানো হয়েছে — শুধু শেষ হওয়া অংশগুলো বসানো হয়েছে।');
     }
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Finalizing…', 78, 92);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('চূড়ান্ত করা হচ্ছে…', 78, 92);
 
     let html = parts.filter(Boolean).join('\n').trim();
-    if (!html) throw new Error('The AI returned an empty response.');
+    if (!html) throw new Error('AI খালি উত্তর দিয়েছে।');
     if (typeof normalizeMathLayoutHTML === 'function') html = normalizeMathLayoutHTML(html);
     _ensureCopySpacingStyle();
     html = _copyMarkEquationParagraphs(html);
@@ -5024,30 +5024,30 @@ async function handleCopyStyleCommand(inputField, opts = {}) {
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
     if (typeof appendChatMessageToUI === 'function') {
       appendChatMessageToUI('ai', isRefine
-        ? `Copied & refined${copyLanguageFormat !== 'default' ? ` (${_COPY_LANGUAGE_FORMAT_LABELS[copyLanguageFormat]})` : ''} — AI chatter removed, headings sized, content otherwise unchanged.`
+        ? `Copy ও refine হয়েছে${copyLanguageFormat !== 'default' ? ` (${_COPY_LANGUAGE_FORMAT_LABELS[copyLanguageFormat]})` : ''} — AI-এর বাড়তি কথা সরানো হয়েছে, heading ঠিক করা হয়েছে, বাকি কনটেন্ট অপরিবর্তিত।`
         : (attachedEntries.length > 1 ?
-          `Copied and restyled ${attachedEntries.length} files' content — nothing added or removed.` :
-          `Copied and restyled the file's content — nothing added or removed.`));
+          `${attachedEntries.length}টি ফাইলের কনটেন্ট Copy করে সাজানো হয়েছে — কিছু যোগ বা বাদ দেওয়া হয়নি।` :
+          `ফাইলের কনটেন্ট Copy করে সাজানো হয়েছে — কিছু যোগ বা বাদ দেওয়া হয়নি।`));
     }
     if (isRefine && (_ceTotals.userTurns || _ceTotals.chatterTurns || _ceTotals.scaffoldLines || _ceTotals.aiUnits) && typeof appendChatMessageToUI === 'function') {
       const bits = [];
-      if (_ceTotals.scaffoldLines) bits.push(`${_ceTotals.scaffoldLines} scaffolding line(s) (From / you asked / message time / response labels, UI buttons, citation marks)`);
-      if (_ceTotals.userTurns) bits.push(`${_ceTotals.userTurns} of your own prompt(s)`);
-      if (_ceTotals.chatterTurns) bits.push(`${_ceTotals.chatterTurns} small-talk / offer-only reply(ies)`);
-      if (_ceTotals.trimmed) bits.push(`openers / follow-up offers trimmed from ${_ceTotals.trimmed} answer(s)`);
-      if (_ceTotals.aiUnits) bits.push(`${_ceTotals.aiUnits} sentence(s) the AI judged conversation-only from context`);
-      appendChatMessageToUI('ai', `Chat-export cleanup removed: ${bits.join('; ')}.`);
+      if (_ceTotals.scaffoldLines) bits.push(`${_ceTotals.scaffoldLines}টি কাঠামোগত লাইন (From / you asked / message time / response label, UI বোতাম, citation চিহ্ন)`);
+      if (_ceTotals.userTurns) bits.push(`তোমার নিজের ${_ceTotals.userTurns}টি prompt`);
+      if (_ceTotals.chatterTurns) bits.push(`${_ceTotals.chatterTurns}টি আড্ডা / শুধু-প্রস্তাবের উত্তর`);
+      if (_ceTotals.trimmed) bits.push(`${_ceTotals.trimmed}টি উত্তর থেকে শুরুর কথা / পরের প্রস্তাব ছাঁটা হয়েছে`);
+      if (_ceTotals.aiUnits) bits.push(`${_ceTotals.aiUnits}টি বাক্য, যেগুলো AI প্রসঙ্গ দেখে শুধু কথাবার্তা বলে মনে করেছে`);
+      appendChatMessageToUI('ai', `Chat export পরিষ্কার করে সরানো হয়েছে: ${bits.join('; ')}।`);
     }
-    if (typeof displayToastNotification === 'function') displayToastNotification(isRefine ? 'Copy & Refine complete.' : 'Copy complete — restyled only, content unchanged.');
+    if (typeof displayToastNotification === 'function') displayToastNotification(isRefine ? 'Copy & Refine শেষ।' : 'Copy শেষ — শুধু সাজানো হয়েছে, কনটেন্ট অপরিবর্তিত।');
     if (typeof env !== 'undefined' && env.stats && env.stats.rawParts && typeof appendChatMessageToUI === 'function') {
-      appendChatMessageToUI('ai', `${env.stats.rawParts} part(s) could not be restyled by the AI, so their original text was inserted as plain paragraphs — nothing was lost.`);
+      appendChatMessageToUI('ai', `${env.stats.rawParts}টি অংশ AI সাজাতে পারেনি, তাই সেগুলোর মূল লেখা সাধারণ অনুচ্ছেদ হিসেবে বসানো হয়েছে — কিছু হারায়নি।`);
     }
   } catch (err) {
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
     console.error('Copy-style command failed:', err);
     if (opts.restoreText && !inputField.value) { inputField.value = opts.restoreText; if (typeof autoResizeTextarea === 'function') autoResizeTextarea(inputField); }
-    if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Copy failed: ${err.message || err}`);
-    if (typeof displayToastNotification === 'function') displayToastNotification(`Error Copy failed: ${err.message || err}`);
+    if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Copy ব্যর্থ হয়েছে: ${err.message || err}`);
+    if (typeof displayToastNotification === 'function') displayToastNotification(`ত্রুটি: Copy ব্যর্থ হয়েছে: ${err.message || err}`);
   } finally {
     if (typeof ProgressUI !== 'undefined') { ProgressUI.finish(); setTimeout(() => { if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide(); }, 300); }
     APP_STATE.isAIGenerating = false;
@@ -5096,7 +5096,7 @@ async function handleCopyTextCommand(inputField) {
 
   const _needChars = refine ? (typeof COPY_REFINE_TEXT_MIN_CHARS === 'number' ? COPY_REFINE_TEXT_MIN_CHARS : 1) : _copyMin;
   if (!text || _typedChars < _needChars) {
-    const _msg = `${refine ? 'Copy & Refine' : 'Copy'} needs an attached file or at least ${_needChars} characters in the box (now ${_typedChars}).`;
+    const _msg = `${refine ? 'Copy & Refine' : 'Copy'}-এর জন্য attach করা ফাইল অথবা বাক্সে অন্তত ${_needChars} অক্ষর লাগবে (এখন ${_typedChars}টি আছে)।`;
     if (typeof showAtCommandToast === 'function') showAtCommandToast(_msg);
     else if (typeof displayToastNotification === 'function') displayToastNotification(_msg);
     if (typeof shakeChatInputField === 'function') shakeChatInputField();
@@ -5146,8 +5146,8 @@ function _rePinIntentCommandForClarify(intentId) {
   if (typeof getAtCommandById === 'function') meta = getAtCommandById(intentId);
   if (!meta) {
     meta = intentId === 'create_slides'
-      ? { id: 'create_slides', category: 'intent', label: 'Create Slides', icon: 'slides' }
-      : { id: 'create_pdf', category: 'intent', label: 'Create PDF', icon: 'pdf' };
+      ? { id: 'create_slides', category: 'intent', label: 'Slide তৈরি করো', icon: 'slides' }
+      : { id: 'create_pdf', category: 'intent', label: 'PDF তৈরি করো', icon: 'pdf' };
   }
   APP_STATE.selectedCommands.push(Object.assign({}, meta));
   if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
@@ -5220,8 +5220,8 @@ function appendAddPlacementClarifyToUI(question, lastPage, bn) {
   wrap.className = 'clarify-options';
   const opts = bn
     ? [{ label: 'ডকুমেন্টের শেষে' }, { label: `শেষ পেজে (পেজ ${lastPage})` }, { label: 'ডকুমেন্টের শুরুতে' }]
-    : [{ label: 'At the end of the document' }, { label: `On the last page (page ${lastPage})` }, { label: 'At the beginning' }];
-  if (typeof openEditPageModal === 'function') opts.push({ label: bn ? 'নির্দিষ্ট পেজ বেছে নাও…' : 'Choose page(s)…', pick: true });
+    : [{ label: 'ডকুমেন্টের শেষে' }, { label: `শেষ পেজে (পেজ ${lastPage})` }, { label: 'ডকুমেন্টের শুরুতে' }];
+  if (typeof openEditPageModal === 'function') opts.push({ label: bn ? 'নির্দিষ্ট পেজ বেছে নাও…' : 'নির্দিষ্ট পেজ বেছে নাও…', pick: true });
 
   const lockAll = (selectedBtn) => {
     wrap.querySelectorAll('.clarify-option-btn').forEach(b => { b.disabled = true; if (b !== selectedBtn) b.classList.add('clarify-option-disabled'); });
@@ -5241,7 +5241,7 @@ function appendAddPlacementClarifyToUI(question, lastPage, bn) {
     btn.addEventListener('click', () => {
       if (o.pick) {
         Promise.resolve(openEditPageModal()).then(pages => {
-          if (pages && pages.length) { lockAll(btn); send((bn ? 'পেজ ' : 'Page ') + pages.join(', ')); }
+          if (pages && pages.length) { lockAll(btn); send('পেজ ' + pages.join(', ')); }
         });
         return;
       }
@@ -5259,7 +5259,7 @@ function appendAddPlacementClarifyToUI(question, lastPage, bn) {
     _unlockChatInput();
     const inputField = document.getElementById('chat-input-textarea');
     if (inputField) { inputField.value = ''; inputField.focus(); }
-    if (typeof displayToastNotification === 'function') displayToastNotification(_getClarifyUILanguage(question) === 'bn' ? 'কোথায় যোগ করবে তা লিখে পাঠাও (যেমন “৩ নম্বর পেজের পরে”)।' : 'Type where to add it (e.g. "after page 3") and send.');
+    if (typeof displayToastNotification === 'function') displayToastNotification(_getClarifyUILanguage(question) === 'bn' ? 'কোথায় যোগ করবে তা লিখে পাঠাও (যেমন “৩ নম্বর পেজের পরে”)।' : 'কোথায় যোগ করবে তা লিখে পাঠাও (যেমন “৩ নম্বর পেজের পরে”)।');
   });
   wrap.appendChild(customBtn);
   msgDiv.appendChild(wrap);
@@ -5273,7 +5273,7 @@ function appendAddPlacementClarifyToUI(question, lastPage, bn) {
 // While the AI is showing tap-to-choose options, the chat box is locked: the
 // only way forward is tapping an option, or tapping "Write my own answer"
 // which unlocks the box for free typing.
-const _CLARIFY_LOCK_PLACEHOLDER_EN = 'Choose one of the options above (or tap "Write my own answer")';
+const _CLARIFY_LOCK_PLACEHOLDER_EN = 'উপরের একটি অপশন বেছে নাও (অথবা “নিজের উত্তর লেখো” চাপো)';
 const _CLARIFY_LOCK_PLACEHOLDER_BN = 'উপরের একটি অপশন বেছে নাও (অথবা “নিজের উত্তর লেখো” চাপো)';
 function _lockChatInputForOptions(msgDiv) {
   APP_STATE.clarifyInputLock = { el: msgDiv || null };
@@ -5420,14 +5420,14 @@ function appendSlideOutlineToUI(result) {
   const esc = _clarifyEscapeHtml;
   let html = '';
   if (result.outlineNote) html += `<div class="clarify-question">${esc(result.outlineNote)}</div>`;
-  html += `<div class="clarify-question"><b>${esc(outline.deck_title || '')}</b> — ${outline.slides.length} ${isBn ? 'টি স্লাইড' : 'slides'}</div>`;
+  html += `<div class="clarify-question"><b>${esc(outline.deck_title || '')}</b> — ${outline.slides.length} ${isBn ? 'টি স্লাইড' : 'টি স্লাইড'}</div>`;
   html += '<ol style="margin:6px 0 8px 18px;padding:0;">' + outline.slides.map(s => {
     const pts = (s.points || []).length ? `<div style="opacity:.75;font-size:.85em;">${(s.points || []).map(esc).join(' · ')}</div>` : '';
     return `<li style="margin:3px 0;"><b>${esc(s.title)}</b> <span style="opacity:.55;font-size:.8em;">[${esc(s.layout)}]</span>${pts}</li>`;
   }).join('') + '</ol>';
   html += `<div class="clarify-question" style="opacity:.8;font-size:.9em;">${isBn
     ? 'পরিবর্তন করতে চাইলে লেখো (যেমন "৩ নম্বর স্লাইড মুছে দাও"), অথবা নিচের বোতাম চাপো।'
-    : 'Type a change (e.g. "remove slide 3") or press the button below to build the deck.'}</div>`;
+    : 'পরিবর্তন করতে চাইলে লেখো (যেমন "৩ নম্বর স্লাইড মুছে দাও"), অথবা নিচের বোতাম চাপো।'}</div>`;
   const msgDiv = typeof appendChatMessageToUI === 'function' ? appendChatMessageToUI('ai', html) : null;
   if (!msgDiv || !msgDiv.appendChild) return msgDiv;
 
@@ -5436,7 +5436,7 @@ function appendSlideOutlineToUI(result) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'clarify-option-btn';
-  btn.textContent = isBn ? 'ডেক বানাও' : 'Generate deck';
+  btn.textContent = 'ডেক বানাও';
   btn.addEventListener('click', () => {
     const pend = (typeof _getPendingSlideOutline === 'function') ? _getPendingSlideOutline() : APP_STATE.pendingOutline;
     if (!pend) return;
@@ -5445,7 +5445,7 @@ function appendSlideOutlineToUI(result) {
     pend.approveNow = true;
     _rePinIntentCommandForClarify('create_slides');
     const inputField = document.getElementById('chat-input-textarea');
-    if (inputField) inputField.value = isBn ? 'ডেক বানাও' : 'Generate deck';
+    if (inputField) inputField.value = 'ডেক বানাও';
     if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
   });
   wrap.appendChild(btn);
@@ -5529,7 +5529,7 @@ function _normalizePDFOutline(rawOutline) {
       return t ? { title: t, points: [] } : null;
     }
     const sectionTitle = clip(
-      section.title || section.heading || section.name || `Section ${index + 1}`, 80
+      section.title || section.heading || section.name || `সেকশন ${index + 1}`, 80
     );
     const rawPoints = Array.isArray(section.points)
       ? section.points
@@ -5549,7 +5549,7 @@ function _normalizePDFOutline(rawOutline) {
 
   if (!sections.length) return null;
   return {
-    title: title || 'PDF Outline',
+    title: title || 'PDF-এর outline',
     sections
   };
 }
@@ -5590,7 +5590,7 @@ function appendPDFOutlineToUI(result) {
     html += `<div class="clarify-question">${esc(result.outlineNote)}</div>`;
   }
 
-  html += `<div class="clarify-question"><b>${esc(outline.title)}</b> — ${outline.sections.length} ${isBn ? 'টি সেকশন' : 'sections'}</div>`;
+  html += `<div class="clarify-question"><b>${esc(outline.title)}</b> — ${outline.sections.length} ${isBn ? 'টি সেকশন' : 'টি সেকশন'}</div>`;
 
   html += '<ol style="margin:6px 0 8px 18px;padding:0;">' +
     outline.sections.map(section => {
@@ -5604,7 +5604,7 @@ function appendPDFOutlineToUI(result) {
   html += `<div class="clarify-question" style="opacity:.8;font-size:.9em;">${
     isBn
       ? 'পরিবর্তন করতে চাইলে লেখো (যেমন “৩ নম্বর সেকশন ছোট করো” বা “আরও একটি সেকশন যোগ করো”), অথবা নিচের বোতাম চাপো।'
-      : 'Type a change (e.g. “make section 3 shorter” or “add one section”), or press the button below to build the PDF.'
+      : 'পরিবর্তন করতে চাইলে লেখো (যেমন “৩ নম্বর সেকশন ছোট করো” বা “আরও একটি সেকশন যোগ করো”), অথবা নিচের বোতাম চাপো।'
   }</div>`;
 
   const msgDiv = typeof appendChatMessageToUI === 'function'
@@ -5618,7 +5618,7 @@ function appendPDFOutlineToUI(result) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'clarify-option-btn';
-  btn.textContent = isBn ? 'PDF তৈরি করো' : 'Generate PDF';
+  btn.textContent = 'PDF তৈরি করো';
 
   btn.addEventListener('click', () => {
     const pending = APP_STATE.pendingPDFOutline;
@@ -5632,7 +5632,7 @@ function appendPDFOutlineToUI(result) {
 
     const inputField = document.getElementById('chat-input-textarea');
     if (inputField) {
-      inputField.value = isBn ? 'PDF তৈরি করো' : 'Generate PDF';
+      inputField.value = 'PDF তৈরি করো';
     }
     if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
   });
@@ -5802,7 +5802,7 @@ async function generatePDFOutlineDirectMode(
 
     const outline = _normalizePDFOutline(parsed);
     if (!outline) {
-      throw new Error('The AI did not return a usable PDF outline.');
+      throw new Error('AI ব্যবহারযোগ্য PDF outline দেয়নি।');
     }
 
     return {
@@ -5813,8 +5813,8 @@ async function generatePDFOutlineDirectMode(
       documentLanguage: outputLanguage,
       resolvedPrompt: basePrompt,
       outlineNote: isRevision
-        ? (isBn ? 'আপডেট করা PDF outline:' : 'Updated PDF outline:')
-        : (isBn ? 'PDF তৈরির আগে outline review করো:' : 'Review the PDF outline before generation:')
+        ? (isBn ? 'আপডেট করা PDF outline:' : 'আপডেট করা PDF outline:')
+        : (isBn ? 'PDF তৈরির আগে outline review করো:' : 'PDF তৈরির আগে outline review করো:')
     };
   } catch (e) {
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
@@ -5822,7 +5822,7 @@ async function generatePDFOutlineDirectMode(
 
     return {
       ok: false,
-      message: e?.message || 'Unknown outline-generation error.'
+      message: e?.message || 'Outline তৈরিতে অজানা ত্রুটি।'
     };
   }
 }
@@ -5881,7 +5881,7 @@ async function sendChatPromptToAI() {
     if (_isChatInputLockedForOptions()) {
       if (typeof displayToastNotification === 'function') displayToastNotification(_getClarifyUILanguage(APP_STATE.pendingClarify?.question || '') === 'bn'
         ? 'উপরের একটি অপশন বেছে নাও, অথবা “নিজের উত্তর লেখো” চাপো।'
-        : 'Please choose one of the options above, or tap "Write my own answer".');
+        : 'উপরের একটি অপশন বেছে নাও, অথবা “নিজের উত্তর লেখো” চাপো।');
       return;
     }
     let rawInputValue = inputField.value;
@@ -5908,7 +5908,7 @@ async function sendChatPromptToAI() {
     }
 
     let promptText = typeof parseAndStripInlineCommandTokens === 'function' ? parseAndStripInlineCommandTokens(rawInputValue).trim() : rawInputValue.trim();
-    if (!promptText) promptText = APP_STATE.selectedCommands.length > 0 ? 'Apply the selected @ command settings.' : '';
+    if (!promptText) promptText = APP_STATE.selectedCommands.length > 0 ? 'নির্বাচিত @ command-এর সেটিংস প্রয়োগ করো।' : '';
 
     // Pending clarify continuation: the follow-up IS the topic/answer for
     // the original creation request — never re-route it as fresh chat.
@@ -5946,15 +5946,15 @@ async function sendChatPromptToAI() {
 
     if (intentPayload.intent === 'edit' && (!intentPayload.editPages || intentPayload.editPages.length === 0)) {
       const pages = typeof openEditPageModal === 'function' ? await openEditPageModal() : null;
-      if (!pages || pages.length === 0) { if (typeof displayToastNotification === 'function') displayToastNotification('Edit cancelled.'); return; }
+      if (!pages || pages.length === 0) { if (typeof displayToastNotification === 'function') displayToastNotification('Edit বাতিল করা হয়েছে।'); return; }
       const pageString = pages.join(' ');
       const editCmd = APP_STATE.selectedCommands.find(c => c.id === 'edit');
       if (editCmd) { editCmd.param = pageString; } else if (typeof attemptAddAtCommand === 'function') {
-        attemptAddAtCommand({ id: 'edit', category: 'intent', label: 'Edit', icon: 'edit' }, pageString);
+        attemptAddAtCommand({ id: 'edit', category: 'intent', label: 'Edit করো', icon: 'edit' }, pageString);
       }
       if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
       intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
-      if (!intentPayload) { if (typeof displayToastNotification === 'function') displayToastNotification('Failed to build intent after edit selection.'); return; }
+      if (!intentPayload) { if (typeof displayToastNotification === 'function') displayToastNotification('Edit বেছে নেওয়ার পর কাজটা শুরু করা যায়নি।'); return; }
     }
 
     // Fine-tune wizard: exactly ONCE per creation request. A clarify
@@ -6124,8 +6124,8 @@ async function sendChatPromptToAI() {
       if (loadingElement && loadingElement.isConnected) loadingElement.remove();
       const askInBengali = /[\u0980-\u09FF]/.test(_clarifyRawAnswer) || (typeof detectOutputLanguage === 'function' && detectOutputLanguage(_clarifyRawAnswer) === 'bn');
       const topicQuestion = intentPayload.intent === 'create_slides'
-        ? (askInBengali ? 'কোন বিষয়ে স্লাইড/প্রেজেন্টেশন বানাতে চাও? বিষয়টি লিখে পাঠাও।' : 'What topic should the slide deck be about? Please type the subject.')
-        : (askInBengali ? 'কোন বিষয়ে পিডিএফ/ডকুমেন্ট বানাতে চাও? বিষয়টি লিখে পাঠাও।' : 'What topic should the PDF be about? Please type the subject.');
+        ? (askInBengali ? 'কোন বিষয়ে স্লাইড/প্রেজেন্টেশন বানাতে চাও? বিষয়টি লিখে পাঠাও।' : 'কোন বিষয়ে স্লাইড/প্রেজেন্টেশন বানাতে চাও? বিষয়টি লিখে পাঠাও।')
+        : (askInBengali ? 'কোন বিষয়ে পিডিএফ/ডকুমেন্ট বানাতে চাও? বিষয়টি লিখে পাঠাও।' : 'কোন বিষয়ে পিডিএফ/ডকুমেন্ট বানাতে চাও? বিষয়টি লিখে পাঠাও।');
       _setPendingClarifyState(intentPayload.intent, _clarifyOriginalPromptForThisTurn, topicQuestion);
       if (typeof _rePinIntentCommandForClarify === 'function') _rePinIntentCommandForClarify(intentPayload.intent);
       if (typeof appendClarifyMessageToUI === 'function') appendClarifyMessageToUI(topicQuestion, []);
@@ -6152,7 +6152,7 @@ async function sendChatPromptToAI() {
           await new Promise(resolve => setTimeout(resolve, 300));
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();
           const bn = /[\u0980-\u09FF]/.test(_clarifyRawAnswer);
-          const q = bn ? 'এটা কোথায় যোগ করতে চাও? একটি অপশন বেছে নাও।' : 'Where should I add this? Pick a spot, or choose the page(s) yourself.';
+          const q = bn ? 'এটা কোথায় যোগ করতে চাও? একটি অপশন বেছে নাও।' : 'এটা কোথায় যোগ করতে চাও? একটি অপশন বেছে নাও।';
           _setPendingClarifyState('add', _clarifyOriginalPromptForThisTurn, q);
           if (typeof _rePinIntentCommandForClarify === 'function') _rePinIntentCommandForClarify('add');
           appendAddPlacementClarifyToUI(q, Math.max(1, _getDocPageCount()), bn);
@@ -6166,7 +6166,7 @@ async function sendChatPromptToAI() {
         let pages = placement.pages.filter(n => n >= 1);
         if (total > 0 && pages.some(n => n > total)) {
           pages = [...new Set(pages.map(n => Math.min(n, total)))];
-          if (typeof displayToastNotification === 'function') displayToastNotification(`The document has ${total} page(s) — using page ${pages[pages.length - 1]}.`);
+          if (typeof displayToastNotification === 'function') displayToastNotification(`ডকুমেন্টে ${total}টি পেজ আছে — ${pages[pages.length - 1]} নম্বর পেজটা নেওয়া হচ্ছে।`);
         }
         pages.sort((a, b) => a - b);
         intentPayload.pageNumbers = pages;
@@ -6208,7 +6208,7 @@ async function sendChatPromptToAI() {
           if (!approved) {
             const _lostBn = _pdfPending.language === 'bn' || _getCreationConversationLanguage(intentPayload, _pdfPending.originalPrompt || promptText) === 'bn';
             APP_STATE.pendingPDFOutline = null;
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _lostBn ? 'PDF outline-এর অনুমোদন হারিয়ে গেছে।  PDF-এর অনুরোধটি আবার পাঠাও।' : 'PDF outline approval was lost. Please send the PDF request again.');
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _lostBn ? 'PDF outline-এর অনুমোদন হারিয়ে গেছে।  PDF-এর অনুরোধটি আবার পাঠাও।' : 'PDF outline-এর অনুমোদন হারিয়ে গেছে। PDF-এর অনুরোধটি আবার পাঠাও।');
             _pdfFinish();
             return;
           }
@@ -6253,10 +6253,10 @@ async function sendChatPromptToAI() {
             appendPDFOutlineToUI(outlineResult);
           } else if (!outlineResult || !outlineResult.aborted) {
             const _failBn = ((_pdfPending && _pdfPending.language) || _getCreationConversationLanguage(intentPayload, _clarifyOriginalPromptForThisTurn)) === 'bn';
-            const reason = (outlineResult && outlineResult.message) || (_failBn ? 'অজানা outline ত্রুটি।' : 'Unknown outline error.');
+            const reason = (outlineResult && outlineResult.message) || (_failBn ? 'অজানা outline ত্রুটি।' : 'অজানা outline ত্রুটি।');
             if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _failBn
               ? `PDF outline ${_pdfPending ? 'আপডেট' : 'তৈরি'} ব্যর্থ হয়েছে: ${reason}`
-              : `PDF outline ${_pdfPending ? 'update' : 'generation'} failed: ${reason}`);
+              : `PDF outline ${_pdfPending ? 'আপডেট' : 'তৈরি'} ব্যর্থ হয়েছে: ${reason}`);
           }
           _pdfFinish();
           return;
@@ -6264,7 +6264,7 @@ async function sendChatPromptToAI() {
       } catch (pdfOutlineErr) {
         console.error('[PDF Outline] stage crashed:', pdfOutlineErr);
         const _crashBn = ((_pdfPending && _pdfPending.language) || _getCreationConversationLanguage(intentPayload, _clarifyOriginalPromptForThisTurn)) === 'bn';
-        if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `${_crashBn ? 'PDF outline ব্যর্থ হয়েছে' : 'PDF outline failed'}: ${pdfOutlineErr && pdfOutlineErr.message ? pdfOutlineErr.message : pdfOutlineErr}`);
+        if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `${'PDF outline ব্যর্থ হয়েছে'}: ${pdfOutlineErr && pdfOutlineErr.message ? pdfOutlineErr.message : pdfOutlineErr}`);
         _pdfFinish();
         return;
       }
@@ -6275,7 +6275,7 @@ async function sendChatPromptToAI() {
     if (chatRequestsDocument) {
       if (loadingElement && loadingElement.isConnected) loadingElement.remove();
       if (typeof appendChatMessageToUI === 'function') {
-        appendChatMessageToUI('ai', 'To create a PDF or document, select @Create PDF first, then send your request. @Chat will not generate or edit PDFs.');
+        appendChatMessageToUI('ai', 'PDF বা ডকুমেন্ট তৈরি করতে আগে @Create PDF বেছে নাও, তারপর তোমার অনুরোধ পাঠাও। @Chat দিয়ে PDF তৈরি বা edit হবে না।');
       }
       APP_STATE.suppressDocumentAIChat = false;
       APP_STATE.isAIGenerating = false;
@@ -6317,10 +6317,10 @@ async function sendChatPromptToAI() {
           const sug = safeParseAIJson(sugResult.content, null);
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();
           const list = (_sugOn && sug && Array.isArray(sug.suggestions)) ? sug.suggestions.filter(x => x && (x.prompt || x.label)).slice(0, 5) : [];
-          appendSuggestionMessageToUI((sug && sug.message) || (list.length ? 'Here are some ideas:' : String(sugResult.content || '').replace(/<[^>]*>/g, ' ').trim()), list);
+          appendSuggestionMessageToUI((sug && sug.message) || (list.length ? 'কিছু আইডিয়া দিলাম:' : String(sugResult.content || '').replace(/<[^>]*>/g, ' ').trim()), list);
         } catch (sugErr) {
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Suggestion failed: ${sugErr.message || sugErr}`);
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `সাজেশন তৈরি ব্যর্থ হয়েছে: ${sugErr.message || sugErr}`);
         }
         APP_STATE.suppressDocumentAIChat = false;
         APP_STATE.isAIGenerating = false;
@@ -6334,7 +6334,7 @@ async function sendChatPromptToAI() {
         if (loadingElement && loadingElement.isConnected) loadingElement.remove();
         const editPages = Array.isArray(intentPayload.editPages) && intentPayload.editPages.length ? intentPayload.editPages.slice().sort((a, b) => a - b) : [];
         if (!editPages.length) {
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'Edit cancelled — no page was selected.');
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'Edit বাতিল করা হয়েছে — কোনো পেজ বেছে নেওয়া হয়নি।');
           APP_STATE.suppressDocumentAIChat = false;
           APP_STATE.isAIGenerating = false;
           document.getElementById('send-message-btn').disabled = false;
@@ -6355,8 +6355,8 @@ async function sendChatPromptToAI() {
           `${targetInstruction}\n` +
           `Return valid JSON only. Do not use markdown fences.`;
         if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-          ProgressUI.show('Editing document…', editPages.length === 1 ? `Updating page ${editPages[0]} with one focused AI request…` : `Updating ${editPages.length} selected pages with one focused AI request…`);
-          ProgressUI.setStage('AI editing…', 8, 78, { indeterminate: true });
+          ProgressUI.show('ডকুমেন্ট edit হচ্ছে…', editPages.length === 1 ? `একটি নির্দিষ্ট AI অনুরোধে ${editPages[0]} নম্বর পেজ আপডেট হচ্ছে…` : `একটি নির্দিষ্ট AI অনুরোধে বেছে নেওয়া ${editPages.length}টি পেজ আপডেট হচ্ছে…`);
+          ProgressUI.setStage('AI edit করছে…', 8, 78, { indeterminate: true });
         }
         try {
           const fastEditResult = await callAIAPI([{ role: 'system', content: fastEditSystem }, { role: 'user', content: `USER EDIT REQUEST:\n${promptText}\n\nSELECTED PAGES: ${editPages.join(', ')}\n\nCURRENT PAGE CONTEXT:\n${ctx}` }], {
@@ -6366,9 +6366,9 @@ async function sendChatPromptToAI() {
           });
           let parsedEdit = safeParseAIJson(fastEditResult.content, null);
           if (!parsedEdit && typeof attemptRepairAndParse === 'function') parsedEdit = attemptRepairAndParse(fastEditResult.content);
-          if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Applying page changes…', 78, 94);
+          if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('পেজের পরিবর্তন প্রয়োগ হচ্ছে…', 78, 94);
           let applied = false;
-          let summary = 'Edit completed.';
+          let summary = 'Edit শেষ হয়েছে।';
           let failReason = '';
           const expected = editPages.slice().sort((a, b) => a - b);
           const updates = _normalizeFastEditUpdates(parsedEdit, expected, fastEditResult.content);
@@ -6380,7 +6380,7 @@ async function sendChatPromptToAI() {
             const actual = updates.map(u => u.page_number).sort((a, b) => a - b);
             const complete = expected.every(n => actual.includes(n));
             if (!complete) {
-              failReason = `AI returned pages [${actual.join(', ')}] but [${expected.join(', ')}] were selected.`;
+              failReason = `AI [${actual.join(', ')}] পেজ ফেরত দিয়েছে, কিন্তু বেছে নেওয়া হয়েছিল [${expected.join(', ')}]।`;
             } else {
               const wanted = updates.filter(u => expected.includes(u.page_number));
               if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
@@ -6391,13 +6391,13 @@ async function sendChatPromptToAI() {
               } else if (typeof updateSpecificPageByNumber === 'function') {
                 applied = wanted.every(u => updateSpecificPageByNumber(u.page_number, u.new_html));
               }
-              if (!applied) failReason = 'The page update function rejected the new HTML.';
-              summary = (parsedEdit && parsedEdit.chat_summary) || (wanted.length === 1 ? `Page ${wanted[0].page_number} updated.` : 'Selected pages updated.');
+              if (!applied) failReason = 'পেজ আপডেটের কাজটা নতুন HTML গ্রহণ করেনি।';
+              summary = (parsedEdit && parsedEdit.chat_summary) || (wanted.length === 1 ? `${wanted[0].page_number} নম্বর পেজ আপডেট হয়েছে।` : 'বেছে নেওয়া পেজগুলো আপডেট হয়েছে।');
             }
           }
           if (!applied) console.error('[Edit] not applied:', failReason, '\nfinishReason:', fastEditResult.finishReason, '\nraw response:', String(fastEditResult.content).slice(0, 4000));
           if (!applied) {
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Edit not applied — ${failReason || 'no safe update returned'} The document was left unchanged. (Details in the browser console.)`);
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Edit প্রয়োগ করা হয়নি — ${failReason || 'নিরাপদ কোনো আপডেট পাওয়া যায়নি'} ডকুমেন্টটা অপরিবর্তিত রাখা হয়েছে। (বিবরণ browser console-এ আছে।)`);
           } else {
             const container = document.getElementById('document-view-container');
             if (container) {
@@ -6406,14 +6406,14 @@ async function sendChatPromptToAI() {
             }
             if (typeof invalidatePDFPreviewCache === 'function') invalidatePDFPreviewCache();
             if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
-            if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Finishing…', 94, 99);
+            if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('শেষ করা হচ্ছে…', 94, 99);
             if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', summary);
             _updateLivePageNumberFromCurrentDocument();
           }
           if (typeof ProgressUI !== 'undefined') ProgressUI.finish();
         } catch (editErr) {
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Edit failed: ${editErr.message || editErr}`);
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Edit ব্যর্থ হয়েছে: ${editErr.message || editErr}`);
         } finally {
           setTimeout(() => { if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide(); }, 120);
           APP_STATE.suppressDocumentAIChat = false;
@@ -6428,15 +6428,15 @@ async function sendChatPromptToAI() {
       if (intentPayload.intent === 'refine' || intentPayload.intent === 'refine_equation') {
         if (loadingElement && loadingElement.isConnected) loadingElement.remove();
         if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-          ProgressUI.show(intentPayload.intent === 'refine_equation' ? 'Refining equations...' : 'Refining document...', 'Applying AI refinement to the target pages...');
-          ProgressUI.setStage('AI refinement…', 8, 78, { indeterminate: true });
+          ProgressUI.show(intentPayload.intent === 'refine_equation' ? 'সমীকরণ refine হচ্ছে...' : 'ডকুমেন্ট refine হচ্ছে...', 'লক্ষ্য পেজগুলোতে AI refine প্রয়োগ হচ্ছে...');
+          ProgressUI.setStage('AI refine করছে…', 8, 78, { indeterminate: true });
         }
         try {
           let targetPages = intentPayload.editPages || (intentPayload.pageTarget ? [intentPayload.pageTarget] : null);
           if (!targetPages || targetPages.length === 0) {
             const pages = typeof openEditPageModal === 'function' ? await openEditPageModal() : null;
             if (!pages || pages.length === 0) {
-              if (typeof displayToastNotification === 'function') displayToastNotification('Refine cancelled — no page selected.');
+              if (typeof displayToastNotification === 'function') displayToastNotification('Refine বাতিল করা হয়েছে — কোনো পেজ বেছে নেওয়া হয়নি।');
               APP_STATE.isAIGenerating = false;
               document.getElementById('send-message-btn').disabled = false;
               inputField.focus();
@@ -6450,16 +6450,16 @@ async function sendChatPromptToAI() {
           }
           const result = await handleRefineAction(promptText, intentPayload, pageContext, modelsUsed);
           if (result && result.applied) {
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', result.summary || 'Refinement applied.');
-            if (typeof displayToastNotification === 'function') displayToastNotification('Refinement completed.');
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', result.summary || 'Refine করা হয়েছে।');
+            if (typeof displayToastNotification === 'function') displayToastNotification('Refine শেষ হয়েছে।');
             _updateLivePageNumberFromCurrentDocument();
           } else {
-            throw new Error('Refinement could not be applied.');
+            throw new Error('Refine প্রয়োগ করা যায়নি।');
           }
         } catch (refineErr) {
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Refine failed: ${refineErr.message || refineErr}`);
-          if (typeof displayToastNotification === 'function') displayToastNotification(`Refine error: ${refineErr.message || refineErr}`);
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Refine ব্যর্থ হয়েছে: ${refineErr.message || refineErr}`);
+          if (typeof displayToastNotification === 'function') displayToastNotification(`Refine-এ ত্রুটি: ${refineErr.message || refineErr}`);
         } finally {
           if (typeof ProgressUI !== 'undefined') { ProgressUI.finish();
             setTimeout(() => { if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide(); }, 300); }
@@ -6494,7 +6494,7 @@ async function sendChatPromptToAI() {
         const slideNumber = intentPayload.slideEditTarget;
         const deck = APP_STATE.slideDeck;
         if (!slideNumber || !deck || !Array.isArray(deck.slides) || !deck.slides[slideNumber - 1]) {
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'That slide is no longer available to edit.');
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'ওই Slide-টা আর edit করা যাবে না।');
           APP_STATE.selectedCommands = APP_STATE.selectedCommands.filter(c => c.id === 'chat');
           if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
           APP_STATE.suppressDocumentAIChat = false;
@@ -6504,28 +6504,28 @@ async function sendChatPromptToAI() {
           return;
         }
         if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-          ProgressUI.show(`Editing Slide ${slideNumber}...`, 'Updating only this slide...');
-          ProgressUI.setStage('AI editing this slide…', 15, 85, { indeterminate: true });
+          ProgressUI.show(`${slideNumber} নম্বর Slide edit হচ্ছে...`, 'শুধু এই Slide-টাই আপডেট হচ্ছে...');
+          ProgressUI.setStage('AI এই Slide-টা edit করছে…', 15, 85, { indeterminate: true });
         }
         try {
           const slideEditResult = typeof editSingleSlideViaAI === 'function'
             ? await editSingleSlideViaAI(promptText, slideNumber - 1, fileContextString, modelsUsed)
-            : { ok: false, message: 'Slide Studio module not loaded.' };
+            : { ok: false, message: 'Slide Studio module লোড হয়নি।' };
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
           if (slideEditResult && slideEditResult.ok) {
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `Slide ${slideEditResult.slideNumber} updated. This chip stays pinned — send another prompt to keep editing this slide, or remove the "@Edit Slide ${slideEditResult.slideNumber}" chip to go back to normal chat.`);
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `${slideEditResult.slideNumber} নম্বর Slide আপডেট হয়েছে। এই chip-টা pinned থাকবে — এই Slide-টা আরও edit করতে আরেকটা prompt পাঠাও, অথবা সাধারণ chat-এ ফিরতে "@Edit Slide ${slideEditResult.slideNumber}" chip-টা সরিয়ে দাও।`);
             if (typeof switchPreviewTab === 'function') switchPreviewTab('slides');
           } else {
-            const reason = (slideEditResult && slideEditResult.message) ? slideEditResult.message : 'Unknown error.';
+            const reason = (slideEditResult && slideEditResult.message) ? slideEditResult.message : 'অজানা ত্রুটি।';
             if (slideEditResult && slideEditResult.noModelConfigured) {
-              if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'No AI model configured. Please click the "AI Models" button in the top bar, add a model, and try again.');
+              if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।');
             } else {
-              if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Slide edit failed: ${reason}`);
+              if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Slide edit ব্যর্থ হয়েছে: ${reason}`);
             }
           }
         } catch (slideEditErr) {
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Slide edit failed: ${slideEditErr.message || slideEditErr}`);
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Slide edit ব্যর্থ হয়েছে: ${slideEditErr.message || slideEditErr}`);
         } finally {
           APP_STATE.suppressDocumentAIChat = false;
           APP_STATE.isAIGenerating = false;
@@ -6545,7 +6545,7 @@ async function sendChatPromptToAI() {
         const bgTarget = intentPayload.bgEditTarget;
         const deck = APP_STATE.slideDeck;
         if (!bgTarget || !deck || !Array.isArray(deck.slides) || !deck.slides.length) {
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'No slide deck is available to style.');
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'Style করার মতো কোনো Slide deck নেই।');
           APP_STATE.selectedCommands = APP_STATE.selectedCommands.filter(c => c.id === 'chat');
           if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
           APP_STATE.suppressDocumentAIChat = false;
@@ -6555,29 +6555,29 @@ async function sendChatPromptToAI() {
           return;
         }
         if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-          ProgressUI.show('Designing background...', 'AI is creating your custom background...');
-          ProgressUI.setStage('AI designing background…', 15, 85, { indeterminate: true });
+          ProgressUI.show('Background ডিজাইন হচ্ছে...', 'AI তোমার custom background তৈরি করছে...');
+          ProgressUI.setStage('AI background ডিজাইন করছে…', 15, 85, { indeterminate: true });
         }
         try {
           const bgResult = typeof applyCustomSlideBackgroundViaAI === 'function'
             ? await applyCustomSlideBackgroundViaAI(promptText, bgTarget, fileContextString, modelsUsed)
-            : { ok: false, message: 'Slide Studio module not loaded.' };
+            : { ok: false, message: 'Slide Studio module লোড হয়নি।' };
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
           if (bgResult && bgResult.ok) {
-            const scopeText = bgTarget === 'all' ? 'every slide' : `Slide ${bgTarget}`;
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `Custom background "${bgResult.label}" applied to ${scopeText}. This chip stays pinned — send another description to keep adjusting, or remove the chip to go back to normal chat.`);
+            const scopeText = bgTarget === 'all' ? 'সব Slide-এ' : `${bgTarget} নম্বর Slide-এ`;
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `Custom background "${bgResult.label}" ${scopeText} প্রয়োগ করা হয়েছে। এই chip-টা pinned থাকবে — আরও বদলাতে আরেকটা বর্ণনা পাঠাও, অথবা সাধারণ chat-এ ফিরতে chip-টা সরিয়ে দাও।`);
             if (typeof switchPreviewTab === 'function') switchPreviewTab('slides');
           } else {
-            const reason = (bgResult && bgResult.message) ? bgResult.message : 'Unknown error.';
+            const reason = (bgResult && bgResult.message) ? bgResult.message : 'অজানা ত্রুটি।';
             if (bgResult && bgResult.noModelConfigured) {
-              if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'No AI model configured. Please click the "AI Models" button in the top bar, add a model, and try again.');
+              if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।');
             } else {
-              if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Background generation failed: ${reason}`);
+              if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Background তৈরি ব্যর্থ হয়েছে: ${reason}`);
             }
           }
         } catch (bgErr) {
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Background generation failed: ${bgErr.message || bgErr}`);
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Background তৈরি ব্যর্থ হয়েছে: ${bgErr.message || bgErr}`);
         } finally {
           APP_STATE.suppressDocumentAIChat = false;
           APP_STATE.isAIGenerating = false;
@@ -6609,7 +6609,7 @@ async function sendChatPromptToAI() {
           : promptText;
         let slideResult = typeof generateSlideDeckDirectMode === 'function'
           ? await generateSlideDeckDirectMode(slidePrompt, fileContextString, modelsUsed, slideIntentPayload)
-          : { ok: false, message: 'Slide Studio module not loaded.' };
+          : { ok: false, message: 'Slide Studio module লোড হয়নি।' };
 
         // Some older slide-studio builds do not read the new payload marker.
         // A single guarded retry converts that compatibility case into the
@@ -6649,7 +6649,7 @@ async function sendChatPromptToAI() {
           appendSlideOutlineToUI(slideResult);
         } else if (slideResult && slideResult.ok) {
           APP_STATE.pendingClarify = null;
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `Slide deck generated (${slideResult.deck.slides.length} slides). Use the download buttons in the Slides view to export it as PowerPoint or PDF.`);
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `Slide deck তৈরি হয়েছে (${slideResult.deck.slides.length}টি Slide)। Slide view-এর Download বোতামগুলো দিয়ে PowerPoint বা PDF হিসেবে export করো।`);
           // A slide deck is slide-shaped content, not an A4 document — show
           // it in the dedicated Slides view (16:9 pages) immediately rather
           // than leaving the A4 document editor showing.
@@ -6657,8 +6657,8 @@ async function sendChatPromptToAI() {
           if (typeof updateCreationModeLockUI === 'function') updateCreationModeLockUI();
         } else if (slideResult && !slideResult.aborted) {
           console.warn('[Slide Studio] unhandled slide result:', slideResult);
-          const reason = (slideResult && slideResult.message) ? slideResult.message : `Unknown error (result keys: ${slideResult ? Object.keys(slideResult).join(', ') : 'none'}).`;
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Slide generation failed: ${reason}`);
+          const reason = (slideResult && slideResult.message) ? slideResult.message : `অজানা ত্রুটি (result keys: ${slideResult ? Object.keys(slideResult).join(', ') : 'নেই'})।`;
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Slide তৈরি ব্যর্থ হয়েছে: ${reason}`);
         }
         APP_STATE.suppressDocumentAIChat = false;
         APP_STATE.isAIGenerating = false;
@@ -6684,7 +6684,7 @@ async function sendChatPromptToAI() {
         const sections = rawSections.map((section, index) => {
           if (!section) return null;
           if (typeof section === 'string') return { title: section.trim(), points: [] };
-          const sectionTitle = String(section.title || section.heading || section.name || `Section ${index + 1}`).trim();
+          const sectionTitle = String(section.title || section.heading || section.name || `সেকশন ${index + 1}`).trim();
           const rawPoints = Array.isArray(section.points)
             ? section.points
             : Array.isArray(section.key_points) ? section.key_points : [];
@@ -6694,7 +6694,7 @@ async function sendChatPromptToAI() {
           return sectionTitle ? { title: sectionTitle, points } : null;
         }).filter(Boolean).slice(0, 12);
         if (!title && !sections.length) return null;
-        return { title: title || 'Exam Outline', sections };
+        return { title: title || 'পরীক্ষার outline', sections };
       }
 
       function _formatExamOutlineForPrompt(outline) {
@@ -6721,7 +6721,7 @@ async function sendChatPromptToAI() {
         const esc = _clarifyEscapeHtml;
         let html = '';
         if (result?.outlineNote) html += `<div class="clarify-question">${esc(result.outlineNote)}</div>`;
-        html += `<div class="clarify-question"><b>${esc(outline.title)}</b> — ${outline.sections.length} ${isBn ? 'টি অংশ' : 'sections'}</div>`;
+        html += `<div class="clarify-question"><b>${esc(outline.title)}</b> — ${outline.sections.length} ${isBn ? 'টি অংশ' : 'টি অংশ'}</div>`;
         html += '<ol style="margin:6px 0 8px 18px;padding:0;">' + outline.sections.map(section => {
           const pts = section.points.length
             ? `<div style="opacity:.75;font-size:.85em;margin-top:1px;">${section.points.map(esc).join(' · ')}</div>` : '';
@@ -6846,7 +6846,7 @@ async function sendChatPromptToAI() {
             parsed = safeParseAIJson(recovery?.content, null) || attemptRepairAndParse(recovery?.content || '');
           }
           const outline = _normalizeExamOutline(parsed);
-          if (!outline) throw new Error('The AI did not return a usable exam outline.');
+          if (!outline) throw new Error('AI ব্যবহারযোগ্য পরীক্ষার outline দেয়নি।');
           return {
             ok: false,
             outline,
@@ -6859,7 +6859,7 @@ async function sendChatPromptToAI() {
         } catch (e) {
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();
           console.error('[Exam Outline] failed:', e);
-          return { ok: false, message: e?.message || 'Unknown exam outline-generation error.' };
+          return { ok: false, message: e?.message || 'পরীক্ষার outline তৈরিতে অজানা ত্রুটি।' };
         }
       }
 
@@ -6879,7 +6879,7 @@ async function sendChatPromptToAI() {
             if (loadingElement && loadingElement.isConnected) loadingElement.remove();
             APP_STATE.isAIGenerating = false;
             document.getElementById('send-message-btn').disabled = false;
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _examLostBn ? 'পরীক্ষার outline-এর অনুমোদন হারিয়ে গেছে।  পরীক্ষার অনুরোধটি আবার পাঠাও।' : 'Exam outline approval was lost. Please create the exam request again.');
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _examLostBn ? 'পরীক্ষার outline-এর অনুমোদন হারিয়ে গেছে।  পরীক্ষার অনুরোধটি আবার পাঠাও।' : 'পরীক্ষার outline-এর অনুমোদন হারিয়ে গেছে। পরীক্ষার অনুরোধটি আবার পাঠাও।');
             inputField.focus();
             return;
           }
@@ -6905,7 +6905,7 @@ async function sendChatPromptToAI() {
                 isEmptyCanvas: isEmptyCanvasForStep,
                 isReplace: /(replace|rewrite|start over|নতুন করে|মুছে ফেলে|পুনরায় লিখ)/i.test(promptText)
               })
-            : { ok: false, message: 'Exam Library module not loaded.' };
+            : { ok: false, message: 'Exam Library module লোড হয়নি।' };
           if (examResult && examResult.clarify) await ensureMinimumThinkingDelay(examStartedAt);
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide && !(examResult && examResult.ok)) ProgressUI.hide();
@@ -6919,8 +6919,8 @@ async function sendChatPromptToAI() {
             if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', typeof formatExamSummary === 'function' ? formatExamSummary(examResult) : examScopeTxt.summaryFallback);
             _updateLivePageNumberFromCurrentDocument();
           } else if (!examResult || !examResult.aborted) {
-            const reason = (examResult && examResult.message) ? examResult.message : 'Unknown error.';
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _getCreationConversationLanguage(intentPayload, promptText) === 'bn' ? `${examScopeTxt.failNoun} ব্যর্থ হয়েছে: ${reason}` : `${examScopeTxt.failNoun.charAt(0).toUpperCase() + examScopeTxt.failNoun.slice(1)} failed: ${reason}`);
+            const reason = (examResult && examResult.message) ? examResult.message : 'অজানা ত্রুটি।';
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _getCreationConversationLanguage(intentPayload, promptText) === 'bn' ? `${examScopeTxt.failNoun} ব্যর্থ হয়েছে: ${reason}` : `${examScopeTxt.failNoun} ব্যর্থ হয়েছে: ${reason}`);
           }
           APP_STATE.suppressDocumentAIChat = false;
           APP_STATE.isAIGenerating = false;
@@ -6958,8 +6958,8 @@ async function sendChatPromptToAI() {
             _rePinIntentCommandForClarify('create_pdf');
             appendClarifyMessageToUI(revisionResult.clarify.question, revisionResult.clarify.options);
           } else if (revisionResult && !revisionResult.aborted) {
-            const reason = revisionResult.message || 'Unknown exam outline error.';
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Exam outline update failed: ${reason}`);
+            const reason = revisionResult.message || 'পরীক্ষার outline-এ অজানা ত্রুটি।';
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `পরীক্ষার outline আপডেট ব্যর্থ হয়েছে: ${reason}`);
           }
           APP_STATE.suppressDocumentAIChat = false;
           APP_STATE.isAIGenerating = false;
@@ -6997,8 +6997,8 @@ async function sendChatPromptToAI() {
           appendExamOutlineToUI(outlineResult);
         } else if (outlineResult && !outlineResult.aborted) {
           const _examFailBn = _getCreationConversationLanguage(intentPayload, _clarifyOriginalPromptForThisTurn) === 'bn';
-          const reason = outlineResult.message || (_examFailBn ? 'অজানা ত্রুটি।' : 'Unknown exam outline-generation error.');
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _examFailBn ? `${_scopeOf(intentPayload) === 'omr' ? 'OMR' : 'পরীক্ষার'} outline তৈরি ব্যর্থ হয়েছে: ${reason}` : `${_scopeOf(intentPayload) === 'omr' ? 'OMR' : 'Exam'} outline generation failed: ${reason}`);
+          const reason = outlineResult.message || (_examFailBn ? 'অজানা ত্রুটি।' : 'পরীক্ষার outline তৈরিতে অজানা ত্রুটি।');
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _examFailBn ? `${_scopeOf(intentPayload) === 'omr' ? 'OMR' : 'পরীক্ষার'} outline তৈরি ব্যর্থ হয়েছে: ${reason}` : `${_scopeOf(intentPayload) === 'omr' ? 'OMR' : 'পরীক্ষার'} outline তৈরি ব্যর্থ হয়েছে: ${reason}`);
         }
         APP_STATE.suppressDocumentAIChat = false;
         APP_STATE.isAIGenerating = false;
@@ -7015,10 +7015,10 @@ async function sendChatPromptToAI() {
         APP_STATE.isAIGenerating = false;
         document.getElementById('send-message-btn').disabled = false;
         if (diagramResult && diagramResult.handled) {
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', diagramResult.summary || 'Diagram updated successfully.');
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', diagramResult.summary || 'Diagram সফলভাবে আপডেট হয়েছে।');
           _updateLivePageNumberFromCurrentDocument();
         } else {
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'Diagram edit/refine could not be applied safely. The existing diagram was left unchanged. Please make the request more specific, such as the page/diagram title.');
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'Diagram edit/refine নিরাপদে প্রয়োগ করা যায়নি। আগের diagram-টা অপরিবর্তিত রাখা হয়েছে। অনুরোধটা আরও নির্দিষ্ট করো, যেমন পেজ/diagram-এর শিরোনাম দাও।');
         }
         inputField.focus();
         return;
@@ -7083,7 +7083,7 @@ async function sendChatPromptToAI() {
         if (directResult && directResult.ok && typeof getAllCanvasHTML==='function' && getAllCanvasHTML().replace(/<[^>]+>/g,'').trim().length>20 && !getAllCanvasHTML().includes('Start typing here')) {
           APP_STATE.pendingClarify = null;
           if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', 'PDF generated successfully.');
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', 'PDF সফলভাবে তৈরি হয়েছে।');
           _updateLivePageNumberFromCurrentDocument();
           try {
             const analytics = (_isPdfSummaryEnabled() && typeof computeDocumentAnalytics === 'function') ? await computeDocumentAnalytics(analyticsStart, modelsUsed) : null;
@@ -7092,8 +7092,8 @@ async function sendChatPromptToAI() {
             }
           } catch (analyticsErr) { console.warn('Analytics failed:', analyticsErr); }
         } else if (!directResult || !directResult.aborted) {
-          const reason = (directResult && directResult.message) ? directResult.message : 'Unknown error.';
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `PDF generation failed: ${reason}`);
+          const reason = (directResult && directResult.message) ? directResult.message : 'অজানা ত্রুটি।';
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `PDF তৈরি ব্যর্থ হয়েছে: ${reason}`);
         }
         APP_STATE.suppressDocumentAIChat = false;
         APP_STATE.isAIGenerating = false;
@@ -7121,8 +7121,8 @@ async function sendChatPromptToAI() {
         if (directSuccess === true && typeof getAllCanvasHTML==='function' && getAllCanvasHTML().replace(/<[^>]+>/g,'').trim().length>20 && !getAllCanvasHTML().includes('Start typing here')) {
           APP_STATE.pendingClarify = null;
           if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
-          if (typeof displayToastNotification === 'function') displayToastNotification(`${intentPayload.length === 'long_pdf' ? (intentPayload.extraDetail ? 'Extra Detailed' : 'Long') : 'Short'} PDF generated.`);
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `${intentPayload.length === 'long_pdf' ? (intentPayload.extraDetail ? 'Extra Detailed' : 'Long') : 'Short'} PDF generated successfully.`);
+          if (typeof displayToastNotification === 'function') displayToastNotification(`${intentPayload.length === 'long_pdf' ? (intentPayload.extraDetail ? 'অতিরিক্ত বিস্তারিত' : 'বড়') : 'ছোট'} PDF তৈরি হয়েছে।`);
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `${intentPayload.length === 'long_pdf' ? (intentPayload.extraDetail ? 'অতিরিক্ত বিস্তারিত' : 'বড়') : 'ছোট'} PDF সফলভাবে তৈরি হয়েছে।`);
           _updateLivePageNumberFromCurrentDocument();
           try {
             const analytics = (_isPdfSummaryEnabled() && typeof computeDocumentAnalytics === 'function') ? await computeDocumentAnalytics(analyticsStart, modelsUsed) : null;
@@ -7131,7 +7131,7 @@ async function sendChatPromptToAI() {
             }
           } catch (analyticsErr) { console.warn('Analytics failed:', analyticsErr); }
         } else {
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `${intentPayload.length === 'long_pdf' ? (intentPayload.extraDetail ? 'Extra Detailed' : 'Long') : 'Short'} PDF generation failed before substantive content could be committed.`);
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `${intentPayload.length === 'long_pdf' ? (intentPayload.extraDetail ? 'অতিরিক্ত বিস্তারিত' : 'বড়') : 'ছোট'} PDF তৈরি ব্যর্থ হয়েছে, কোনো উল্লেখযোগ্য কনটেন্ট বসানোর আগেই।`);
         }
         APP_STATE.suppressDocumentAIChat = false;
         APP_STATE.isAIGenerating = false;
@@ -7163,7 +7163,7 @@ async function sendChatPromptToAI() {
           loadingElement.remove();
         } else {
           if (success && typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
-          if (success && typeof displayToastNotification === 'function') displayToastNotification("Note generated!");
+          if (success && typeof displayToastNotification === 'function') displayToastNotification("নোট তৈরি হয়েছে!");
           _updateLivePageNumberFromCurrentDocument();
           if (success) {
             APP_STATE.pendingClarify = null;
@@ -7210,7 +7210,7 @@ async function sendChatPromptToAI() {
       }
 
       if (isDocumentRequest && typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-        ProgressUI.show('Generating document content...', 'AI is writing...');
+        ProgressUI.show('ডকুমেন্টের কনটেন্ট তৈরি হচ্ছে...', 'AI লিখছে...');
         ProgressUI.startAutoEstimate(APP_CONFIG.SINGLE_SHOT_ESTIMATED_SECONDS);
       }
 
@@ -7220,7 +7220,7 @@ async function sendChatPromptToAI() {
       if (!parsedJson && result.content && result.content.trim().startsWith('{')) {
         parsedJson = attemptRepairAndParse(result.content);
         if (!parsedJson) {
-          if (typeof displayToastNotification === 'function') displayToastNotification('JSON parsing failed, retrying...');
+          if (typeof displayToastNotification === 'function') displayToastNotification('JSON পড়া যায়নি, আবার চেষ্টা করা হচ্ছে...');
           const retryMessages = [{ role: 'system', content: `You are a JSON-only assistant. Your previous output contained unescaped backslashes and was not valid JSON. Ensure every backslash inside string values is doubled (\\\\). Output ONLY valid JSON.` }, { role: 'user', content: `Please respond to the original request: ${promptText}` }];
           const retryResult = await callAIAPI(retryMessages, { forceJson: true, modelsUsedSet: modelsUsed, maxTokens: undefined });
           parsedJson = safeParseAIJson(retryResult.content, null);
@@ -7241,23 +7241,23 @@ async function sendChatPromptToAI() {
         const looksLikeJsonWrapper = content.trim().startsWith('{') && /"action"\s*:/.test(content);
         if (looksLikeJsonWrapper) {
           loadingElement.remove();
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'The AI response was malformed JSON and could not be parsed. Please try again.');
-          if (typeof displayToastNotification === 'function') displayToastNotification('Error JSON parsing failed. Please retry.');
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'AI-এর উত্তরটা ত্রুটিপূর্ণ JSON ছিল, পড়া যায়নি। আবার চেষ্টা করো।');
+          if (typeof displayToastNotification === 'function') displayToastNotification('ত্রুটি: JSON পড়া যায়নি। আবার চেষ্টা করো।');
           APP_STATE.isAIGenerating = false;
           document.getElementById('send-message-btn').disabled = false;
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
           return;
         }
         if (/<[a-z][\s\S]*>/i.test(content)) {
-          parsedJson = { action: 'append_content', html_content: content, chat_summary: "Document generated!" };
+          parsedJson = { action: 'append_content', html_content: content, chat_summary: "ডকুমেন্ট তৈরি হয়েছে!" };
         } else if (content.trim() && content.trim().length > 10) {
-          parsedJson = { action: 'append_content', html_content: convertTextToDocumentHTML(content), chat_summary: "Document generated!" };
+          parsedJson = { action: 'append_content', html_content: convertTextToDocumentHTML(content), chat_summary: "ডকুমেন্ট তৈরি হয়েছে!" };
         } else {
-          parsedJson = { action: 'chat_reply', message: "I couldn't generate content from your request." };
+          parsedJson = { action: 'chat_reply', message: "তোমার অনুরোধ থেকে কনটেন্ট তৈরি করতে পারলাম না।" };
         }
       }
 
-      if (!parsedJson) parsedJson = { action: 'chat_reply', message: result.content || "I processed your request but couldn't determine an action." };
+      if (!parsedJson) parsedJson = { action: 'chat_reply', message: result.content || "তোমার অনুরোধটা প্রসেস করেছি, কিন্তু কী করতে হবে বুঝতে পারিনি।" };
 
       // ===== CLARIFYING QUESTION (Create PDF only) =====
       // See JSON STRUCTURE OPTIONS #8 above. Only "create_pdf" may use this —
@@ -7278,7 +7278,7 @@ async function sendChatPromptToAI() {
       APP_STATE.pendingClarify = null;
 
       if (intentPayload.intent === 'chat') {
-        const chatMessage = parsedJson.message || parsedJson.chat_summary || result.content || 'How can I help?';
+        const chatMessage = parsedJson.message || parsedJson.chat_summary || result.content || 'কীভাবে সাহায্য করতে পারি?';
         parsedJson = {
           action: 'chat_reply',
           message: String(chatMessage).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
@@ -7295,7 +7295,7 @@ async function sendChatPromptToAI() {
       }
 
       if (isDocumentRequest && !parsedJson.html_content && !parsedJson.new_html && result.content && /<[a-z][\s\S]*>/i.test(result.content)) {
-        parsedJson = { action: 'append_content', html_content: result.content, chat_summary: "Document generated!" };
+        parsedJson = { action: 'append_content', html_content: result.content, chat_summary: "ডকুমেন্ট তৈরি হয়েছে!" };
       }
 
       if (result.finishReason === 'length') {
@@ -7320,20 +7320,20 @@ async function sendChatPromptToAI() {
       const _unsafeForScope = _addIsPageScoped ? ['prepend_content', 'replace_all'] : ['append_content', 'prepend_content', 'replace_all'];
       if ((['edit', 'refine'].includes(intentPayload.intent) || _addIsPageScoped) && _unsafeForScope.includes(parsedJson.action)) {
         console.warn('[Edit/Refine] rejected unsafe action:', parsedJson.action);
-        if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'The AI returned an unsafe edit action, so the existing document was left unchanged. Please retry.');
+        if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'AI অনিরাপদ edit ফেরত দিয়েছে, তাই আগের ডকুমেন্টটা অপরিবর্তিত রাখা হয়েছে। আবার চেষ্টা করো।');
         documentWasUpdated = false;
-        chatReplyMessage = 'Edit not applied — unsafe action rejected.';
+        chatReplyMessage = 'Edit প্রয়োগ করা হয়নি — অনিরাপদ কাজটা বাতিল করা হয়েছে।';
       } else {
         if (_addIsPageScoped && (parsedJson.action === 'append_content' || !parsedJson.action) && parsedJson.html_content) {
           const afterPage = Math.max(...intentPayload.pageNumbers);
           if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
           const inserted = typeof insertHtmlAfterPage === 'function' ? await insertHtmlAfterPage(afterPage, parsedJson.html_content) : false;
           if (inserted) {
-            chatReplyMessage = parsedJson.chat_summary || `Added after page ${afterPage}.`;
+            chatReplyMessage = parsedJson.chat_summary || `${afterPage} নম্বর পেজের পরে যোগ করা হয়েছে।`;
             documentWasUpdated = true;
             _updateLivePageNumberFromCurrentDocument();
           } else {
-            chatReplyMessage = `Could not add after page ${afterPage} — no changes made.`;
+            chatReplyMessage = `${afterPage} নম্বর পেজের পরে যোগ করা যায়নি — কোনো পরিবর্তন হয়নি।`;
             if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', chatReplyMessage);
           }
         } else if (parsedJson.action === 'prepend_content' && parsedJson.html_content) {
@@ -7341,30 +7341,30 @@ async function sendChatPromptToAI() {
           if (typeof setDocumentHTMLAndPaginate === 'function') setDocumentHTMLAndPaginate(isCanvasEmpty ? parsedJson.html_content : parsedJson.html_content + currentFullHTML);
           const container = document.getElementById('document-view-container');
           if (container) container.scrollTop = 0;
-          chatReplyMessage = parsedJson.chat_summary || "Content inserted!";
+          chatReplyMessage = parsedJson.chat_summary || "কনটেন্ট বসানো হয়েছে!";
           documentWasUpdated = true;
           _updateLivePageNumberFromCurrentDocument();
         } else if (parsedJson.action === 'update_section' && parsedJson.target_heading && parsedJson.new_html) {
           if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
           if (typeof updateSpecificSectionByHeading === 'function' && !(await updateSpecificSectionByHeading(parsedJson.target_heading, parsedJson.new_html))) {
-            chatReplyMessage = `Could not locate the existing section "${parsedJson.target_heading}" — no content was appended.`;
+            chatReplyMessage = `"${parsedJson.target_heading}" সেকশনটা খুঁজে পাওয়া যায়নি — কোনো কনটেন্ট যোগ করা হয়নি।`;
             if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', chatReplyMessage);
             documentWasUpdated = false;
           } else {
-            chatReplyMessage = parsedJson.chat_summary || "Section updated!";
+            chatReplyMessage = parsedJson.chat_summary || "সেকশন আপডেট হয়েছে!";
             documentWasUpdated = true;
             _updateLivePageNumberFromCurrentDocument();
           }
         } else if (parsedJson.action === 'replace_all' && parsedJson.html_content) {
           if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
           if (typeof setDocumentHTMLAndPaginate === 'function') setDocumentHTMLAndPaginate(parsedJson.html_content);
-          chatReplyMessage = parsedJson.chat_summary || "Document generated!";
+          chatReplyMessage = parsedJson.chat_summary || "ডকুমেন্ট তৈরি হয়েছে!";
           documentWasUpdated = true;
           _updateLivePageNumberFromCurrentDocument();
         } else if ((parsedJson.action === 'append_content' || !parsedJson.action) && parsedJson.html_content) {
           if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
           if (typeof setDocumentHTMLAndPaginate === 'function') setDocumentHTMLAndPaginate(isCanvasEmpty ? parsedJson.html_content : currentFullHTML + "<br><br>" + parsedJson.html_content);
-          chatReplyMessage = parsedJson.chat_summary || "Content added!";
+          chatReplyMessage = parsedJson.chat_summary || "কনটেন্ট যোগ করা হয়েছে!";
           documentWasUpdated = true;
           _updateLivePageNumberFromCurrentDocument();
         } else if (parsedJson.action === 'update_pages' && Array.isArray(parsedJson.updates) && parsedJson.updates.length) {
@@ -7372,44 +7372,44 @@ async function sendChatPromptToAI() {
           const actual = parsedJson.updates.map(u => parseInt(u.page_number, 10)).filter(Number.isInteger).sort((a, b) => a - b);
           const complete = !expected || (expected.length === actual.length && expected.every((n, i) => n === actual[i]));
           if (!complete) {
-            chatReplyMessage = 'The AI did not return every selected page. No changes were made.';
+            chatReplyMessage = 'AI বেছে নেওয়া সব পেজ ফেরত দেয়নি। কোনো পরিবর্তন হয়নি।';
             if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', chatReplyMessage);
           } else {
             if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
             if (typeof updateSpecificPagesByNumber === 'function' && updateSpecificPagesByNumber(parsedJson.updates)) {
-              chatReplyMessage = parsedJson.chat_summary || 'Selected pages updated!';
+              chatReplyMessage = parsedJson.chat_summary || 'বেছে নেওয়া পেজগুলো আপডেট হয়েছে!';
               documentWasUpdated = true;
               _updateLivePageNumberFromCurrentDocument();
             } else {
-              chatReplyMessage = 'Selected page updates could not be applied safely.';
+              chatReplyMessage = 'বেছে নেওয়া পেজের আপডেট নিরাপদে প্রয়োগ করা যায়নি।';
               if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', chatReplyMessage);
             }
           }
         } else if (parsedJson.action === 'update_page' && parsedJson.page_number && typeof parsedJson.new_html === 'string' && _addIsPageScoped && !(intentPayload.pageNumbers.length === 1 && intentPayload.pageNumbers[0] === parseInt(parsedJson.page_number, 10))) {
-          chatReplyMessage = 'The AI tried to change a page you did not select. No changes were made.';
+          chatReplyMessage = 'AI এমন পেজ বদলাতে চেয়েছিল যেটা তুমি বেছে নাওনি। কোনো পরিবর্তন হয়নি।';
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', chatReplyMessage);
         } else if (parsedJson.action === 'update_page' && parsedJson.page_number && typeof parsedJson.new_html === 'string') {
           if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
           const pageUpdateApplied = typeof updateSpecificPageByNumber === 'function' ? updateSpecificPageByNumber(parseInt(parsedJson.page_number, 10), parsedJson.new_html) : false;
           if (pageUpdateApplied) {
-            chatReplyMessage = parsedJson.chat_summary || `Page ${parsedJson.page_number} updated!`;
+            chatReplyMessage = parsedJson.chat_summary || `${parsedJson.page_number} নম্বর পেজ আপডেট হয়েছে!`;
             documentWasUpdated = true;
             _updateLivePageNumberFromCurrentDocument();
           } else {
-            chatReplyMessage = `Page ${parsedJson.page_number} not found — no changes made.`;
+            chatReplyMessage = `${parsedJson.page_number} নম্বর পেজ পাওয়া যায়নি — কোনো পরিবর্তন হয়নি।`;
             if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', chatReplyMessage);
           }
         } else if (parsedJson.message && /<(h[1-3]|table|div class="(block-|fc-)|ul|ol)[\s>]/i.test(parsedJson.message)) {
           if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
           if (typeof setDocumentHTMLAndPaginate === 'function') setDocumentHTMLAndPaginate(isCanvasEmpty ? parsedJson.message : currentFullHTML + "<br><br>" + parsedJson.message);
-          chatReplyMessage = parsedJson.chat_summary || "Content added!";
+          chatReplyMessage = parsedJson.chat_summary || "কনটেন্ট যোগ করা হয়েছে!";
           documentWasUpdated = true;
           _updateLivePageNumberFromCurrentDocument();
         } else if (parsedJson.message) {
           chatReplyMessage = parsedJson.message;
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', chatReplyMessage);
         } else {
-          const fallbackMsg = result.content || "I processed your request but couldn't determine an action.";
+          const fallbackMsg = result.content || "তোমার অনুরোধটা প্রসেস করেছি, কিন্তু কী করতে হবে বুঝতে পারিনি।";
           chatReplyMessage = fallbackMsg;
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', fallbackMsg);
         }
@@ -7434,7 +7434,7 @@ async function sendChatPromptToAI() {
 
       if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && documentWasUpdated && typeof setMobileView === 'function') {
         setMobileView('editor');
-        if (typeof displayToastNotification === 'function') displayToastNotification("Note generated!");
+        if (typeof displayToastNotification === 'function') displayToastNotification("নোট তৈরি হয়েছে!");
       }
 
       if (documentWasUpdated) {
@@ -7450,15 +7450,15 @@ async function sendChatPromptToAI() {
       if (loadingElement) loadingElement.remove();
       if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
       APP_STATE.suppressDocumentAIChat = false;
-      let userFriendlyMsg = error.message || 'Unknown error.';
+      let userFriendlyMsg = error.message || 'অজানা ত্রুটি।';
       if (error.noModelConfigured) {
-        userFriendlyMsg = 'No AI model configured. Please click "AI Models" and add a model.';
+        userFriendlyMsg = 'আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।';
       } else if (error.kind === 'network') {
-        userFriendlyMsg = (error.message && /Hint|server|CORS|Local network/i.test(error.message)) ? error.message : 'Network error — please check your internet connection and AI model API URL.';
+        userFriendlyMsg = (error.message && /Hint|server|CORS|Local network/i.test(error.message)) ? error.message : 'Network error — তোমার internet connection আর AI model-এর API URL-টা দেখে নাও।';
       } else if (error.kind === 'empty_response') {
-        userFriendlyMsg = 'The AI returned an empty response. Please try again with a clearer request.';
+        userFriendlyMsg = 'AI খালি উত্তর দিয়েছে। আরও পরিষ্কার করে অনুরোধ করে আবার চেষ্টা করো।';
       } else if (error.kind === 'malformed_response') {
-        userFriendlyMsg = 'The AI returned malformed data. Please try again.';
+        userFriendlyMsg = 'AI ত্রুটিপূর্ণ তথ্য দিয়েছে। আবার চেষ্টা করো।';
       }
       if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `${userFriendlyMsg}`);
       console.error('sendChatPromptToAI error:', error);

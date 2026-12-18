@@ -59,11 +59,11 @@ const writeSync = o => lsSet('paperly_sync_state', JSON.stringify(o));
 const T = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'timeout' })), ms || 15000))]);
 function explain(e) {
   const c = String((e && e.code) || '').replace(/^(firestore|auth)\//, ''), m = String((e && e.message) || e || '');
-  if (c === 'permission-denied') return 'Firestore permission denied. Firebase Console → Firestore Database → Rules → paste firestore.rules and Publish.';
-  if (c === 'not-found' || /does not exist/i.test(m)) return 'The Firestore database is not created yet. Firebase Console → Firestore Database → Create database.';
-  if (c === 'unavailable' || c === 'timeout' || /offline|didn't respond|timeout/i.test(m)) return 'Cannot reach the cloud database. Check your internet — and make sure a Firestore database exists (Firebase Console → Firestore Database → Create database) and the rules are published.';
-  if (c === 'network-request-failed') return 'Network error. Check your internet connection.';
-  return 'Cloud error: ' + (c || m);
+  if (c === 'permission-denied') return 'Firestore-এ অনুমতি পাওয়া যায়নি। Firebase Console → Firestore Database → Rules-এ গিয়ে firestore.rules বসিয়ে Publish করো।';
+  if (c === 'not-found' || /does not exist/i.test(m)) return 'Firestore database এখনো তৈরি করা হয়নি। Firebase Console → Firestore Database → Create database-এ যাও।';
+  if (c === 'unavailable' || c === 'timeout' || /offline|didn't respond|timeout/i.test(m)) return 'ক্লাউড database-এ পৌঁছানো যাচ্ছে না। তোমার internet দেখো — আর নিশ্চিত হও Firestore database তৈরি আছে (Firebase Console → Firestore Database → Create database) এবং rules publish করা হয়েছে।';
+  if (c === 'network-request-failed') return 'Network-এ সমস্যা। তোমার internet সংযোগ দেখো।';
+  return 'ক্লাউডে সমস্যা: ' + (c || m);
 }
 
 // ---------- CSS: modal + history drawer (gate CSS is inline in index.html) ----------
@@ -136,33 +136,33 @@ const GOOGLE_SVG = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden=
 function showAuth(mode, err) {
   mode = mode === 'signup' ? 'signup' : 'signin';
   const webview = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent);
-  view(`<div class="pg-tabs" role="tablist"><button role="tab" data-m="signin" class="${mode === 'signin' ? 'on' : ''}">Sign in</button><button role="tab" data-m="signup" class="${mode === 'signup' ? 'on' : ''}">Sign up</button></div>
+  view(`<div class="pg-tabs" role="tablist"><button role="tab" data-m="signin" class="${mode === 'signin' ? 'on' : ''}">লগইন</button><button role="tab" data-m="signup" class="${mode === 'signup' ? 'on' : ''}">নতুন অ্যাকাউন্ট</button></div>
     ${mode === 'signin'
-      ? '<h2>Welcome back</h2><p class="pg-muted">Sign in with the Google account you used before. Your API keys and history are restored automatically.</p>'
-      : '<h2>Create your account</h2><p class="pg-muted">Sign up with your Google account — no password, no setup.</p><ul class="pg-list"><li>Automatic backup — always on</li><li>API keys and settings are backed up too</li><li>Every session saved in your History</li><li>Restore on any device</li></ul>'}
-    ${webview ? '<p class="pg-warn">Google blocks sign-in inside in-app browsers. Please open this page in Chrome or Safari.</p>' : ''}
-    <button class="pg-btn pg-google" id="pg-go">${GOOGLE_SVG}<span>${mode === 'signin' ? 'Sign in with Google' : 'Sign up with Google'}</span></button>
+      ? '<h2>আবার স্বাগতম</h2><p class="pg-muted">আগে যে Google account ব্যবহার করেছিলে সেটা দিয়ে লগইন করো। তোমার API key আর ইতিহাস নিজে থেকেই ফিরে আসবে।</p>'
+      : '<h2>তোমার অ্যাকাউন্ট খোলো</h2><p class="pg-muted">Google account দিয়ে অ্যাকাউন্ট খোলো — password লাগবে না, সেটআপও লাগবে না।</p><ul class="pg-list"><li>নিজে থেকেই ব্যাকআপ — সবসময় চালু</li><li>API key আর সেটিংসও ব্যাকআপ হয়</li><li>প্রতিটা সেশন তোমার ইতিহাসে থাকে</li><li>যেকোনো device-এ ফিরিয়ে আনো</li></ul>'}
+    ${webview ? '<p class="pg-warn">অন্য app-এর ভেতরের browser-এ Google লগইন আটকে দেয়। এই page-টা Chrome বা Safari-তে খোলো।</p>' : ''}
+    <button class="pg-btn pg-google" id="pg-go">${GOOGLE_SVG}<span>${mode === 'signin' ? 'Google দিয়ে লগইন করো' : 'Google দিয়ে অ্যাকাউন্ট খোলো'}</span></button>
     <div id="pg-err" class="pg-err" role="alert">${esc(err || '')}</div>
-    <button class="pg-link" data-m="${mode === 'signin' ? 'signup' : 'signin'}">${mode === 'signin' ? "New here? Create an account" : 'Already have an account? Sign in'}</button>
-    <div class="pg-or"><span>or</span></div>
-    <button class="pg-btn pg-guest" id="pg-guest">👤 Continue as Guest</button>
-    <p class="pg-note">Guest mode is fully offline: no account, no backup, nothing is sent to our servers. Your API keys and sessions stay on this device only.</p>`);
+    <button class="pg-link" data-m="${mode === 'signin' ? 'signup' : 'signin'}">${mode === 'signin' ? "নতুন এসেছো? অ্যাকাউন্ট খোলো" : 'আগেই অ্যাকাউন্ট আছে? লগইন করো'}</button>
+    <div class="pg-or"><span>অথবা</span></div>
+    <button class="pg-btn pg-guest" id="pg-guest">👤 অতিথি হিসেবে চালাও</button>
+    <p class="pg-note">অতিথি মোড পুরোপুরি offline: কোনো অ্যাকাউন্ট নেই, ব্যাকআপ নেই, আমাদের server-এ কিছুই পাঠানো হয় না। তোমার API key আর সেশন শুধু এই device-এই থাকে।</p>`);
   gbody.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => showAuth(b.dataset.m); });
   $('#pg-go').onclick = () => signIn(mode);
   $('#pg-guest').onclick = startGuest;
 }
 function showUnconfigured() {
-  view(`<h2>Setup needed</h2><p class="pg-muted">Firebase isn't configured yet. Paste your Firebase web config into <code>js/firebase-config.js</code>, then reload — or use the app offline as a Guest.</p>
-    <button class="pg-btn pg-guest" id="pg-guest">👤 Continue as Guest</button>
-    ${isLocalHost ? '<button class="pg-link" id="pg-dev">Continue in setup mode (no login)</button>' : ''}`);
+  view(`<h2>সেটআপ দরকার</h2><p class="pg-muted">Firebase এখনো সেটআপ করা হয়নি। তোমার Firebase web config <code>js/firebase-config.js</code>-এ বসিয়ে reload করো — অথবা অতিথি হিসেবে offline-এ app-টা ব্যবহার করো।</p>
+    <button class="pg-btn pg-guest" id="pg-guest">👤 অতিথি হিসেবে চালাও</button>
+    ${isLocalHost ? '<button class="pg-link" id="pg-dev">সেটআপ মোডে চালাও (লগইন ছাড়া)</button>' : ''}`);
   $('#pg-guest').onclick = startGuest;
   const d = $('#pg-dev'); if (d) d.onclick = closeGate;
 }
 // offerGuest = also show "Continue as Guest" (used when the cloud can't be reached at all).
 function showError(title, msg, retry, skip, offerGuest) {
-  view(`<h2>${esc(title)}</h2><p class="pg-muted">${esc(msg)}</p><button class="pg-btn" id="pg-retry">Try again</button>
-    ${skip ? '<button class="pg-link" id="pg-skip">Continue — backup keeps retrying in the background</button>' : ''}
-    ${offerGuest ? '<button class="pg-link" id="pg-guest">Continue offline as Guest</button>' : ''}`);
+  view(`<h2>${esc(title)}</h2><p class="pg-muted">${esc(msg)}</p><button class="pg-btn" id="pg-retry">আবার চেষ্টা করো</button>
+    ${skip ? '<button class="pg-link" id="pg-skip">চালিয়ে যাও — পেছনে ব্যাকআপ আবার চেষ্টা করতে থাকবে</button>' : ''}
+    ${offerGuest ? '<button class="pg-link" id="pg-guest">অতিথি হিসেবে offline-এ চালাও</button>' : ''}`);
   $('#pg-retry').onclick = retry;
   const s = $('#pg-skip'); if (s) s.onclick = skip;
   const g = $('#pg-guest'); if (g) g.onclick = startGuest;
@@ -170,7 +170,7 @@ function showError(title, msg, retry, skip, offerGuest) {
 
 // ---------- Guest mode: 100% offline, Firebase is never loaded, nothing is ever uploaded ----------
 function startGuest() {
-  if (lsGet('paperly_local_owner') && !confirm('This device still holds data from a signed-in account. Guest mode keeps it on this device only and never syncs it. Continue?')) return;
+  if (lsGet('paperly_local_owner') && !confirm('এই device-এ এখনো লগইন করা অ্যাকাউন্টের data আছে। অতিথি মোডে সেটা শুধু এই device-এই থাকবে, কখনো sync হবে না। চালিয়ে যাবে?')) return;
   lsSet('paperly_mode', 'guest');
   enterGuest();
 }
@@ -181,7 +181,7 @@ function enterGuest() {
   closeGate(); mountAvatar(); setStatus('guest');
 }
 function leaveGuest() {
-  if (!confirm('Leave Guest mode and sign in with Google? Your API keys and current work stay on this device, and get backed up to your account after you sign in.')) return;
+  if (!confirm('অতিথি মোড ছেড়ে Google দিয়ে লগইন করবে? তোমার API key আর এখনকার কাজ এই device-এই থাকবে, লগইন করার পর তোমার অ্যাকাউন্টে ব্যাকআপ হয়ে যাবে।')) return;
   lsDel('paperly_mode'); location.reload();
 }
 
@@ -220,7 +220,7 @@ async function signIn(mode) {
   provider.setCustomParameters({ prompt: 'select_account' });
   G.verifying = true;                                       // ignore auth-state events until we've checked sign-in vs sign-up
   try { sessionStorage.setItem('paperly_auth_intent', mode); } catch (_) {}
-  wait('Waiting for Google sign-in…', { label: 'Taking too long? Go back', fn: () => { G.verifying = false; showAuth(mode); } });
+  wait('Google লগইনের জন্য অপেক্ষা করছি…', { label: 'বেশি সময় লাগছে? ফিরে যাও', fn: () => { G.verifying = false; showAuth(mode); } });
   let result;
   try {
     if (gisReady()) {
@@ -233,34 +233,34 @@ async function signIn(mode) {
     }
     G.verifying = false;
     if (e && (e.code === 'auth/cancelled-popup-request' || e.code === 'gis/popup_closed')) return showAuth(mode);
-    if (e && e.code === 'gis/popup_failed_to_open') return showAuth(mode, 'Your browser blocked the Google window. Allow pop-ups for this site and try again.');
-    if (e && e.code === 'auth/invalid-credential') return showAuth(mode, 'Google sign-in was rejected. Check that the Web client ID in firebase-config.js is the one shown in Firebase → Authentication → Google.');
-    if (e && /^gis\//.test(e.code || '')) return showAuth(mode, 'Google sign-in failed (' + e.code.slice(4) + '). Check the Web client ID and its authorized JavaScript origins.');
-    if (e && e.code === 'auth/popup-closed-by-user') return showAuth(mode, 'The Google window closed before sign-in finished. If you did pick an account, your browser blocked the hand-back — open the app in Chrome/Safari (not an in-app browser) and try again.');
-    const map = { 'auth/unauthorized-domain': 'This domain is not in Firebase → Authentication → Settings → Authorized domains.',
-      'auth/network-request-failed': 'Network error. Check your internet connection.',
-      'auth/web-storage-unsupported': 'This browser blocks storage, which sign-in needs. Turn off private/incognito mode or allow site data, then try again.',
-      'auth/missing-initial-state': 'Your browser blocked the sign-in hand-back. Open the app in Chrome/Safari (not an in-app browser or a home-screen app) and try again.',
-      'auth/operation-not-allowed': 'Enable the Google provider in Firebase → Authentication → Sign-in method.' };
-    return showAuth(mode, map[e && e.code] || ('Sign-in failed (' + ((e && e.code) || (e && e.message)) + ').'));
+    if (e && e.code === 'gis/popup_failed_to_open') return showAuth(mode, 'তোমার browser Google-এর window-টা আটকে দিয়েছে। এই site-এর জন্য pop-up-এর অনুমতি দিয়ে আবার চেষ্টা করো।');
+    if (e && e.code === 'auth/invalid-credential') return showAuth(mode, 'Google লগইন গ্রহণ করা হয়নি। দেখো firebase-config.js-এর Web client ID-টা Firebase → Authentication → Google-এ দেখানো ID-টাই কিনা।');
+    if (e && /^gis\//.test(e.code || '')) return showAuth(mode, 'Google লগইন হয়নি (' + e.code.slice(4) + ')। Web client ID আর তার authorized JavaScript origin-গুলো দেখো।');
+    if (e && e.code === 'auth/popup-closed-by-user') return showAuth(mode, 'লগইন শেষ হওয়ার আগেই Google-এর window বন্ধ হয়ে গেছে। তুমি যদি account বেছে নিয়েই থাকো, তাহলে তোমার browser ফেরত আসাটা আটকে দিয়েছে — app-টা Chrome/Safari-তে খোলো (অন্য app-এর ভেতরের browser-এ না) আর আবার চেষ্টা করো।');
+    const map = { 'auth/unauthorized-domain': 'এই domain-টা Firebase → Authentication → Settings → Authorized domains-এ নেই।',
+      'auth/network-request-failed': 'Network-এ সমস্যা। তোমার internet সংযোগ দেখো।',
+      'auth/web-storage-unsupported': 'এই browser storage আটকে দিচ্ছে, কিন্তু লগইনের জন্য সেটা দরকার। private/incognito মোড বন্ধ করো অথবা site data-র অনুমতি দাও, তারপর আবার চেষ্টা করো।',
+      'auth/missing-initial-state': 'তোমার browser লগইনের ফেরত আসাটা আটকে দিয়েছে। app-টা Chrome/Safari-তে খোলো (অন্য app-এর ভেতরের browser বা home-screen app-এ না) আর আবার চেষ্টা করো।',
+      'auth/operation-not-allowed': 'Firebase → Authentication → Sign-in method-এ Google provider-টা চালু করো।' };
+    return showAuth(mode, map[e && e.code] || ('লগইন হয়নি (' + ((e && e.code) || (e && e.message)) + ')।'));
   }
   await finishAuth(result, mode);
 }
 async function finishAuth(result, mode) {
   const { auth } = G.fb, user = result.user, info = auth.getAdditionalUserInfo(result), isNew = !!(info && info.isNewUser);
   try { sessionStorage.removeItem('paperly_auth_intent'); } catch (_) {}
-  const mail = user.email || 'this Google account';
+  const mail = user.email || 'এই Google account';
   if (mode === 'signin' && isNew) {                          // Google just created an account the person never signed up for → undo it
     G.holdAuthUi = Date.now() + 2500;                        // keep the sign-out event below from redrawing the panel over our message
     try { await auth.deleteUser(user); } catch (_) { try { await auth.signOut(G.auth); } catch (__) {} }
     G.verifying = false;
-    return showAuth('signup', `No PaperLy account found for ${mail}. Please Sign up first.`);
+    return showAuth('signup', `${mail}-এর জন্য কোনো Paperly অ্যাকাউন্ট পাওয়া যায়নি। আগে অ্যাকাউন্ট খোলো।`);
   }
   if (mode === 'signup' && !isNew) {                         // already registered → ask them to use Sign in instead
     G.holdAuthUi = Date.now() + 2500;
     try { await auth.signOut(G.auth); } catch (_) {}
     G.verifying = false;
-    return showAuth('signin', `${mail} already has a PaperLy account. Please Sign in.`);
+    return showAuth('signin', `${mail}-এর আগেই Paperly অ্যাকাউন্ট আছে। লগইন করো।`);
   }
   G.verifying = false;
   await V.clearCache(); clearRuntimeKeys();                  // a fresh sign-in always asks for the PIN, even on a device used before
@@ -296,22 +296,22 @@ async function takePre(key, fetcher) {
 
 // ---------- one-time upgrade of an OLD passphrase-protected backup ----------
 // New accounts never see any of this. It only runs for accounts that created the old vault.
-const LEGACY_MSG = 'Your account has an older backup protected by a passphrase. Enter it once and it moves into the new automatic backup — after that you never need the passphrase again.';
+const LEGACY_MSG = 'তোমার অ্যাকাউন্টে passphrase দিয়ে সুরক্ষিত একটা পুরোনো ব্যাকআপ আছে। একবার সেটা দাও, তাহলে সেটা নতুন নিজে-থেকে-ব্যাকআপে চলে যাবে — তারপর আর কখনো passphrase লাগবে না।';
 function promptUnlock(msg, skipLabel) {
   return new Promise(resolve => {
-    view(`<h2>Upgrade your old backup</h2>
+    view(`<h2>তোমার পুরোনো ব্যাকআপ আপগ্রেড করো</h2>
       <p class="pg-muted">${esc(msg || LEGACY_MSG)}</p>
-      <input class="pg-in" id="pg-p1" type="password" autocomplete="current-password" placeholder="Old backup passphrase">
+      <input class="pg-in" id="pg-p1" type="password" autocomplete="current-password" placeholder="পুরোনো ব্যাকআপের passphrase">
       <div id="pg-err" class="pg-err" role="alert"></div>
-      <button class="pg-btn" id="pg-go">Unlock &amp; upgrade</button>
-      <button class="pg-link" id="pg-rec">Forgot passphrase? Use recovery key</button>
-      <button class="pg-link" id="pg-skip">${esc(skipLabel || 'Skip')}</button>`);
+      <button class="pg-btn" id="pg-go">খুলে আপগ্রেড করো</button>
+      <button class="pg-link" id="pg-rec">passphrase ভুলে গেছো? রিকভারি key ব্যবহার করো</button>
+      <button class="pg-link" id="pg-skip">${esc(skipLabel || 'বাদ দাও')}</button>`);
     $('#pg-skip').onclick = () => resolve(false);
     $('#pg-rec').onclick = () => resolve(promptRecovery(skipLabel));
     const go = async () => {
-      const btn = $('#pg-go'); btn.disabled = true; btn.textContent = 'Unlocking…';
+      const btn = $('#pg-go'); btn.disabled = true; btn.textContent = 'খুলছি…';
       try { const r = await V.unlockWithPassphrase(G.uid, G.meta, $('#pg-p1').value); G.legacy = r.session; resolve(true); }
-      catch (e) { btn.disabled = false; btn.textContent = 'Unlock & upgrade'; setErr(e.message === 'wrong-passphrase' ? 'Wrong passphrase. Try again.' : 'Unlock failed: ' + e.message); }
+      catch (e) { btn.disabled = false; btn.textContent = 'খুলে আপগ্রেড করো'; setErr(e.message === 'wrong-passphrase' ? 'ভুল passphrase। আবার চেষ্টা করো।' : 'খোলা যায়নি: ' + e.message); }
     };
     $('#pg-go').onclick = go; $('#pg-p1').onkeydown = e => { if (e.key === 'Enter') go(); };
     setTimeout(() => { const i = $('#pg-p1'); if (i) i.focus(); }, 50);
@@ -319,15 +319,15 @@ function promptUnlock(msg, skipLabel) {
 }
 function promptRecovery(skipLabel) {
   return new Promise(resolve => {
-    view(`<h2>Use recovery key</h2>
+    view(`<h2>রিকভারি key ব্যবহার করো</h2>
       <input class="pg-in" id="pg-rk" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
       <div id="pg-err" class="pg-err" role="alert"></div>
-      <button class="pg-btn" id="pg-go">Unlock &amp; upgrade</button>
-      <button class="pg-link" id="pg-skip">Back</button>`);
+      <button class="pg-btn" id="pg-go">খুলে আপগ্রেড করো</button>
+      <button class="pg-link" id="pg-skip">ফিরে যাও</button>`);
     $('#pg-skip').onclick = () => resolve(promptUnlock(LEGACY_MSG, skipLabel));
     $('#pg-go').onclick = async () => {
       try { const r = await V.unlockWithRecovery(G.uid, G.meta, $('#pg-rk').value); r.dek.fill(0); G.legacy = r.session; resolve(true); }
-      catch (e) { setErr(/recovery/.test(e.message) ? "That recovery key doesn't match." : explain(e)); }
+      catch (e) { setErr(/recovery/.test(e.message) ? "ওই রিকভারি key-টা মিলছে না।" : explain(e)); }
     };
   });
 }
@@ -345,9 +345,9 @@ async function migrateLegacy(force) {
   if (!G.meta) { patchSync({ legacyDone: true }); return false; }
   G.legacyPending = true;
   G.legacy = await V.sessionFromCache(G.uid);                 // devices that were already unlocked need no passphrase
-  if (!G.legacy && !(await promptUnlock(LEGACY_MSG, 'Skip — start fresh (old backup stays untouched)'))) { patchSync({ legacySkipped: true }); renderDrawerHead(); return false; }
+  if (!G.legacy && !(await promptUnlock(LEGACY_MSG, 'বাদ দাও — নতুন করে শুরু করো (পুরোনো ব্যাকআপে হাত দেওয়া হবে না)'))) { patchSync({ legacySkipped: true }); renderDrawerHead(); return false; }
   let applied = false, failed = 0;
-  wait('Upgrading your backup…');
+  wait('তোমার ব্যাকআপ আপগ্রেড করছি…');
   try {
     const openOld = async (purpose, ref) => { const d = await getData(ref); return d ? V.open(G.legacy, purpose, G.uid, purpose, d) : null; };
     const sec = await openOld('secrets', R.old.secrets());
@@ -358,7 +358,7 @@ async function migrateLegacy(force) {
     if (entries.length) await serial(async () => {
       const byId = new Map((await loadIndex()).map(e => [e.id, e])); let n = 0;
       for (const e of entries) {
-        wait(`Upgrading your history… ${++n}/${entries.length}`);
+        wait(`তোমার ইতিহাস আপগ্রেড করছি… ${++n}/${entries.length}`);
         if (byId.has(e.id)) continue;
         try { await writeEntry(e.id, await readLegacyEntry(e.id)); byId.set(e.id, e); }
         catch (err) { if (err.message === 'decrypt-failed') throw err; failed++; console.warn('[cloud] old entry skipped', e.id, err); }
@@ -366,16 +366,16 @@ async function migrateLegacy(force) {
       await saveIndex([...byId.values()]);
     });
   } catch (e) {
-    if (e.message === 'decrypt-failed') { await V.clearCache(); G.legacy = null; patchSync({ legacySkipped: true }); toast('⚠️ Could not open the old backup — check the passphrase'); return false; }
+    if (e.message === 'decrypt-failed') { await V.clearCache(); G.legacy = null; patchSync({ legacySkipped: true }); toast('⚠️ পুরোনো ব্যাকআপ খোলা যায়নি — passphrase-টা দেখো'); return false; }
     throw e;
   }
   patchSync({ legacyDone: true, legacySkipped: false });
   G.legacyPending = false; G.legacy = null; G.index = null; renderDrawerHead();
-  if (failed) toast(`⚠️ ${failed} old session(s) could not be moved`);
+  if (failed) toast(`⚠️ ${failed}টা পুরোনো সেশন সরানো যায়নি`);
   return applied;
 }
 async function runLegacyRestore() {
-  try { if (await migrateLegacy(true)) { wait('Applying restored settings…'); location.reload(); return; } toast('✅ Old backup checked'); }
+  try { if (await migrateLegacy(true)) { wait('ফিরিয়ে আনা সেটিংস চালু করছি…'); location.reload(); return; } toast('✅ পুরোনো ব্যাকআপ দেখা হয়েছে'); }
   catch (e) { console.warn('[cloud] legacy restore failed', e); toast('⚠️ ' + explain(e)); }
   closeGate();
 }
@@ -404,7 +404,7 @@ async function protectLocalKeys() {
         lsSet(CFG_KEY, JSON.stringify(cfg));
       } catch (_) {}
       lsSet('paperly_keys_on', '0');
-    } else if (!G.kgWarned) { G.kgWarned = true; console.warn('[cloud] js/paperly-keyguard.js is not loaded — API keys stay readable in localStorage on this device.'); toast('⚠️ Add js/paperly-keyguard.js to index.html to also protect API keys on this device'); }
+    } else if (!G.kgWarned) { G.kgWarned = true; console.warn('[cloud] js/paperly-keyguard.js is not loaded — API keys stay readable in localStorage on this device.'); toast('⚠️ এই device-এও API key সুরক্ষিত রাখতে index.html-এ js/paperly-keyguard.js যোগ করো'); }
     return false;
   }
   if (!marker) {                                               // first time on this device: move plaintext keys out of localStorage
@@ -433,25 +433,25 @@ const digitsOnly = id => { const i = $('#' + id); if (i) i.oninput = () => { i.v
 function signOutFromGate() { return Promise.resolve(G.fb.auth.signOut(G.auth)).catch(() => {}).then(() => { V.clearCache(); clearRuntimeKeys(); location.reload(); }); }
 function promptPinSetup(note) {
   return new Promise(resolve => {
-    view(`<h2>🔐 Protect your API keys</h2>
-      <p class="pg-muted">${esc(note || 'Create a 6-digit PIN. Your API keys are encrypted with it before they are saved to the cloud or on this device — nobody, not even the app owner, can read them without it.')}</p>
-      <p class="pg-muted">You will enter this PIN each time you sign in again. If you forget it, the saved API keys cannot be recovered (you can reset and type them in again).</p>
-      ${pinInputHtml('pg-p1', '6-digit PIN', 'new-password')}${pinInputHtml('pg-p2', 'Repeat PIN', 'new-password')}
+    view(`<h2>🔐 তোমার API key সুরক্ষিত রাখো</h2>
+      <p class="pg-muted">${esc(note || '৬ সংখ্যার একটা PIN বানাও। তোমার API key ক্লাউডে বা এই device-এ রাখার আগে সেটা দিয়ে এনক্রিপ্ট করা হয় — PIN ছাড়া কেউ, এমনকি app-এর মালিকও, সেগুলো পড়তে পারবে না।')}</p>
+      <p class="pg-muted">আবার লগইন করলেই তোমাকে এই PIN দিতে হবে। ভুলে গেলে রাখা API key আর ফিরিয়ে আনা যাবে না (reset করে আবার লিখে দিতে পারবে)।</p>
+      ${pinInputHtml('pg-p1', '৬ সংখ্যার PIN', 'new-password')}${pinInputHtml('pg-p2', 'আবার PIN দাও', 'new-password')}
       <div id="pg-err" class="pg-err" role="alert"></div>
-      <button class="pg-btn" id="pg-go">Turn on encryption</button><button class="pg-link" id="pg-out">Sign out</button>`);
+      <button class="pg-btn" id="pg-go">এনক্রিপশন চালু করো</button><button class="pg-link" id="pg-out">লগআউট করো</button>`);
     digitsOnly('pg-p1'); digitsOnly('pg-p2'); $('#pg-out').onclick = signOutFromGate;
     const go = async () => {
       const a = $('#pg-p1').value, b = $('#pg-p2').value, issue = V.pinIssue(a);
       if (issue) return setErr(issue);
-      if (a !== b) return setErr('The two PINs do not match.');
-      const btn = $('#pg-go'); btn.disabled = true; btn.textContent = 'Encrypting…';
+      if (a !== b) return setErr('দুটো PIN মিলছে না।');
+      const btn = $('#pg-go'); btn.disabled = true; btn.textContent = 'এনক্রিপ্ট করছি…';
       try {
         const again = await getData(R.vault());                // another device may have finished setup a moment ago
-        if (again) return resolve(promptPinUnlock(again, 'Encryption was just set up on another device. Enter that PIN.'));
+        if (again) return resolve(promptPinUnlock(again, 'অন্য device-এ এইমাত্র এনক্রিপশন সেটআপ হয়েছে। ওই PIN-টা দাও।'));
         const { meta, session } = await V.createPinVault(G.uid, a);
         await setData(R.vault(), meta); await V.cachePinSession(G.uid, session);
         resolve(session);
-      } catch (e) { btn.disabled = false; btn.textContent = 'Turn on encryption'; setErr(explain(e)); }
+      } catch (e) { btn.disabled = false; btn.textContent = 'এনক্রিপশন চালু করো'; setErr(explain(e)); }
     };
     $('#pg-go').onclick = go; $('#pg-p2').onkeydown = e => { if (e.key === 'Enter') go(); };
     setTimeout(() => { const i = $('#pg-p1'); if (i) i.focus(); }, 50);
@@ -459,32 +459,32 @@ function promptPinSetup(note) {
 }
 function promptPinUnlock(meta, note) {
   return new Promise(resolve => {
-    view(`<h2>🔐 Enter your PIN</h2>
-      <p class="pg-muted">${esc(note || 'Your API keys are encrypted. Enter your 6-digit PIN to unlock them on this device.')}</p>
-      ${pinInputHtml('pg-p1', '6-digit PIN', 'current-password')}
+    view(`<h2>🔐 তোমার PIN দাও</h2>
+      <p class="pg-muted">${esc(note || 'তোমার API key এনক্রিপ্ট করা আছে। এই device-এ সেগুলো খুলতে তোমার ৬ সংখ্যার PIN দাও।')}</p>
+      ${pinInputHtml('pg-p1', '৬ সংখ্যার PIN', 'current-password')}
       <div id="pg-err" class="pg-err" role="alert"></div>
-      <button class="pg-btn" id="pg-go">Unlock</button>
-      <button class="pg-link" id="pg-forgot">Forgot PIN?</button><button class="pg-link" id="pg-out">Sign out</button>`);
+      <button class="pg-btn" id="pg-go">খোলো</button>
+      <button class="pg-link" id="pg-forgot">PIN ভুলে গেছো?</button><button class="pg-link" id="pg-out">লগআউট করো</button>`);
     digitsOnly('pg-p1'); $('#pg-out').onclick = signOutFromGate;
     $('#pg-forgot').onclick = async () => {
-      if (!confirm('Reset encryption? Your saved API keys cannot be recovered without the PIN, so they will be deleted from the cloud and you will have to enter them again. History and settings are kept.')) return;
+      if (!confirm('এনক্রিপশন reset করবে? PIN ছাড়া তোমার রাখা API key ফিরিয়ে আনা যাবে না, তাই সেগুলো ক্লাউড থেকে মুছে যাবে আর তোমাকে আবার লিখে দিতে হবে। ইতিহাস আর সেটিংস থেকে যাবে।')) return;
       try {
         const b = G.fb.fs.writeBatch(G.db); [R.vault(), R.secrets(), R.secrets2()].forEach(r => b.delete(r)); await T(b.commit(), 15000);
         lsDel(KEYS_ENC); lsDel('paperly_pin_fail'); patchSync({ secrets: undefined });
-        resolve(promptPinSetup('Encryption was reset. Create a new 6-digit PIN.'));
+        resolve(promptPinSetup('এনক্রিপশন reset হয়েছে। নতুন ৬ সংখ্যার PIN বানাও।'));
       } catch (e) { setErr(explain(e)); }
     };
     const go = async () => {
       const f = pinFail();
-      if (f.until && Date.now() < f.until) return setErr(`Too many wrong attempts. Try again in ${Math.ceil((f.until - Date.now()) / 1000)} s.`);
-      const pin = $('#pg-p1').value; if (!/^\d{6}$/.test(pin)) return setErr('Enter all 6 digits.');
-      const btn = $('#pg-go'); btn.disabled = true; btn.textContent = 'Unlocking…';
+      if (f.until && Date.now() < f.until) return setErr(`অনেকবার ভুল হয়েছে। ${Math.ceil((f.until - Date.now()) / 1000)} সেকেন্ড পর আবার চেষ্টা করো।`);
+      const pin = $('#pg-p1').value; if (!/^\d{6}$/.test(pin)) return setErr('৬টা সংখ্যাই দাও।');
+      const btn = $('#pg-go'); btn.disabled = true; btn.textContent = 'খুলছি…';
       try { const r = await V.unlockPin(G.uid, meta, pin); lsDel('paperly_pin_fail'); await V.cachePinSession(G.uid, r.session); resolve(r.session); }
       catch (e) {
-        btn.disabled = false; btn.textContent = 'Unlock';
+        btn.disabled = false; btn.textContent = 'খোলো';
         if (e.message !== 'wrong-pin') return setErr(explain(e));
         const n = (f.n || 0) + 1; lsSet('paperly_pin_fail', JSON.stringify({ n, until: n >= 5 ? Date.now() + Math.min(900, 30 * 2 ** (n - 5)) * 1000 : 0 }));
-        setErr('Wrong PIN.' + (n >= 5 ? ' Please wait before trying again.' : ''));
+        setErr('ভুল PIN।' + (n >= 5 ? ' আবার চেষ্টা করার আগে একটু অপেক্ষা করো।' : ''));
       }
     };
     $('#pg-go').onclick = go; $('#pg-p1').onkeydown = e => { if (e.key === 'Enter') go(); };
@@ -493,7 +493,7 @@ function promptPinUnlock(meta, note) {
 }
 // Returns 'ok' | 'reload'. Never returns until the account has an unlocked PIN session (encryption is mandatory).
 async function ensureVault() {
-  wait('Checking encryption…');
+  wait('এনক্রিপশন দেখছি…');
   const cached = await V.pinSessionFromCache(G.uid);
   let meta, offline = false;
   try { meta = await takePre('vault', () => getData(R.vault())); }
@@ -504,7 +504,7 @@ async function ensureVault() {
   else if (cached) await V.clearCache();                                                       // PIN was reset elsewhere
   if (!session) session = meta ? await promptPinUnlock(meta) : await promptPinSetup();
   G.session = session;
-  wait('Securing your keys…');
+  wait('তোমার key সুরক্ষিত করছি…');
   return (await protectLocalKeys()) ? 'reload' : 'ok';
 }
 
@@ -583,8 +583,8 @@ async function reconcileSettings() {
     try {
       if (groupIsEmpty(g, local) || untouched || g === 'prefs') await download();
       else {
-        const pick = await askChoice(g === 'secrets' ? 'API keys differ' : 'Settings differ', 'This device and your cloud backup have different data. Which one should win?',
-          [{ label: 'Use cloud backup', value: 'cloud', cls: 'pri' }, { label: 'Keep this device', value: 'local' }]);
+        const pick = await askChoice(g === 'secrets' ? 'API key মিলছে না' : 'সেটিংস মিলছে না', 'এই device আর তোমার ক্লাউড ব্যাকআপে আলাদা data আছে। কোনটা থাকবে?',
+          [{ label: 'ক্লাউড ব্যাকআপ ব্যবহার করো', value: 'cloud', cls: 'pri' }, { label: 'এই device-এরটা রাখো', value: 'local' }]);
         pick === 'cloud' ? await download() : await upload();
       }
     } catch (e) {
@@ -614,7 +614,7 @@ function tabHasContent(t) {
   if (t.slideDeck && t.slideDeck.slides && t.slideDeck.slides.length > 0 && (t.slideDeck.slides.length > 1 || (t.slideDeck.slides[0].bullets || []).length)) return true;
   if (t.chatHistory && t.chatHistory.length) return true;
   const h = String(t.htmlContent || '');
-  if (!h || h.includes('Start typing here')) return false;
+  if (!h || h.includes('Start typing here') || h.includes('এখানে লেখা শুরু করো')) return false;
   return h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().length > 30 || /<(svg|img|table)/i.test(h);
 }
 // True when an uploaded file is over the cloud limit (5 MB) -> it is left out of the backup.
@@ -635,15 +635,15 @@ function tabPayload(t) {
     if (!f || attachedFileTooBig(f)) return;
     files[id] = { name: f.name, content: String(f.content || '').slice(0, 60000), status: f.status, order: f.order, sent: !!f.sent };
   });
-  return { name: t.name || 'Untitled', htmlContent: t.htmlContent || '', chatHistory: t.chatHistory || [], attachedFiles: files, projectVersion: t.projectVersion || 0,
+  return { name: t.name || 'শিরোনামহীন', htmlContent: t.htmlContent || '', chatHistory: t.chatHistory || [], attachedFiles: files, projectVersion: t.projectVersion || 0,
     photocopyMode: !!t.photocopyMode, slideDeck: t.slideDeck || null };
 }
 function sessionTitle(p) {
   const n = String(p.name || '').trim();
-  if (n && !/^(untitled|blank|loaded|untitled deck)$/i.test(n)) return n.slice(0, 80);
+  if (n && !/^(untitled|blank|loaded|untitled deck|শিরোনামহীন|শিরোনামহীন Slide|নামহীন|খালি)$/i.test(n)) return n.slice(0, 80);
   const m = (p.chatHistory || []).find(x => x && x.role === 'user');
   const t = m && (typeof m.content === 'string' ? m.content : (m.text || m.message || ''));
-  return t ? String(t).replace(/\s+/g, ' ').trim().slice(0, 70) : (n || 'Untitled');
+  return t ? String(t).replace(/\s+/g, ' ').trim().slice(0, 70) : (n || 'শিরোনামহীন');
 }
 const newId = () => 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 let chain = Promise.resolve();                     // serialise cloud writes so the index never races itself
@@ -726,22 +726,22 @@ function liveTabs() {
 }
 async function runBackup(manual) {
   if (!G.ready || !G.user) return;
-  if (G.running) { if (manual) toast('⏳ Backup already running…'); return; }
-  if (!navigator.onLine) { setStatus('err', 'Offline — will retry when back online'); return; }
+  if (G.running) { if (manual) toast('⏳ ব্যাকআপ আগেই চলছে…'); return; }
+  if (!navigator.onLine) { setStatus('err', 'Offline আছো — আবার online হলে চেষ্টা করবে'); return; }
   G.running = true; setStatus('busy');
   try {
     if (!G.reconciled) {                          // first sync on this device: pull anything newer from the cloud BEFORE pushing
       const reload = await T(reconcileSettings(), 60000);
       G.reconciled = true;
-      if (reload) { toast('☁️ Restored your latest settings…'); setTimeout(() => location.reload(), 600); return; }
+      if (reload) { toast('☁️ তোমার সবশেষ সেটিংস ফিরিয়ে আনা হয়েছে…'); setTimeout(() => location.reload(), 600); return; }
     }
     await T(pushSettingsIfChanged(), 30000);
     await T(pushHistory(liveTabs()), 90000);
-    G.lastAt = Date.now(); setStatus('ok'); if (manual) toast('☁️ Backed up');
+    G.lastAt = Date.now(); setStatus('ok'); if (manual) toast('☁️ ব্যাকআপ হয়েছে');
   } catch (e) {
     console.warn('[cloud] backup failed', e);
-    setStatus('err', e.message === 'too-large' ? 'A session is too large to back up' : explain(e));
-    if (manual) toast('⚠️ Backup failed — ' + (G.err || ''));
+    setStatus('err', e.message === 'too-large' ? 'একটা সেশন ব্যাকআপ করার জন্য বেশি বড়' : explain(e));
+    if (manual) toast('⚠️ ব্যাকআপ হয়নি — ' + (G.err || ''));
   } finally { G.running = false; }
 }
 function schedule(ms) { if (!G.ready || G.timer) return; G.timer = setTimeout(() => { G.timer = null; runBackup(false); }, ms || 8000); }
@@ -759,7 +759,7 @@ function startEngine() {
 // ---------- modal + avatar + history drawer ----------
 function openModal(title, html, o) {
   let m = $('#paperly-modal'); if (!m) { m = document.createElement('div'); m.id = 'paperly-modal'; document.body.appendChild(m); }
-  m.innerHTML = `<div class="pm-card"><div class="pm-head"><h3>${esc(title)}</h3>${o && o.locked ? '' : '<button class="pm-x" aria-label="Close">×</button>'}</div><div class="pm-body">${html}</div></div>`;
+  m.innerHTML = `<div class="pm-card"><div class="pm-head"><h3>${esc(title)}</h3>${o && o.locked ? '' : '<button class="pm-x" aria-label="বন্ধ করো">×</button>'}</div><div class="pm-body">${html}</div></div>`;
   m.classList.add('show'); const x = $('.pm-x', m); if (x) x.onclick = closeModal;
   return { root: m, body: $('.pm-body', m) };
 }
@@ -770,31 +770,31 @@ function faceHtml(u) {
   return esc(ch);
 }
 function mountAvatar() {
-  if (G.guest) { const gb = $('#paperly-avatar-btn'); if (gb) gb.title = 'Guest mode (offline) — account'; return; }
+  if (G.guest) { const gb = $('#paperly-avatar-btn'); if (gb) gb.title = 'অতিথি মোড (offline) — অ্যাকাউন্ট'; return; }
   const f = $('#paperly-avatar-btn .pa-face'); if (f && G.user) f.innerHTML = faceHtml(G.user);
-  const b = $('#paperly-avatar-btn'); if (b && G.user) b.title = (G.user.email || 'Account') + ' — History';
+  const b = $('#paperly-avatar-btn'); if (b && G.user) b.title = (G.user.email || 'অ্যাকাউন্ট') + ' — ইতিহাস';
 }
-function ago(t) { if (!t) return 'never'; const s = Math.round((Date.now() - t) / 1000); return s < 10 ? 'just now' : s < 60 ? s + 's ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : new Date(t).toLocaleString(); }
+function ago(t) { if (!t) return 'কখনো না'; const s = Math.round((Date.now() - t) / 1000); return s < 10 ? 'এইমাত্র' : s < 60 ? s + ' সেকেন্ড আগে' : s < 3600 ? Math.round(s / 60) + ' মিনিট আগে' : new Date(t).toLocaleString('bn-BD'); }
 function statusText() {
-  if (G.guest) return '📴 Guest mode — fully offline, nothing is backed up';
-  if (!G.user) return 'Setup mode — not signed in';
-  if (G.status === 'busy') return 'Backing up…';
-  if (G.status === 'err') return '⚠️ ' + (G.err || 'Backup problem') + ' — retrying automatically';
-  return '☁️ Auto backup ON • ' + ago(G.lastAt);
+  if (G.guest) return '📴 অতিথি মোড — পুরোপুরি offline, কিছুই ব্যাকআপ হচ্ছে না';
+  if (!G.user) return 'সেটআপ মোড — লগইন করা হয়নি';
+  if (G.status === 'busy') return 'ব্যাকআপ হচ্ছে…';
+  if (G.status === 'err') return '⚠️ ' + (G.err || 'ব্যাকআপে সমস্যা') + ' — নিজে থেকেই আবার চেষ্টা করছে';
+  return '☁️ নিজে থেকে ব্যাকআপ চালু • ' + ago(G.lastAt);
 }
 function ensureDrawer() {
   let d = $('#paperly-drawer'); if (d) return d;
   d = document.createElement('div'); d.id = 'paperly-drawer';
-  d.innerHTML = `<div class="pd-scrim"></div><aside class="pd-panel" role="dialog" aria-label="Account and history">
-    <div class="pd-head"><div class="pd-av" id="pd-av"></div><div class="pd-who"><b id="pd-name"></b><small id="pd-mail"></small></div><button class="pd-x" aria-label="Close">×</button></div>
+  d.innerHTML = `<div class="pd-scrim"></div><aside class="pd-panel" role="dialog" aria-label="অ্যাকাউন্ট আর ইতিহাস">
+    <div class="pd-head"><div class="pd-av" id="pd-av"></div><div class="pd-who"><b id="pd-name"></b><small id="pd-mail"></small></div><button class="pd-x" aria-label="বন্ধ করো">×</button></div>
     <div class="pd-stat" id="pd-stat"></div>
-    <div class="pd-btns"><button class="pd-b pri" id="pd-new">＋ New session</button><button class="pd-b" id="pd-backup">☁️ Back up now</button></div>
-    <button class="pd-b pd-inst" id="pd-inst" type="button"><span>📝 Instruction</span><small id="pd-inst-sub"></small></button>
-    <button class="pd-b" id="pd-legacy" style="display:none">🔓 Restore old passphrase backup</button>
-    <input class="pd-search" id="pd-search" type="search" placeholder="Search history…">
+    <div class="pd-btns"><button class="pd-b pri" id="pd-new">＋ নতুন সেশন</button><button class="pd-b" id="pd-backup">☁️ এখনই ব্যাকআপ নাও</button></div>
+    <button class="pd-b pd-inst" id="pd-inst" type="button"><span>📝 নির্দেশনা</span><small id="pd-inst-sub"></small></button>
+    <button class="pd-b" id="pd-legacy" style="display:none">🔓 পুরোনো passphrase ব্যাকআপ ফিরিয়ে আনো</button>
+    <input class="pd-search" id="pd-search" type="search" placeholder="ইতিহাসে খুঁজো…">
     <div class="pd-list" id="pd-list"></div>
-    <button class="pd-b pri" id="pd-login" style="display:none">Sign in with Google (optional)</button>
-    <button class="pd-b danger" id="pd-out">Sign out</button></aside>`;
+    <button class="pd-b pri" id="pd-login" style="display:none">Google দিয়ে লগইন করো (না করলেও চলবে)</button>
+    <button class="pd-b danger" id="pd-out">লগআউট করো</button></aside>`;
   document.body.appendChild(d);
   $('.pd-scrim', d).onclick = $('.pd-x', d).onclick = closeDrawer;
   $('#pd-new', d).onclick = () => { closeDrawer(); if (typeof window.startNewProject === 'function') window.startNewProject(); };
@@ -812,13 +812,13 @@ function renderInstructionSub() {
   const el = $('#pd-inst-sub'); if (!el) return;
   const P = window.PaperlyInstruction; if (!P) { el.textContent = ''; return; }
   const t = P.getText();
-  el.textContent = (P.isDefault() ? 'Default • ' : (t ? 'Custom • ' : 'Off')) + (t ? t.replace(/\s*\n+\s*/g, ' · ') : '');
+  el.textContent = (P.isDefault() ? 'ডিফল্ট • ' : (t ? 'নিজের দেওয়া • ' : 'বন্ধ')) + (t ? t.replace(/\s*\n+\s*/g, ' · ') : '');
 }
 function renderDrawerHead() {
   const d = $('#paperly-drawer'); if (!d) return;
   $('#pd-av', d).innerHTML = G.guest ? '👤' : faceHtml(G.user);
-  $('#pd-name', d).textContent = G.guest ? 'Guest' : (G.user ? (G.user.displayName || 'Account') : 'Not signed in');
-  $('#pd-mail', d).textContent = G.guest ? 'Offline • this device only' : (G.user ? (G.user.email || '') : '');
+  $('#pd-name', d).textContent = G.guest ? 'অতিথি' : (G.user ? (G.user.displayName || 'অ্যাকাউন্ট') : 'লগইন করা হয়নি');
+  $('#pd-mail', d).textContent = G.guest ? 'Offline • শুধু এই device-এ' : (G.user ? (G.user.email || '') : '');
   $('#pd-stat', d).textContent = statusText();
   renderInstructionSub();
   $('#pd-backup', d).style.display = G.user ? '' : 'none';
@@ -831,13 +831,13 @@ async function openDrawer() {
   const list = $('#pd-list', d);
   if (G.guest) {
     $('#pd-search', d).style.display = 'none';
-    list.innerHTML = '<div class="pd-empty">Guest mode is fully offline, so sessions are not kept in History.<br>Sign in with Google any time to get automatic backup and History — your API keys and current work come with you.</div>';
+    list.innerHTML = '<div class="pd-empty">অতিথি মোড পুরোপুরি offline, তাই সেশন ইতিহাসে রাখা হয় না।<br>নিজে থেকে ব্যাকআপ আর ইতিহাস পেতে যেকোনো সময় Google দিয়ে লগইন করো — তোমার API key আর এখনকার কাজ তোমার সাথেই যাবে।</div>';
     return;
   }
-  if (!G.user) { $('#pd-search', d).style.display = 'none'; list.innerHTML = '<div class="pd-empty">Sign-in is not active in setup mode.</div>'; return; }
+  if (!G.user) { $('#pd-search', d).style.display = 'none'; list.innerHTML = '<div class="pd-empty">সেটআপ মোডে লগইন চালু নেই।</div>'; return; }
   $('#pd-search', d).style.display = '';
-  if (!G.ready) { list.innerHTML = '<div class="pd-empty">Setting up your backup…</div>'; return; }
-  if (G.index) renderList(); else list.innerHTML = '<div class="pd-empty">Loading history…</div>';
+  if (!G.ready) { list.innerHTML = '<div class="pd-empty">তোমার ব্যাকআপ সেটআপ করছি…</div>'; return; }
+  if (G.index) renderList(); else list.innerHTML = '<div class="pd-empty">ইতিহাস আনছি…</div>';
   try { G.index = await T(serial(() => takePre('index', loadIndex)), 20000); renderList(); }
   catch (e) { if (!G.index) list.innerHTML = `<div class="pd-empty">${esc(explain(e))}</div>`; }
   T(pushHistory(liveTabs()), 60000).then(changed => { if (changed) renderList(); }).catch(() => {});   // list the current session too, without making the person wait
@@ -846,19 +846,19 @@ function closeDrawer() { const d = $('#paperly-drawer'); if (d) d.classList.remo
 const currentCid = () => { const tm = window.TAB_MANAGER; const a = tm && tm.getActive && tm.getActive(); return a && a.__cid; };
 function dayLabel(t) {
   const d = new Date(t), n = new Date(), y = new Date(Date.now() - 864e5);
-  return d.toDateString() === n.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toDateString() === n.toDateString() ? 'আজ' : d.toDateString() === y.toDateString() ? 'গতকাল' : d.toLocaleDateString('bn-BD', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 function renderList() {
   const d = $('#paperly-drawer'); if (!d) return;
   const list = $('#pd-list', d), q = ($('#pd-search', d).value || '').trim().toLowerCase(), cur = currentCid();
   const rows = (G.index || []).filter(e => !q || String(e.title).toLowerCase().includes(q));
-  if (!rows.length) { list.innerHTML = `<div class="pd-empty">${q ? 'No matching sessions.' : 'No sessions yet. Everything you create is saved here automatically.'}</div>`; return; }
+  if (!rows.length) { list.innerHTML = `<div class="pd-empty">${q ? 'মিলে এমন কোনো সেশন নেই।' : 'এখনো কোনো সেশন নেই। তুমি যা বানাবে সব নিজে থেকেই এখানে থাকবে।'}</div>`; return; }
   let last = '';
   list.innerHTML = rows.map(e => {
     const lab = dayLabel(e.updatedAt), head = lab !== last ? `<div class="pd-day">${esc(lab)}</div>` : ''; last = lab;
     return `${head}<div class="pd-row ${e.id === cur ? 'cur' : ''}" data-id="${esc(e.id)}"><span>${e.kind === 'slides' ? '🖼️' : '💬'}</span>
-      <div class="pd-t"><b>${esc(e.title)}</b><small>${e.id === cur ? 'Current session · ' : ''}${esc(new Date(e.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))} · ${e.chats || 0} msgs</small></div>
-      <button class="pd-del" data-del title="Delete from cloud" aria-label="Delete">🗑</button></div>`;
+      <div class="pd-t"><b>${esc(e.title)}</b><small>${e.id === cur ? 'এখনকার সেশন · ' : ''}${esc(new Date(e.updatedAt).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' }))} · ${e.chats || 0}টা মেসেজ</small></div>
+      <button class="pd-del" data-del title="ক্লাউড থেকে মুছে ফেলো" aria-label="মুছে ফেলো">🗑</button></div>`;
   }).join('');
   list.querySelectorAll('.pd-row').forEach(row => {
     const id = row.dataset.id;
@@ -866,11 +866,11 @@ function renderList() {
       if (ev.target.closest('[data-del]')) return;
       if (id === cur) return closeDrawer();
       row.style.opacity = '.5';
-      try { await openEntry(id); closeDrawer(); } catch (e) { row.style.opacity = ''; toast('⚠️ Could not open (' + (e.message || 'error') + ')'); }
+      try { await openEntry(id); closeDrawer(); } catch (e) { row.style.opacity = ''; toast('⚠️ খোলা যায়নি (' + (e.message || 'সমস্যা') + ')'); }
     };
     row.querySelector('[data-del]').onclick = async () => {
-      if (!confirm('Delete this session from your cloud history? This cannot be undone.')) return;
-      try { await deleteEntry(id); renderList(); } catch (e) { toast('⚠️ Delete failed'); }
+      if (!confirm('এই সেশনটা তোমার ক্লাউড ইতিহাস থেকে মুছে ফেলবে? এটা আর ফেরানো যাবে না।')) return;
+      try { await deleteEntry(id); renderList(); } catch (e) { toast('⚠️ মোছা যায়নি'); }
     };
   });
 }
@@ -903,9 +903,9 @@ async function signOutFlow() {
   closeDrawer();
   if (G.ready) await Promise.race([runBackup(false), new Promise(r => setTimeout(r, 10000))]);
   const ok = G.status === 'ok';
-  const pick = await askChoice('Sign out?', (ok ? '' : '⚠️ Your latest changes could NOT be backed up. ') +
-    'Signing out removes API keys, history and settings from THIS device. Your cloud backup stays safe and comes back when you sign in again.',
-    [{ label: 'Sign out', value: true, cls: 'danger' }, { label: 'Cancel', value: false }]);
+  const pick = await askChoice('লগআউট করবে?', (ok ? '' : '⚠️ তোমার সবশেষ বদলগুলো ব্যাকআপ করা যায়নি। ') +
+    'লগআউট করলে এই device থেকে API key, ইতিহাস আর সেটিংস সরে যাবে। তোমার ক্লাউড ব্যাকআপ নিরাপদে থাকবে আর আবার লগইন করলেই ফিরে আসবে।',
+    [{ label: 'লগআউট করো', value: true, cls: 'danger' }, { label: 'বাদ দাও', value: false }]);
   if (!pick) return;
   WIPE_KEYS.forEach(lsDel); await V.clearCache(); clearRuntimeKeys();
   try { await G.fb.auth.signOut(G.auth); } catch (_) {}
@@ -915,21 +915,21 @@ async function signOutFlow() {
 // ---------- login / backup orchestration ----------
 // Backup is automatic and always on for signed-in accounts: there is no setup screen, no passphrase and no off switch.
 // If the cloud can't be reached the app still opens, and the backup engine keeps retrying by itself.
-function continueAnyway() { closeGate(); setStatus('err', 'Connecting to the cloud…'); startEngine(); runBackup(false); }
+function continueAnyway() { closeGate(); setStatus('err', 'ক্লাউডে যোগাযোগ করছি…'); startEngine(); runBackup(false); }
 async function setupBackupFlow() {
   let escaped = false;
-  wait('Setting up your backup…', { label: 'Taking too long? Continue (backup keeps retrying)', fn: () => { escaped = true; continueAnyway(); } });
+  wait('তোমার ব্যাকআপ সেটআপ করছি…', { label: 'বেশি সময় লাগছে? চালিয়ে যাও (ব্যাকআপ আবার চেষ্টা করতে থাকবে)', fn: () => { escaped = true; continueAnyway(); } });
   try {
-    if (await migrateLegacy(false)) { if (!escaped) { wait('Applying restored settings…'); location.reload(); } return; }
+    if (await migrateLegacy(false)) { if (!escaped) { wait('ফিরিয়ে আনা সেটিংস চালু করছি…'); location.reload(); } return; }
     if (escaped) return;
-    wait('Restoring your backup…');
-    if (await reconcileSettings()) { wait('Applying restored settings…'); location.reload(); return; }
+    wait('তোমার ব্যাকআপ ফিরিয়ে আনছি…');
+    if (await reconcileSettings()) { wait('ফিরিয়ে আনা সেটিংস চালু করছি…'); location.reload(); return; }
     G.reconciled = true;
     closeGate(); setStatus('busy'); startEngine(); runBackup(false);
   } catch (e) {
     if (escaped) return;
     console.warn('[cloud] backup setup failed', e);
-    showError("Backup couldn't start", explain(e), setupBackupFlow, continueAnyway);
+    showError("ব্যাকআপ শুরু করা যায়নি", explain(e), setupBackupFlow, continueAnyway);
   }
 }
 async function afterLogin(user) {
@@ -941,10 +941,10 @@ async function afterLogin(user) {
   lsSet('paperly_local_owner', user.uid);
   prefetchCloud();
   try {
-    if (await ensureVault() === 'reload') { wait('Unlocking…'); location.reload(); return; }
+    if (await ensureVault() === 'reload') { wait('খুলছি…'); location.reload(); return; }
   } catch (e) {
     console.warn('[cloud] encryption check failed', e); G.started = false;
-    return showError("Can't check encryption", explain(e), () => afterLogin(user), null, true);
+    return showError("এনক্রিপশন দেখা যাচ্ছে না", explain(e), () => afterLogin(user), null, true);
   }
   G.ready = true;
   { const st = readSync(); if (!st.v5) { st.v5 = 1; if (st.secrets) st.secrets.hash = '__reupload'; writeSync(st); } }   // one-time: re-upload API keys as an encrypted copy
@@ -958,15 +958,15 @@ async function boot() {
   if (!gate) return;
   if (isGuest()) return enterGuest();                           // Guest: Firebase is never even loaded → zero network contact with the backend
   if (!configured) return showUnconfigured();
-    wait('Loading…'); preloadGis();
-  try { await loadFirebase(); } catch (e) { return showError("Can't connect", 'Could not reach the cloud. Check your internet connection — or continue offline as a Guest.', boot, null, true); }
+    wait('আনছি…'); preloadGis();
+  try { await loadFirebase(); } catch (e) { return showError("যোগাযোগ করা যাচ্ছে না", 'ক্লাউডে পৌঁছানো যায়নি। তোমার internet সংযোগ দেখো — অথবা অতিথি হিসেবে offline-এ চালাও।', boot, null, true); }
   // Finish a redirect-based sign-in (installed PWA / popup blocked) before listening for auth changes.
   let rr = null; G.verifying = true;
-  try { rr = await G.fb.auth.getRedirectResult(G.auth); } catch (e) { G.verifying = false; showAuth('signin', 'Sign-in failed (' + (e.code || e.message) + ').'); }
+  try { rr = await G.fb.auth.getRedirectResult(G.auth); } catch (e) { G.verifying = false; showAuth('signin', 'লগইন হয়নি (' + (e.code || e.message) + ')।'); }
   const pendingRedirect = lsGet('paperly_redirect_pending'); lsDel('paperly_redirect_pending');
   if (rr && rr.user) { let mode = 'signin'; try { mode = sessionStorage.getItem('paperly_auth_intent') || 'signin'; } catch (_) {} await finishAuth(rr, mode); } else {
     G.verifying = false;
-    if (pendingRedirect && !G.auth.currentUser) { showAuth('signin', 'Google sign-in could not come back to the app. This happens in home-screen apps and in-app browsers. Open the site in Chrome/Safari and sign in there.'); return listenAuth(true); }
+    if (pendingRedirect && !G.auth.currentUser) { showAuth('signin', 'Google লগইন app-এ ফিরে আসতে পারেনি। home-screen app আর অন্য app-এর ভেতরের browser-এ এমন হয়। site-টা Chrome/Safari-তে খুলে সেখানে লগইন করো।'); return listenAuth(true); }
   }
   listenAuth(false);
 }

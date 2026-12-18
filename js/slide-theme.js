@@ -135,33 +135,33 @@ const SLIDE_FONT_REGISTRY = {
 // ({"fonts":{"pair":"tech-sharp"}}) or mix any registry ids freely.
 // ------------------------------------------------------------------------
 const SLIDE_FONT_PAIRS = {
-  'modern-clean':     { label: 'Modern clean',     mood: 'neutral, product, general',        latinHeading: 'inter',              latinBody: 'inter',         bengaliHeading: 'hind-siliguri', bengaliBody: 'hind-siliguri' },
-  'geometric-bold':   { label: 'Geometric bold',   mood: 'confident, marketing, startup',    latinHeading: 'montserrat',         latinBody: 'open-sans',     bengaliHeading: 'anek-bangla',   bengaliBody: 'hind-siliguri' },
-  'editorial-serif':  { label: 'Editorial serif',  mood: 'magazine, culture, storytelling',  latinHeading: 'playfair',           latinBody: 'lora',          bengaliHeading: 'noto-serif-bn', bengaliBody: 'noto-serif-bn' },
-  'academic-classic': { label: 'Academic classic', mood: 'textbook, lecture, research',      latinHeading: 'lora',               latinBody: 'lora',          bengaliHeading: 'kalpurush',     bengaliBody: 'kalpurush' },
-  'tech-sharp':       { label: 'Tech sharp',       mood: 'software, data, engineering',      latinHeading: 'space-grotesk',      latinBody: 'ibm-plex-sans', bengaliHeading: 'anek-bangla',   bengaliBody: 'noto-sans-bn' },
-  'friendly-round':   { label: 'Friendly round',   mood: 'kids, community, health',          latinHeading: 'nunito',             latinBody: 'nunito',        bengaliHeading: 'baloo-da-2',    bengaliBody: 'hind-siliguri' },
-  'elegant-luxe':     { label: 'Elegant luxe',     mood: 'premium, fashion, weddings',       latinHeading: 'cormorant-garamond', latinBody: 'lato',          bengaliHeading: 'tiro-bangla',   bengaliBody: 'noto-serif-bn' },
-  'poster-impact':    { label: 'Poster impact',    mood: 'campaign, sports, bold statements',latinHeading: 'bebas-neue',         latinBody: 'work-sans',     bengaliHeading: 'anek-bangla',   bengaliBody: 'noto-sans-bn' },
-  'playful-creative': { label: 'Playful creative', mood: 'design, events, youth',            latinHeading: 'poppins',            latinBody: 'quicksand',     bengaliHeading: 'baloo-da-2',    bengaliBody: 'atma' },
-  'corporate-trust':  { label: 'Corporate trust',  mood: 'finance, consulting, reports',     latinHeading: 'ibm-plex-sans',      latinBody: 'ibm-plex-sans', bengaliHeading: 'noto-sans-bn',  bengaliBody: 'noto-sans-bn' },
-  'warm-story':       { label: 'Warm story',       mood: 'history, literature, humanities',  latinHeading: 'merriweather',       latinBody: 'open-sans',     bengaliHeading: 'noto-serif-bn', bengaliBody: 'hind-siliguri' },
-  'minimal-light':    { label: 'Minimal light',    mood: 'calm, design portfolio, wellness', latinHeading: 'manrope',            latinBody: 'manrope',       bengaliHeading: 'hind-siliguri', bengaliBody: 'hind-siliguri' },
-  'news-journal':     { label: 'News journal',     mood: 'analysis, policy, journalism',     latinHeading: 'source-serif',       latinBody: 'work-sans',     bengaliHeading: 'noto-serif-bn', bengaliBody: 'noto-sans-bn' },
-  'vintage-display':  { label: 'Vintage display',  mood: 'heritage, food, craft',            latinHeading: 'abril-fatface',      latinBody: 'lora',          bengaliHeading: 'galada',        bengaliBody: 'noto-serif-bn' },
-  'code-lab':         { label: 'Code lab',         mood: 'programming, hackathon, science',  latinHeading: 'jetbrains-mono',     latinBody: 'ibm-plex-sans', bengaliHeading: 'noto-sans-bn',  bengaliBody: 'noto-sans-bn' },
+  'modern-clean':     { label: 'মডার্ন ক্লিন',     mood: 'নিরপেক্ষ, প্রোডাক্ট, সাধারণ',        latinHeading: 'inter',              latinBody: 'inter',         bengaliHeading: 'hind-siliguri', bengaliBody: 'hind-siliguri' },
+  'geometric-bold':   { label: 'জ্যামিতিক বোল্ড',   mood: 'আত্মবিশ্বাসী, মার্কেটিং, স্টার্টআপ',    latinHeading: 'montserrat',         latinBody: 'open-sans',     bengaliHeading: 'anek-bangla',   bengaliBody: 'hind-siliguri' },
+  'editorial-serif':  { label: 'এডিটোরিয়াল সেরিফ',  mood: 'ম্যাগাজিন, সংস্কৃতি, গল্প বলা',  latinHeading: 'playfair',           latinBody: 'lora',          bengaliHeading: 'noto-serif-bn', bengaliBody: 'noto-serif-bn' },
+  'academic-classic': { label: 'একাডেমিক ক্লাসিক', mood: 'পাঠ্যবই, লেকচার, গবেষণা',      latinHeading: 'lora',               latinBody: 'lora',          bengaliHeading: 'kalpurush',     bengaliBody: 'kalpurush' },
+  'tech-sharp':       { label: 'টেক শার্প',       mood: 'সফটওয়্যার, ডেটা, ইঞ্জিনিয়ারিং',      latinHeading: 'space-grotesk',      latinBody: 'ibm-plex-sans', bengaliHeading: 'anek-bangla',   bengaliBody: 'noto-sans-bn' },
+  'friendly-round':   { label: 'বন্ধুসুলভ রাউন্ড',   mood: 'বাচ্চাদের, কমিউনিটি, স্বাস্থ্য',          latinHeading: 'nunito',             latinBody: 'nunito',        bengaliHeading: 'baloo-da-2',    bengaliBody: 'hind-siliguri' },
+  'elegant-luxe':     { label: 'এলিগ্যান্ট লাক্স',     mood: 'প্রিমিয়াম, ফ্যাশন, বিয়ে',       latinHeading: 'cormorant-garamond', latinBody: 'lato',          bengaliHeading: 'tiro-bangla',   bengaliBody: 'noto-serif-bn' },
+  'poster-impact':    { label: 'পোস্টার ইমপ্যাক্ট',    mood: 'ক্যাম্পেইন, খেলাধুলা, জোরালো বার্তা',latinHeading: 'bebas-neue',         latinBody: 'work-sans',     bengaliHeading: 'anek-bangla',   bengaliBody: 'noto-sans-bn' },
+  'playful-creative': { label: 'খেলাচ্ছলে ক্রিয়েটিভ', mood: 'ডিজাইন, ইভেন্ট, তরুণদের',            latinHeading: 'poppins',            latinBody: 'quicksand',     bengaliHeading: 'baloo-da-2',    bengaliBody: 'atma' },
+  'corporate-trust':  { label: 'কর্পোরেট ট্রাস্ট',  mood: 'ফাইন্যান্স, কনসাল্টিং, রিপোর্ট',     latinHeading: 'ibm-plex-sans',      latinBody: 'ibm-plex-sans', bengaliHeading: 'noto-sans-bn',  bengaliBody: 'noto-sans-bn' },
+  'warm-story':       { label: 'উষ্ণ গল্প',       mood: 'ইতিহাস, সাহিত্য, মানবিক বিষয়',  latinHeading: 'merriweather',       latinBody: 'open-sans',     bengaliHeading: 'noto-serif-bn', bengaliBody: 'hind-siliguri' },
+  'minimal-light':    { label: 'মিনিমাল লাইট',    mood: 'শান্ত, ডিজাইন পোর্টফোলিও, ওয়েলনেস', latinHeading: 'manrope',            latinBody: 'manrope',       bengaliHeading: 'hind-siliguri', bengaliBody: 'hind-siliguri' },
+  'news-journal':     { label: 'নিউজ জার্নাল',     mood: 'বিশ্লেষণ, নীতি, সাংবাদিকতা',     latinHeading: 'source-serif',       latinBody: 'work-sans',     bengaliHeading: 'noto-serif-bn', bengaliBody: 'noto-sans-bn' },
+  'vintage-display':  { label: 'ভিনটেজ ডিসপ্লে',  mood: 'ঐতিহ্য, খাবার, কারুশিল্প',            latinHeading: 'abril-fatface',      latinBody: 'lora',          bengaliHeading: 'galada',        bengaliBody: 'noto-serif-bn' },
+  'code-lab':         { label: 'কোড ল্যাব',         mood: 'প্রোগ্রামিং, হ্যাকাথন, বিজ্ঞান',  latinHeading: 'jetbrains-mono',     latinBody: 'ibm-plex-sans', bengaliHeading: 'noto-sans-bn',  bengaliBody: 'noto-sans-bn' },
   // ----- English role pairs (Bengali side follows the same role logic; latinQuote = quote font) -----
-  'pitch-modern':     { label: 'Pitch modern',      mood: 'pitch decks, tech, startups, modern branding: Montserrat headings + Roboto body', latinHeading: 'montserrat', latinBody: 'roboto', latinQuote: 'playfair', bengaliHeading: 'anek-bangla', bengaliBody: 'noto-sans-bn', bengaliQuote: 'kalpurush' },
-  'corporate-formal': { label: 'Corporate formal',  mood: 'official business reports, academic and formal decks: Helvetica + Roboto', latinHeading: 'helvetica', latinBody: 'roboto', bengaliHeading: 'hind-siliguri', bengaliBody: 'solaimanlipi', bengaliQuote: 'kalpurush' },
-  'impact-stats':     { label: 'Impact stats',      mood: 'big numbers, offers, short ALL-CAPS headlines (Bebas Neue) + Roboto body', latinHeading: 'bebas-neue', latinBody: 'roboto', latinQuote: 'playfair', bengaliHeading: 'anek-bangla', bengaliBody: 'noto-sans-bn', bengaliQuote: 'kalpurush' },
-  'luxe-quote':       { label: 'Luxe & quotes',     mood: 'premium, fashion, art, history, literature, quotes: Playfair Display + Roboto', latinHeading: 'playfair', latinBody: 'roboto', latinQuote: 'playfair', bengaliHeading: 'hind-siliguri', bengaliBody: 'noto-sans-bn', bengaliQuote: 'kalpurush' },
+  'pitch-modern':     { label: 'পিচ মডার্ন',      mood: 'পিচ ডেক, টেক, স্টার্টআপ, মডার্ন ব্র্যান্ডিং: Montserrat হেডিং + Roboto বডি', latinHeading: 'montserrat', latinBody: 'roboto', latinQuote: 'playfair', bengaliHeading: 'anek-bangla', bengaliBody: 'noto-sans-bn', bengaliQuote: 'kalpurush' },
+  'corporate-formal': { label: 'কর্পোরেট ফরমাল',  mood: 'অফিসিয়াল বিজনেস রিপোর্ট, একাডেমিক ও ফরমাল ডেক: Helvetica + Roboto', latinHeading: 'helvetica', latinBody: 'roboto', bengaliHeading: 'hind-siliguri', bengaliBody: 'solaimanlipi', bengaliQuote: 'kalpurush' },
+  'impact-stats':     { label: 'ইমপ্যাক্ট পরিসংখ্যান',      mood: 'বড় সংখ্যা, অফার, ছোট ALL-CAPS হেডলাইন (Bebas Neue) + Roboto বডি', latinHeading: 'bebas-neue', latinBody: 'roboto', latinQuote: 'playfair', bengaliHeading: 'anek-bangla', bengaliBody: 'noto-sans-bn', bengaliQuote: 'kalpurush' },
+  'luxe-quote':       { label: 'লাক্স ও উদ্ধৃতি',     mood: 'প্রিমিয়াম, ফ্যাশন, শিল্প, ইতিহাস, সাহিত্য, উদ্ধৃতি: Playfair Display + Roboto', latinHeading: 'playfair', latinBody: 'roboto', latinQuote: 'playfair', bengaliHeading: 'hind-siliguri', bengaliBody: 'noto-sans-bn', bengaliQuote: 'kalpurush' },
   // ----- Bengali role pairs: headings / cover / catchy titles / body / quotes (bengaliQuote = quote + formal text) -----
-  'bn-presentation':  { label: 'বাংলা প্রেজেন্টেশন', mood: 'Bengali talks: projector-clear headings (Hind Siliguri) + screen-friendly body (Noto Sans Bengali)', latinHeading: 'inter',      latinBody: 'inter',     bengaliHeading: 'hind-siliguri',   bengaliBody: 'noto-sans-bn', bengaliQuote: 'kalpurush' },
-  'bn-cover-bold':    { label: 'বাংলা বোল্ড কভার',    mood: 'Bengali big cover heading (Anek Bangla, variable weight) + Noto Sans Bengali body', latinHeading: 'montserrat', latinBody: 'open-sans', bengaliHeading: 'anek-bangla',     bengaliBody: 'noto-sans-bn', bengaliQuote: 'kalpurush' },
-  'bn-catchy':        { label: 'বাংলা ক্যাচি টাইটেল', mood: 'Bengali campaign, event, creative slides (Li Ador Noirrit headings)', latinHeading: 'outfit',     latinBody: 'nunito',    bengaliHeading: 'li-ador-noirrit', bengaliBody: 'noto-sans-bn', bengaliQuote: 'kalpurush' },
-  'bn-classic':       { label: 'বাংলা ক্লাসিক',       mood: 'Bengali lessons and plain paragraphs: Hind Siliguri headings + Kalpurush body', latinHeading: 'lora',       latinBody: 'lora',      bengaliHeading: 'hind-siliguri',   bengaliBody: 'kalpurush',    bengaliQuote: 'kalpurush' },
-  'bn-official':      { label: 'বাংলা অফিসিয়াল',     mood: 'Bengali professional / official / institutional reports: Hind Siliguri + SolaimanLipi', latinHeading: 'ibm-plex-sans', latinBody: 'ibm-plex-sans', bengaliHeading: 'hind-siliguri', bengaliBody: 'solaimanlipi', bengaliQuote: 'kalpurush' },
-  'system-safe':      { label: 'System safe',      mood: 'must look identical in PowerPoint on any computer', latinHeading: 'arial', latinBody: 'arial',        bengaliHeading: 'nirmala',       bengaliBody: 'nirmala' }
+  'bn-presentation':  { label: 'বাংলা প্রেজেন্টেশন', mood: 'বাংলা আলোচনা: প্রজেক্টরে স্পষ্ট হেডিং (Hind Siliguri) + স্ক্রিনে পড়তে সহজ বডি (Noto Sans Bengali)', latinHeading: 'inter',      latinBody: 'inter',     bengaliHeading: 'hind-siliguri',   bengaliBody: 'noto-sans-bn', bengaliQuote: 'kalpurush' },
+  'bn-cover-bold':    { label: 'বাংলা বোল্ড কভার',    mood: 'বাংলায় বড় কভার হেডিং (Anek Bangla, variable weight) + Noto Sans Bengali বডি', latinHeading: 'montserrat', latinBody: 'open-sans', bengaliHeading: 'anek-bangla',     bengaliBody: 'noto-sans-bn', bengaliQuote: 'kalpurush' },
+  'bn-catchy':        { label: 'বাংলা ক্যাচি টাইটেল', mood: 'বাংলা ক্যাম্পেইন, ইভেন্ট, ক্রিয়েটিভ Slide (Li Ador Noirrit হেডিং)', latinHeading: 'outfit',     latinBody: 'nunito',    bengaliHeading: 'li-ador-noirrit', bengaliBody: 'noto-sans-bn', bengaliQuote: 'kalpurush' },
+  'bn-classic':       { label: 'বাংলা ক্লাসিক',       mood: 'বাংলা পাঠ ও সাধারণ অনুচ্ছেদ: Hind Siliguri হেডিং + Kalpurush বডি', latinHeading: 'lora',       latinBody: 'lora',      bengaliHeading: 'hind-siliguri',   bengaliBody: 'kalpurush',    bengaliQuote: 'kalpurush' },
+  'bn-official':      { label: 'বাংলা অফিসিয়াল',     mood: 'বাংলা পেশাদার / অফিসিয়াল / প্রাতিষ্ঠানিক রিপোর্ট: Hind Siliguri + SolaimanLipi', latinHeading: 'ibm-plex-sans', latinBody: 'ibm-plex-sans', bengaliHeading: 'hind-siliguri', bengaliBody: 'solaimanlipi', bengaliQuote: 'kalpurush' },
+  'system-safe':      { label: 'সিস্টেম সেফ',      mood: 'যেকোনো কম্পিউটারে PowerPoint-এ হুবহু একই দেখাতে হবে', latinHeading: 'arial', latinBody: 'arial',        bengaliHeading: 'nirmala',       bengaliBody: 'nirmala' }
 };
 
 // Accepts a font id, its label, or its family name (case/space-insensitive, Bengali names too).
@@ -208,7 +208,7 @@ const _ST_BENGALI_ROLE_GUIDE =
 // ------------------------------------------------------------------------
 const SLIDE_THEMES = {
   'classic': {
-    id: 'classic', label: 'Classic', blurb: 'Clean white, blue accent',
+    id: 'classic', label: 'ক্লাসিক', blurb: 'পরিষ্কার সাদা, নীল অ্যাকসেন্ট',
     palette: { accent: '#4f7df3', accent2: '#7aa2ff', text: '#1f2937', title: '#111827', muted: '#64748b', cardBg: 'rgba(100,116,139,0.12)' },
     fonts: { latinHeading: 'arial', latinBody: 'arial', bengaliHeading: 'nirmala', bengaliBody: 'nirmala' },
     radius: 0.5,
@@ -216,270 +216,270 @@ const SLIDE_THEMES = {
     chart: ['22C55E', 'F59E0B', 'EF4444', 'A855F7', '06B6D4', 'EC4899', '84CC16']
   },
   'aurora': {
-    id: 'aurora', label: 'Aurora', blurb: 'Modern violet, soft glow',
+    id: 'aurora', label: 'অরোরা', blurb: 'মডার্ন বেগুনি, নরম আভা',
     palette: { accent: '#6d5dfc', accent2: '#a78bfa', text: '#2a2650', title: '#1e1b4b', muted: '#6b6a8f', cardBg: 'rgba(109,93,252,0.08)' },
     fonts: { latinHeading: 'inter', latinBody: 'inter', bengaliHeading: 'hind-siliguri', bengaliBody: 'hind-siliguri' },
     radius: 0.8,
     backgrounds: {
-      content: { label: 'Aurora Mist', css: 'radial-gradient(circle at 92% 6%, rgba(109,93,252,0.16) 0%, transparent 42%), linear-gradient(135deg,#faf9ff 0%,#eef0ff 100%)', pptx: 'F4F3FF', dark: false },
-      hero: { label: 'Aurora Night', css: 'linear-gradient(135deg,#3b2a8c 0%,#6d5dfc 60%,#a78bfa 100%)', pptx: '4B3BB0', dark: true }
+      content: { label: 'অরোরা কুয়াশা', css: 'radial-gradient(circle at 92% 6%, rgba(109,93,252,0.16) 0%, transparent 42%), linear-gradient(135deg,#faf9ff 0%,#eef0ff 100%)', pptx: 'F4F3FF', dark: false },
+      hero: { label: 'অরোরা রাত', css: 'linear-gradient(135deg,#3b2a8c 0%,#6d5dfc 60%,#a78bfa 100%)', pptx: '4B3BB0', dark: true }
     },
     chart: ['F59E0B', '22C55E', 'EC4899', '06B6D4', 'EF4444', 'A855F7', '84CC16']
   },
   'midnight': {
-    id: 'midnight', label: 'Midnight', blurb: 'Dark, cyan highlights',
+    id: 'midnight', label: 'মিডনাইট', blurb: 'ডার্ক, সায়ান হাইলাইট',
     palette: { accent: '#38bdf8', accent2: '#818cf8', text: '#e2e8f0', title: '#f8fafc', muted: '#94a3b8', cardBg: 'rgba(148,163,184,0.12)' },
     fonts: { latinHeading: 'space-grotesk', latinBody: 'inter', bengaliHeading: 'hind-siliguri', bengaliBody: 'hind-siliguri' },
     radius: 0.7,
     backgrounds: {
-      content: { label: 'Midnight', css: 'radial-gradient(circle at 12% 0%, rgba(56,189,248,0.16) 0%, transparent 40%), linear-gradient(135deg,#0b1220 0%,#111a2e 100%)', pptx: '0B1220', dark: true },
-      hero: { label: 'Midnight Hero', css: 'linear-gradient(135deg,#050816 0%,#1e1b4b 100%)', pptx: '0A0A24', dark: true }
+      content: { label: 'মিডনাইট', css: 'radial-gradient(circle at 12% 0%, rgba(56,189,248,0.16) 0%, transparent 40%), linear-gradient(135deg,#0b1220 0%,#111a2e 100%)', pptx: '0B1220', dark: true },
+      hero: { label: 'মিডনাইট হিরো', css: 'linear-gradient(135deg,#050816 0%,#1e1b4b 100%)', pptx: '0A0A24', dark: true }
     },
     chart: ['F59E0B', '22C55E', 'EC4899', 'A855F7', 'EF4444', '818CF8', '84CC16']
   },
   'editorial': {
-    id: 'editorial', label: 'Editorial', blurb: 'Warm paper, serif headlines',
+    id: 'editorial', label: 'এডিটোরিয়াল', blurb: 'উষ্ণ কাগজ, সেরিফ হেডলাইন',
     palette: { accent: '#b4452b', accent2: '#e07a5f', text: '#2b2623', title: '#1a1613', muted: '#7a6f66', cardBg: 'rgba(180,69,43,0.07)' },
     fonts: { latinHeading: 'playfair', latinBody: 'lora', bengaliHeading: 'noto-serif-bn', bengaliBody: 'noto-serif-bn' },
     radius: 0.15,
     backgrounds: {
-      content: { label: 'Paper', css: '#fbf7f0', pptx: 'FBF7F0', dark: false },
-      hero: { label: 'Ink', css: 'linear-gradient(135deg,#1f1a17 0%,#3a2e27 100%)', pptx: '1F1A17', dark: true }
+      content: { label: 'কাগজ', css: '#fbf7f0', pptx: 'FBF7F0', dark: false },
+      hero: { label: 'কালি', css: 'linear-gradient(135deg,#1f1a17 0%,#3a2e27 100%)', pptx: '1F1A17', dark: true }
     },
     chart: ['0F766E', 'F59E0B', '4F7DF3', 'A855F7', '84CC16', 'EC4899', '06B6D4']
   },
   'textbook': {
-    id: 'textbook', label: 'Textbook', blurb: 'Calm teal, notebook paper',
+    id: 'textbook', label: 'টেক্সটবুক', blurb: 'শান্ত টিল, নোটবুকের কাগজ',
     palette: { accent: '#0f766e', accent2: '#5eead4', text: '#1f2937', title: '#0f172a', muted: '#5b6b73', cardBg: 'rgba(15,118,110,0.08)' },
     fonts: { latinHeading: 'lora', latinBody: 'lora', bengaliHeading: 'kalpurush', bengaliBody: 'kalpurush' },
     radius: 0.35,
     backgrounds: {
-      content: { label: 'Notebook', css: 'linear-gradient(180deg,#fffdf5 0%,#f6f3e8 100%)', pptx: 'FAF8EE', dark: false },
-      hero: { label: 'Deep Teal', css: 'linear-gradient(135deg,#0f4c4a 0%,#0f766e 100%)', pptx: '0F5D59', dark: true }
+      content: { label: 'নোটবুক', css: 'linear-gradient(180deg,#fffdf5 0%,#f6f3e8 100%)', pptx: 'FAF8EE', dark: false },
+      hero: { label: 'গাঢ় টিল', css: 'linear-gradient(135deg,#0f4c4a 0%,#0f766e 100%)', pptx: '0F5D59', dark: true }
     },
     chart: ['F59E0B', '4F7DF3', 'EF4444', 'A855F7', '84CC16', 'EC4899', '06B6D4']
   },
   'sunset': {
-    id: 'sunset', label: 'Sunset', blurb: 'Bold orange, pitch energy',
+    id: 'sunset', label: 'সানসেট', blurb: 'জোরালো কমলা, পিচের এনার্জি',
     palette: { accent: '#f97316', accent2: '#fb923c', text: '#3b2314', title: '#2a1810', muted: '#8a6a55', cardBg: 'rgba(249,115,22,0.09)' },
     fonts: { latinHeading: 'poppins', latinBody: 'poppins', bengaliHeading: 'anek-bangla', bengaliBody: 'anek-bangla' },
     radius: 1.0,
     backgrounds: {
-      content: { label: 'Peach', css: 'linear-gradient(135deg,#fff7ed 0%,#ffedd5 100%)', pptx: 'FFF3E3', dark: false },
-      hero: { label: 'Sunset', css: 'linear-gradient(135deg,#7c2d12 0%,#ea580c 55%,#f59e0b 100%)', pptx: 'C2410C', dark: true }
+      content: { label: 'পিচ', css: 'linear-gradient(135deg,#fff7ed 0%,#ffedd5 100%)', pptx: 'FFF3E3', dark: false },
+      hero: { label: 'সানসেট', css: 'linear-gradient(135deg,#7c2d12 0%,#ea580c 55%,#f59e0b 100%)', pptx: 'C2410C', dark: true }
     },
     chart: ['4F7DF3', '22C55E', 'EF4444', 'A855F7', '06B6D4', 'EC4899', '84CC16']
   },
   'slate': {
-    id: 'slate', label: 'Slate', blurb: 'Neutral, report-ready',
+    id: 'slate', label: 'স্লেট', blurb: 'নিরপেক্ষ, রিপোর্টের জন্য তৈরি',
     palette: { accent: '#334155', accent2: '#64748b', text: '#1e293b', title: '#0f172a', muted: '#64748b', cardBg: 'rgba(51,65,85,0.07)' },
     fonts: { latinHeading: 'inter', latinBody: 'inter', bengaliHeading: 'noto-sans-bn', bengaliBody: 'noto-sans-bn' },
     radius: 0.3,
     backgrounds: {
-      content: { label: 'Slate Light', css: 'linear-gradient(135deg,#f8fafc 0%,#e2e8f0 100%)', pptx: 'EEF2F6', dark: false },
-      hero: { label: 'Slate Dark', css: 'linear-gradient(135deg,#0f172a 0%,#334155 100%)', pptx: '1E293B', dark: true }
+      content: { label: 'হালকা স্লেট', css: 'linear-gradient(135deg,#f8fafc 0%,#e2e8f0 100%)', pptx: 'EEF2F6', dark: false },
+      hero: { label: 'গাঢ় স্লেট', css: 'linear-gradient(135deg,#0f172a 0%,#334155 100%)', pptx: '1E293B', dark: true }
     },
     chart: ['4F7DF3', '22C55E', 'F59E0B', 'EF4444', 'A855F7', '06B6D4', 'EC4899']
   },
   // ---- Professional ----
   'corporate': {
-    id: 'corporate', label: 'Corporate', blurb: 'Navy and blue, boardroom-ready', group: 'Professional',
+    id: 'corporate', label: 'কর্পোরেট', blurb: 'নেভি ও নীল, বোর্ডরুমের জন্য তৈরি', group: 'Professional',
     palette: { accent: '#1d4ed8', accent2: '#60a5fa', text: '#1e293b', title: '#0f172a', muted: '#64748b', cardBg: 'rgba(29,78,216,0.07)' },
     fonts: { latinHeading: 'ibm-plex-sans', latinBody: 'ibm-plex-sans', bengaliHeading: 'noto-sans-bn', bengaliBody: 'noto-sans-bn' },
     radius: 0.25,
     backgrounds: {
-      content: { label: 'Corporate White', css: 'linear-gradient(180deg,#ffffff 0%,#f3f6fb 100%)', pptx: 'F8FAFD', dark: false },
-      hero: { label: 'Corporate Navy', css: 'linear-gradient(135deg,#0b2a6b 0%,#1d4ed8 100%)', pptx: '12409F', dark: true }
+      content: { label: 'কর্পোরেট সাদা', css: 'linear-gradient(180deg,#ffffff 0%,#f3f6fb 100%)', pptx: 'F8FAFD', dark: false },
+      hero: { label: 'কর্পোরেট নেভি', css: 'linear-gradient(135deg,#0b2a6b 0%,#1d4ed8 100%)', pptx: '12409F', dark: true }
     },
     chart: ['1D4ED8', 'F59E0B', '10B981', 'EF4444', '8B5CF6', '06B6D4', 'EC4899']
   },
   'swiss': {
-    id: 'swiss', label: 'Swiss', blurb: 'White, black type, one red accent', group: 'Professional',
+    id: 'swiss', label: 'সুইস', blurb: 'সাদা, কালো লেখা, একটা লাল অ্যাকসেন্ট', group: 'Professional',
     palette: { accent: '#e11d2e', accent2: '#111111', text: '#111111', title: '#000000', muted: '#5f5f5f', cardBg: 'rgba(17,17,17,0.05)' },
     fonts: { latinHeading: 'work-sans', latinBody: 'work-sans', bengaliHeading: 'noto-sans-bn', bengaliBody: 'noto-sans-bn' },
     radius: 0,
     backgrounds: {
-      content: { label: 'Swiss White', css: '#ffffff', pptx: 'FFFFFF', dark: false },
-      hero: { label: 'Swiss Black', css: 'linear-gradient(135deg,#0a0a0a 0%,#1f1f1f 100%)', pptx: '141414', dark: true }
+      content: { label: 'সুইস সাদা', css: '#ffffff', pptx: 'FFFFFF', dark: false },
+      hero: { label: 'সুইস কালো', css: 'linear-gradient(135deg,#0a0a0a 0%,#1f1f1f 100%)', pptx: '141414', dark: true }
     },
     chart: ['E11D2E', '111111', 'F59E0B', '2563EB', '10B981', '8B5CF6', '06B6D4']
   },
   'monochrome': {
-    id: 'monochrome', label: 'Monochrome', blurb: 'Black, white and grey only', group: 'Professional',
+    id: 'monochrome', label: 'মনোক্রোম', blurb: 'শুধু কালো, সাদা আর ধূসর', group: 'Professional',
     palette: { accent: '#111827', accent2: '#6b7280', text: '#1f2937', title: '#030712', muted: '#6b7280', cardBg: 'rgba(17,24,39,0.06)' },
     fonts: { latinHeading: 'inter', latinBody: 'inter', bengaliHeading: 'noto-sans-bn', bengaliBody: 'noto-sans-bn' },
     radius: 0.2,
     backgrounds: {
-      content: { label: 'Mono White', css: '#fcfcfc', pptx: 'FCFCFC', dark: false },
-      hero: { label: 'Mono Black', css: 'linear-gradient(135deg,#030712 0%,#1f2937 100%)', pptx: '111827', dark: true }
+      content: { label: 'মনো সাদা', css: '#fcfcfc', pptx: 'FCFCFC', dark: false },
+      hero: { label: 'মনো কালো', css: 'linear-gradient(135deg,#030712 0%,#1f2937 100%)', pptx: '111827', dark: true }
     },
     chart: ['111827', '2563EB', '6B7280', 'F59E0B', '9CA3AF', '10B981', '374151']
   },
   'nordic': {
-    id: 'nordic', label: 'Nordic', blurb: 'Misty grey-blue, calm teal', group: 'Professional',
+    id: 'nordic', label: 'নর্ডিক', blurb: 'কুয়াশাটে ধূসর-নীল, শান্ত টিল', group: 'Professional',
     palette: { accent: '#0e7490', accent2: '#67b7c9', text: '#233044', title: '#16202e', muted: '#5d6b7c', cardBg: 'rgba(14,116,144,0.07)' },
     fonts: { latinHeading: 'dm-sans', latinBody: 'dm-sans', bengaliHeading: 'hind-siliguri', bengaliBody: 'hind-siliguri' },
     radius: 0.6,
     backgrounds: {
-      content: { label: 'Nordic Mist', css: 'linear-gradient(180deg,#f4f7f9 0%,#e8eef2 100%)', pptx: 'F0F4F7', dark: false },
-      hero: { label: 'Nordic Fjord', css: 'linear-gradient(135deg,#123a4a 0%,#0e7490 100%)', pptx: '175366', dark: true }
+      content: { label: 'নর্ডিক কুয়াশা', css: 'linear-gradient(180deg,#f4f7f9 0%,#e8eef2 100%)', pptx: 'F0F4F7', dark: false },
+      hero: { label: 'নর্ডিক ফিয়র্ড', css: 'linear-gradient(135deg,#123a4a 0%,#0e7490 100%)', pptx: '175366', dark: true }
     },
     chart: ['0E7490', 'F59E0B', 'EF4444', '6366F1', '10B981', 'EC4899', '84CC16']
   },
   // ---- Academic ----
   'journal': {
-    id: 'journal', label: 'Journal', blurb: 'Scientific paper: white, navy, serif', group: 'Academic',
+    id: 'journal', label: 'জার্নাল', blurb: 'বৈজ্ঞানিক পেপার: সাদা, নেভি, সেরিফ', group: 'Academic',
     palette: { accent: '#1e3a8a', accent2: '#9f1239', text: '#1f2933', title: '#0b1b3a', muted: '#586474', cardBg: 'rgba(30,58,138,0.06)' },
     fonts: { latinHeading: 'source-serif', latinBody: 'source-serif', bengaliHeading: 'noto-serif-bn', bengaliBody: 'noto-serif-bn' },
     radius: 0.08,
     backgrounds: {
-      content: { label: 'Journal White', css: '#ffffff', pptx: 'FFFFFF', dark: false },
-      hero: { label: 'Journal Navy', css: 'linear-gradient(135deg,#0b1b3a 0%,#1e3a8a 100%)', pptx: '12275A', dark: true }
+      content: { label: 'জার্নাল সাদা', css: '#ffffff', pptx: 'FFFFFF', dark: false },
+      hero: { label: 'জার্নাল নেভি', css: 'linear-gradient(135deg,#0b1b3a 0%,#1e3a8a 100%)', pptx: '12275A', dark: true }
     },
     chart: ['1E3A8A', '9F1239', 'F59E0B', '0F766E', '7C3AED', '64748B', 'D97706']
   },
   'parchment': {
-    id: 'parchment', label: 'Parchment', blurb: 'Warm old paper, brown ink', group: 'Academic',
+    id: 'parchment', label: 'পার্চমেন্ট', blurb: 'উষ্ণ পুরোনো কাগজ, বাদামি কালি', group: 'Academic',
     palette: { accent: '#8a5a2b', accent2: '#c08a52', text: '#3a2e22', title: '#241a10', muted: '#74604e', cardBg: 'rgba(138,90,43,0.09)' },
     fonts: { latinHeading: 'eb-garamond', latinBody: 'crimson-pro', bengaliHeading: 'kalpurush', bengaliBody: 'kalpurush' },
     radius: 0.15,
     backgrounds: {
-      content: { label: 'Parchment', css: 'linear-gradient(180deg,#f7efdc 0%,#efe4c8 100%)', pptx: 'F3EAD2', dark: false },
-      hero: { label: 'Leather', css: 'linear-gradient(135deg,#3a2414 0%,#6b4423 100%)', pptx: '4C301B', dark: true }
+      content: { label: 'পার্চমেন্ট', css: 'linear-gradient(180deg,#f7efdc 0%,#efe4c8 100%)', pptx: 'F3EAD2', dark: false },
+      hero: { label: 'চামড়া', css: 'linear-gradient(135deg,#3a2414 0%,#6b4423 100%)', pptx: '4C301B', dark: true }
     },
     chart: ['8A5A2B', '0F766E', 'B91C1C', '1D4ED8', 'CA8A04', '7C3AED', '65A30D']
   },
   'sky-lab': {
-    id: 'sky-lab', label: 'Sky Lab', blurb: 'Light sky blue, science class', group: 'Academic',
+    id: 'sky-lab', label: 'স্কাই ল্যাব', blurb: 'হালকা আকাশি নীল, বিজ্ঞান ক্লাস', group: 'Academic',
     palette: { accent: '#0369a1', accent2: '#38bdf8', text: '#1b2a3a', title: '#0c1b2b', muted: '#5a6b7d', cardBg: 'rgba(3,105,161,0.07)' },
     fonts: { latinHeading: 'lexend', latinBody: 'open-sans', bengaliHeading: 'hind-siliguri', bengaliBody: 'hind-siliguri' },
     radius: 0.5,
     backgrounds: {
-      content: { label: 'Sky Lab', css: 'linear-gradient(180deg,#f2f9ff 0%,#e3f1fb 100%)', pptx: 'EDF6FD', dark: false },
-      hero: { label: 'Deep Sky', css: 'linear-gradient(135deg,#0a3556 0%,#0369a1 100%)', pptx: '0C4A78', dark: true }
+      content: { label: 'স্কাই ল্যাব', css: 'linear-gradient(180deg,#f2f9ff 0%,#e3f1fb 100%)', pptx: 'EDF6FD', dark: false },
+      hero: { label: 'গাঢ় আকাশ', css: 'linear-gradient(135deg,#0a3556 0%,#0369a1 100%)', pptx: '0C4A78', dark: true }
     },
     chart: ['0369A1', 'F59E0B', '10B981', 'EF4444', '8B5CF6', 'EC4899', '84CC16']
   },
   'ink-wash': {
-    id: 'ink-wash', label: 'Ink Wash', blurb: 'Quiet paper grey, indigo ink', group: 'Academic',
+    id: 'ink-wash', label: 'ইঙ্ক ওয়াশ', blurb: 'শান্ত কাগজ-ধূসর, ইন্ডিগো কালি', group: 'Academic',
     palette: { accent: '#3b4a8c', accent2: '#8d97c9', text: '#2a2a2e', title: '#161618', muted: '#66666e', cardBg: 'rgba(59,74,140,0.06)' },
     fonts: { latinHeading: 'noto-serif', latinBody: 'noto-serif', bengaliHeading: 'noto-serif-bn', bengaliBody: 'noto-serif-bn' },
     radius: 0.05,
     backgrounds: {
-      content: { label: 'Ink Wash', css: 'linear-gradient(180deg,#f6f4ef 0%,#ece9e1 100%)', pptx: 'F1EEE7', dark: false },
-      hero: { label: 'Sumi', css: 'linear-gradient(135deg,#17171a 0%,#33343c 100%)', pptx: '222328', dark: true }
+      content: { label: 'ইঙ্ক ওয়াশ', css: 'linear-gradient(180deg,#f6f4ef 0%,#ece9e1 100%)', pptx: 'F1EEE7', dark: false },
+      hero: { label: 'সুমি', css: 'linear-gradient(135deg,#17171a 0%,#33343c 100%)', pptx: '222328', dark: true }
     },
     chart: ['3B4A8C', 'B4452B', '0F766E', 'CA8A04', '7C3AED', '64748B', '059669']
   },
   // ---- Creative ----
   'mint-fresh': {
-    id: 'mint-fresh', label: 'Mint Fresh', blurb: 'Friendly green, rounded and light', group: 'Creative',
+    id: 'mint-fresh', label: 'মিন্ট ফ্রেশ', blurb: 'বন্ধুসুলভ সবুজ, গোলগাল ও হালকা', group: 'Creative',
     palette: { accent: '#059669', accent2: '#6ee7b7', text: '#1e3b32', title: '#0f2a22', muted: '#4f6b60', cardBg: 'rgba(5,150,105,0.08)' },
     fonts: { latinHeading: 'nunito', latinBody: 'nunito', bengaliHeading: 'hind-siliguri', bengaliBody: 'hind-siliguri' },
     radius: 0.9,
     backgrounds: {
-      content: { label: 'Mint', css: 'linear-gradient(180deg,#f3fcf8 0%,#e1f6ee 100%)', pptx: 'EDFAF4', dark: false },
-      hero: { label: 'Emerald', css: 'linear-gradient(135deg,#064e3b 0%,#047857 100%)', pptx: '055E45', dark: true }
+      content: { label: 'মিন্ট', css: 'linear-gradient(180deg,#f3fcf8 0%,#e1f6ee 100%)', pptx: 'EDFAF4', dark: false },
+      hero: { label: 'পান্না', css: 'linear-gradient(135deg,#064e3b 0%,#047857 100%)', pptx: '055E45', dark: true }
     },
     chart: ['059669', 'F59E0B', 'EF4444', '3B82F6', '8B5CF6', 'EC4899', '06B6D4']
   },
   'rose-quartz': {
-    id: 'rose-quartz', label: 'Rose Quartz', blurb: 'Soft pink, elegant serif headings', group: 'Creative',
+    id: 'rose-quartz', label: 'রোজ কোয়ার্টজ', blurb: 'নরম গোলাপি, এলিগ্যান্ট সেরিফ হেডিং', group: 'Creative',
     palette: { accent: '#be185d', accent2: '#f9a8d4', text: '#3b2330', title: '#2a1521', muted: '#85616f', cardBg: 'rgba(190,24,93,0.07)' },
     fonts: { latinHeading: 'playfair', latinBody: 'lato', bengaliHeading: 'noto-serif-bn', bengaliBody: 'hind-siliguri' },
     radius: 0.7,
     backgrounds: {
-      content: { label: 'Rose Quartz', css: 'linear-gradient(180deg,#fff7fa 0%,#fdeaf1 100%)', pptx: 'FEF1F6', dark: false },
-      hero: { label: 'Berry', css: 'linear-gradient(135deg,#6b0f3a 0%,#be185d 100%)', pptx: '8E1550', dark: true }
+      content: { label: 'রোজ কোয়ার্টজ', css: 'linear-gradient(180deg,#fff7fa 0%,#fdeaf1 100%)', pptx: 'FEF1F6', dark: false },
+      hero: { label: 'বেরি', css: 'linear-gradient(135deg,#6b0f3a 0%,#be185d 100%)', pptx: '8E1550', dark: true }
     },
     chart: ['BE185D', '0F766E', 'F59E0B', '6366F1', '10B981', 'EF4444', '0EA5E9']
   },
   'terracotta': {
-    id: 'terracotta', label: 'Terracotta', blurb: 'Earthy cream and clay', group: 'Creative',
+    id: 'terracotta', label: 'টেরাকোটা', blurb: 'মাটির ক্রিম ও কাদামাটি', group: 'Creative',
     palette: { accent: '#c2410c', accent2: '#e8946b', text: '#3d2a20', title: '#2b1c14', muted: '#7d6253', cardBg: 'rgba(194,65,12,0.08)' },
     fonts: { latinHeading: 'dm-serif-display', latinBody: 'dm-sans', bengaliHeading: 'tiro-bangla', bengaliBody: 'hind-siliguri' },
     radius: 0.3,
     backgrounds: {
-      content: { label: 'Terracotta Cream', css: 'linear-gradient(180deg,#fdf6ee 0%,#f8eadb 100%)', pptx: 'FAF0E4', dark: false },
-      hero: { label: 'Clay', css: 'linear-gradient(135deg,#6a2308 0%,#c2410c 100%)', pptx: '8E3009', dark: true }
+      content: { label: 'টেরাকোটা ক্রিম', css: 'linear-gradient(180deg,#fdf6ee 0%,#f8eadb 100%)', pptx: 'FAF0E4', dark: false },
+      hero: { label: 'কাদামাটি', css: 'linear-gradient(135deg,#6a2308 0%,#c2410c 100%)', pptx: '8E3009', dark: true }
     },
     chart: ['C2410C', '0F766E', 'CA8A04', '1D4ED8', '7C3AED', 'BE185D', '65A30D']
   },
   'crimson-press': {
-    id: 'crimson-press', label: 'Crimson Press', blurb: 'Newsprint and bold red, magazine feel', group: 'Creative',
+    id: 'crimson-press', label: 'ক্রিমসন প্রেস', blurb: 'নিউজপ্রিন্ট ও জোরালো লাল, ম্যাগাজিনের অনুভূতি', group: 'Creative',
     palette: { accent: '#c1121f', accent2: '#780000', text: '#1c1c1c', title: '#0d0d0d', muted: '#6a6a6a', cardBg: 'rgba(193,18,31,0.06)' },
     fonts: { latinHeading: 'playfair', latinBody: 'lora', bengaliHeading: 'noto-serif-bn', bengaliBody: 'noto-serif-bn' },
     radius: 0,
     backgrounds: {
-      content: { label: 'Newsprint', css: 'linear-gradient(180deg,#faf7f2 0%,#f0ebe1 100%)', pptx: 'F5F1E9', dark: false },
-      hero: { label: 'Press Red', css: 'linear-gradient(135deg,#6b0a12 0%,#c1121f 100%)', pptx: '8C0E18', dark: true }
+      content: { label: 'নিউজপ্রিন্ট', css: 'linear-gradient(180deg,#faf7f2 0%,#f0ebe1 100%)', pptx: 'F5F1E9', dark: false },
+      hero: { label: 'প্রেস লাল', css: 'linear-gradient(135deg,#6b0a12 0%,#c1121f 100%)', pptx: '8C0E18', dark: true }
     },
     chart: ['C1121F', '111111', 'F59E0B', '1D4ED8', '0F766E', '7C3AED', '64748B']
   },
   // ---- Dark ----
   'blueprint': {
-    id: 'blueprint', label: 'Blueprint', blurb: 'Drafting blue with cyan lines', group: 'Dark',
+    id: 'blueprint', label: 'ব্লুপ্রিন্ট', blurb: 'ড্রাফটিং নীল, সায়ান লাইন', group: 'Dark',
     palette: { accent: '#22d3ee', accent2: '#7dd3fc', text: '#dbeafe', title: '#f0f9ff', muted: '#8fb4d9', cardBg: 'rgba(125,211,252,0.10)' },
     fonts: { latinHeading: 'space-grotesk', latinBody: 'ibm-plex-sans', bengaliHeading: 'hind-siliguri', bengaliBody: 'hind-siliguri' },
     radius: 0.1,
     backgrounds: {
-      content: { label: 'Blueprint', css: 'radial-gradient(circle at 88% 0%, rgba(125,211,252,0.14) 0%, transparent 42%), linear-gradient(135deg,#0b2a4a 0%,#0e3a63 100%)', pptx: '0C3254', dark: true },
-      hero: { label: 'Blueprint Deep', css: 'linear-gradient(135deg,#061a33 0%,#0b2a4a 100%)', pptx: '081F3B', dark: true }
+      content: { label: 'ব্লুপ্রিন্ট', css: 'radial-gradient(circle at 88% 0%, rgba(125,211,252,0.14) 0%, transparent 42%), linear-gradient(135deg,#0b2a4a 0%,#0e3a63 100%)', pptx: '0C3254', dark: true },
+      hero: { label: 'গাঢ় ব্লুপ্রিন্ট', css: 'linear-gradient(135deg,#061a33 0%,#0b2a4a 100%)', pptx: '081F3B', dark: true }
     },
     chart: ['22D3EE', 'F59E0B', 'F472B6', 'A3E635', '818CF8', 'FB7185', '34D399']
   },
   'obsidian': {
-    id: 'obsidian', label: 'Obsidian', blurb: 'Near-black with a gold accent', group: 'Dark',
+    id: 'obsidian', label: 'অবসিডিয়ান', blurb: 'প্রায়-কালো, সোনালি অ্যাকসেন্ট', group: 'Dark',
     palette: { accent: '#d4af37', accent2: '#f1d98a', text: '#e8e6e1', title: '#fbf8ef', muted: '#a39e92', cardBg: 'rgba(212,175,55,0.10)' },
     fonts: { latinHeading: 'cormorant-garamond', latinBody: 'lato', bengaliHeading: 'noto-serif-bn', bengaliBody: 'hind-siliguri' },
     radius: 0.2,
     backgrounds: {
-      content: { label: 'Obsidian', css: 'radial-gradient(circle at 85% 0%, rgba(212,175,55,0.10) 0%, transparent 40%), linear-gradient(135deg,#0d0d0f 0%,#17171b 100%)', pptx: '101013', dark: true },
-      hero: { label: 'Obsidian Gold', css: 'linear-gradient(135deg,#050506 0%,#1c1a12 100%)', pptx: '0B0B0C', dark: true }
+      content: { label: 'অবসিডিয়ান', css: 'radial-gradient(circle at 85% 0%, rgba(212,175,55,0.10) 0%, transparent 40%), linear-gradient(135deg,#0d0d0f 0%,#17171b 100%)', pptx: '101013', dark: true },
+      hero: { label: 'অবসিডিয়ান সোনালি', css: 'linear-gradient(135deg,#050506 0%,#1c1a12 100%)', pptx: '0B0B0C', dark: true }
     },
     chart: ['D4AF37', '38BDF8', 'F472B6', '34D399', 'A78BFA', 'FB923C', 'F87171']
   },
   'ocean-deep': {
-    id: 'ocean-deep', label: 'Ocean Deep', blurb: 'Deep teal, aqua highlights', group: 'Dark',
+    id: 'ocean-deep', label: 'ওশান ডিপ', blurb: 'গাঢ় টিল, অ্যাকোয়া হাইলাইট', group: 'Dark',
     palette: { accent: '#2dd4bf', accent2: '#5eead4', text: '#d9eef0', title: '#f0fdfa', muted: '#8fb5b8', cardBg: 'rgba(45,212,191,0.10)' },
     fonts: { latinHeading: 'plus-jakarta-sans', latinBody: 'plus-jakarta-sans', bengaliHeading: 'hind-siliguri', bengaliBody: 'hind-siliguri' },
     radius: 0.8,
     backgrounds: {
-      content: { label: 'Deep Ocean', css: 'radial-gradient(circle at 10% 0%, rgba(45,212,191,0.14) 0%, transparent 42%), linear-gradient(135deg,#06222b 0%,#0a3340 100%)', pptx: '082A35', dark: true },
-      hero: { label: 'Abyss', css: 'linear-gradient(135deg,#03141a 0%,#0b3b4a 100%)', pptx: '062029', dark: true }
+      content: { label: 'গভীর মহাসাগর', css: 'radial-gradient(circle at 10% 0%, rgba(45,212,191,0.14) 0%, transparent 42%), linear-gradient(135deg,#06222b 0%,#0a3340 100%)', pptx: '082A35', dark: true },
+      hero: { label: 'অতল', css: 'linear-gradient(135deg,#03141a 0%,#0b3b4a 100%)', pptx: '062029', dark: true }
     },
     chart: ['2DD4BF', 'F59E0B', 'F472B6', '818CF8', 'FB923C', 'A3E635', '60A5FA']
   },
   'graphite': {
-    id: 'graphite', label: 'Graphite', blurb: 'Charcoal with an amber accent', group: 'Dark',
+    id: 'graphite', label: 'গ্রাফাইট', blurb: 'চারকোল, অ্যাম্বার অ্যাকসেন্ট', group: 'Dark',
     palette: { accent: '#f59e0b', accent2: '#fbbf24', text: '#e5e7eb', title: '#f9fafb', muted: '#9ca3af', cardBg: 'rgba(156,163,175,0.12)' },
     fonts: { latinHeading: 'ibm-plex-sans', latinBody: 'ibm-plex-sans', bengaliHeading: 'noto-sans-bn', bengaliBody: 'noto-sans-bn' },
     radius: 0.25,
     backgrounds: {
-      content: { label: 'Graphite', css: 'linear-gradient(135deg,#1c1f24 0%,#262a31 100%)', pptx: '1F2328', dark: true },
-      hero: { label: 'Graphite Deep', css: 'linear-gradient(135deg,#0f1114 0%,#2a2f37 100%)', pptx: '181B1F', dark: true }
+      content: { label: 'গ্রাফাইট', css: 'linear-gradient(135deg,#1c1f24 0%,#262a31 100%)', pptx: '1F2328', dark: true },
+      hero: { label: 'গাঢ় গ্রাফাইট', css: 'linear-gradient(135deg,#0f1114 0%,#2a2f37 100%)', pptx: '181B1F', dark: true }
     },
     chart: ['F59E0B', '38BDF8', '34D399', 'F472B6', 'A78BFA', 'F87171', 'A3E635']
   },
   'forest': {
-    id: 'forest', label: 'Forest', blurb: 'Dark green, fresh mint highlights', group: 'Dark',
+    id: 'forest', label: 'ফরেস্ট', blurb: 'গাঢ় সবুজ, তাজা মিন্ট হাইলাইট', group: 'Dark',
     palette: { accent: '#4ade80', accent2: '#a3e635', text: '#dcefe3', title: '#f2fff6', muted: '#8fb09b', cardBg: 'rgba(74,222,128,0.10)' },
     fonts: { latinHeading: 'lora', latinBody: 'open-sans', bengaliHeading: 'kalpurush', bengaliBody: 'hind-siliguri' },
     radius: 0.5,
     backgrounds: {
-      content: { label: 'Forest', css: 'radial-gradient(circle at 90% 0%, rgba(74,222,128,0.12) 0%, transparent 40%), linear-gradient(135deg,#0b2417 0%,#123222 100%)', pptx: '0E2B1C', dark: true },
-      hero: { label: 'Deep Forest', css: 'linear-gradient(135deg,#06150d 0%,#14452b 100%)', pptx: '0A2A19', dark: true }
+      content: { label: 'ফরেস্ট', css: 'radial-gradient(circle at 90% 0%, rgba(74,222,128,0.12) 0%, transparent 40%), linear-gradient(135deg,#0b2417 0%,#123222 100%)', pptx: '0E2B1C', dark: true },
+      hero: { label: 'গভীর বন', css: 'linear-gradient(135deg,#06150d 0%,#14452b 100%)', pptx: '0A2A19', dark: true }
     },
     chart: ['4ADE80', 'F59E0B', '38BDF8', 'F472B6', 'FB923C', 'A78BFA', 'FACC15']
   },
   'chalkboard': {
-    id: 'chalkboard', label: 'Chalkboard', blurb: 'Green board, chalk-white and yellow', group: 'Dark',
+    id: 'chalkboard', label: 'চকবোর্ড', blurb: 'সবুজ বোর্ড, চকের সাদা ও হলুদ', group: 'Dark',
     palette: { accent: '#fde047', accent2: '#fef08a', text: '#e9efe9', title: '#ffffff', muted: '#a7b8aa', cardBg: 'rgba(255,255,255,0.09)' },
     fonts: { latinHeading: 'nunito', latinBody: 'nunito', bengaliHeading: 'hind-siliguri', bengaliBody: 'hind-siliguri' },
     radius: 0.5,
     backgrounds: {
-      content: { label: 'Chalkboard', css: 'radial-gradient(circle at 50% 0%, rgba(255,255,255,0.06) 0%, transparent 50%), linear-gradient(135deg,#25382f 0%,#2d4338 100%)', pptx: '293D33', dark: true },
-      hero: { label: 'Slate Board', css: 'linear-gradient(135deg,#1b2a23 0%,#2d4338 100%)', pptx: '22332B', dark: true }
+      content: { label: 'চকবোর্ড', css: 'radial-gradient(circle at 50% 0%, rgba(255,255,255,0.06) 0%, transparent 50%), linear-gradient(135deg,#25382f 0%,#2d4338 100%)', pptx: '293D33', dark: true },
+      hero: { label: 'স্লেট বোর্ড', css: 'linear-gradient(135deg,#1b2a23 0%,#2d4338 100%)', pptx: '22332B', dark: true }
     },
     chart: ['FDE047', 'F9A8D4', '7DD3FC', '86EFAC', 'FDBA74', 'C4B5FD', 'FCA5A5']
   }
@@ -779,7 +779,7 @@ function _stSanitizeBg(raw) {
     if (css && css.length <= 500 && /^[#a-zA-Z0-9\s.,%()\/-]+$/.test(css) && !/url\s*\(|expression|import|javascript/i.test(css)) {
       const m = css.match(/#[0-9a-fA-F]{6}\b/) || css.match(/#[0-9a-fA-F]{3}\b/);
       const px = _stHex6(raw.pptx) || (m ? _stHex6(m[0]) : '');
-      if (px) b = { label: String(raw.label || 'Custom').slice(0, 40), css, pptx: px, dark: false };
+      if (px) b = { label: String(raw.label || 'কাস্টম').slice(0, 40), css, pptx: px, dark: false };
     }
   }
   if (!b) return null;
@@ -911,9 +911,9 @@ function _stModeBackgrounds(mode, accent) {
   const a = _ST_HEX.test(accent) ? accent : '#4f7df3';
   const glow = 'rgba(' + [1, 3, 5].map(i => parseInt(a.substr(i, 2), 16)).join(',') + ',0.16)';
   return mode === 'dark'
-    ? { content: { label: 'Deep Dark', css: `radial-gradient(circle at 12% 0%, ${glow} 0%, transparent 42%), linear-gradient(135deg,#0b1220 0%,#111a2e 100%)`, pptx: '0B1220', dark: true },
-        hero: { label: 'Deep Dark Hero', css: 'linear-gradient(135deg,#050816 0%,#14122e 100%)', pptx: '0A0A1E', dark: true } }
-    : { content: { label: 'Light', css: 'linear-gradient(135deg,#ffffff 0%,#f1f5f9 100%)', pptx: 'F8FAFC', dark: false }, hero: null };
+    ? { content: { label: 'গাঢ় ডার্ক', css: `radial-gradient(circle at 12% 0%, ${glow} 0%, transparent 42%), linear-gradient(135deg,#0b1220 0%,#111a2e 100%)`, pptx: '0B1220', dark: true },
+        hero: { label: 'গাঢ় ডার্ক হিরো', css: 'linear-gradient(135deg,#050816 0%,#14122e 100%)', pptx: '0A0A1E', dark: true } }
+    : { content: { label: 'হালকা', css: 'linear-gradient(135deg,#ffffff 0%,#f1f5f9 100%)', pptx: 'F8FAFC', dark: false }, hero: null };
 }
 
 // ------------------------------------------------------------------------
@@ -936,7 +936,7 @@ function undoSlideThemeChange() {
     deck.theme = snap.theme; deck.backgrounds = snap.backgrounds;
     deck.slides.forEach((s, i) => { const p = snap.per[i]; if (p) { s.bg = p.bg; s.customBg = p.customBg; s.bgIndex = p.bgIndex; } });
     _slideThemeUndoSnapshot = null;
-    _stCommit(deck, 'Theme change undone.');
+    _stCommit(deck, 'থিমের পরিবর্তন ফিরিয়ে নেওয়া হয়েছে।');
   } catch (e) { console.warn('[SlideTheme] undo failed:', e); }
 }
 
@@ -963,26 +963,26 @@ function applySlideThemePatch(patch, opts) {
     deck.backgrounds = null;
     deck.slides.forEach(s => { s.bg = null; s.customBg = null; s.bgIndex = null; });
   }
-  _stCommit(deck, o.toast || 'Theme updated — slide content unchanged.');
+  _stCommit(deck, o.toast || 'থিম আপডেট হয়েছে — Slide-এর কনটেন্ট আগের মতোই আছে।');
   return true;
 }
 
 function setSlideTheme(id) {
   if (!SLIDE_THEMES[id]) return;
-  applySlideThemePatch({ base: id }, { toast: `Theme: ${SLIDE_THEMES[id].label} — content unchanged. Slide backgrounds were reset to the theme (use Undo to revert).` });
+  applySlideThemePatch({ base: id }, { toast: `থিম: ${SLIDE_THEMES[id].label} — কনটেন্ট আগের মতোই আছে। Slide-এর ব্যাকগ্রাউন্ড থিম অনুযায়ী রিসেট হয়েছে (ফেরাতে Undo ব্যবহার করো)।` });
 }
 function setSlideThemeMode(mode) { applySlideThemePatch({ mode }); }
 function setSlideThemePair(id) {
   const key = String(id || '').toLowerCase();
   if (!SLIDE_FONT_PAIRS[key]) return;
   applySlideThemePatch(sanitizeSlideThemePatch({ fonts: { pair: key } }),
-    { toast: 'Font pair: ' + SLIDE_FONT_PAIRS[key].label + '. PowerPoint uses safe equivalent fonts.' });
+    { toast: 'ফন্ট পেয়ার: ' + SLIDE_FONT_PAIRS[key].label + '। PowerPoint নিরাপদ সমতুল্য ফন্ট ব্যবহার করে।' });
   if (typeof recordSlideFontChoice === 'function') { try { recordSlideFontChoice(key); } catch (_) {} }   // explicit choice -> preference memory
 }
 function setSlideThemeFont(kind, id) {
   const fonts = kind === 'bengali' ? { bengaliHeading: id, bengaliBody: id, bengaliQuote: id } : { latinHeading: id, latinBody: id, latinQuote: id };
   const p = sanitizeSlideThemePatch({ fonts });
-  if (p) applySlideThemePatch(p, { toast: 'Font changed. PowerPoint uses a safe equivalent font so it looks the same everywhere.' });
+  if (p) applySlideThemePatch(p, { toast: 'ফন্ট বদলানো হয়েছে। PowerPoint নিরাপদ সমতুল্য ফন্ট ব্যবহার করে, যাতে সব জায়গায় একই রকম দেখায়।' });
 }
 
 // ------------------------------------------------------------------------
@@ -1007,7 +1007,7 @@ function buildSlideThemeSystemPrompt(deck) {
 
 async function applySlideThemeViaAI(promptText, fileContextString, modelsUsedSet) {
   const deck = typeof APP_STATE !== 'undefined' ? APP_STATE.slideDeck : null;
-  if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) return { ok: false, message: 'No slide deck is available to style.' };
+  if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) return { ok: false, message: 'স্টাইল করার মতো কোনো Slide ডেক নেই।' };
   // Start every request from the model the user currently has selected. The
   // lock is only for keeping one multi-call build on the same model; a stale
   // lock from an earlier turn made the app ignore model switches.
@@ -1024,12 +1024,12 @@ async function applySlideThemeViaAI(promptText, fileContextString, modelsUsedSet
     let parsed = safeParseAIJson(result.content, null);
     if (!parsed) parsed = attemptRepairAndParse(result.content);
     const patch = sanitizeSlideThemePatch(parsed && parsed.patch ? parsed.patch : parsed);
-    if (!patch) return { ok: false, message: 'The AI did not return a usable theme change. Try describing it differently.' };
+    if (!patch) return { ok: false, message: 'AI ব্যবহারযোগ্য থিম পরিবর্তন দেয়নি। অন্যভাবে বর্ণনা করে দেখো।' };
     applySlideThemePatch(patch);
     return { ok: true, patch };
   } catch (e) {
     console.error('[SlideTheme] AI theme change failed:', e);
-    return { ok: false, message: (e && e.message) ? String(e.message) : 'Unknown error.', noModelConfigured: !!(e && e.noModelConfigured) };
+    return { ok: false, message: (e && e.message) ? String(e.message) : 'অজানা ত্রুটি।', noModelConfigured: !!(e && e.noModelConfigured) };
   }
 }
 
@@ -1039,10 +1039,10 @@ async function submitSlideThemePrompt() {
   const btn = document.getElementById('slide-theme-prompt-btn');
   const text = input ? input.value.trim() : '';
   if (!text) return;
-  if (btn) { btn.disabled = true; btn.textContent = 'Working…'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'কাজ চলছে…'; }
   const res = await applySlideThemeViaAI(text, '', new Set());
-  if (!res.ok && typeof displayToastNotification === 'function') displayToastNotification(res.message || 'Theme change failed.');
-  if (btn) { btn.disabled = false; btn.textContent = 'Apply'; }
+  if (!res.ok && typeof displayToastNotification === 'function') displayToastNotification(res.message || 'থিম বদলানো ব্যর্থ হয়েছে।');
+  if (btn) { btn.disabled = false; btn.textContent = 'প্রয়োগ করো'; }
 }
 
 // ------------------------------------------------------------------------
@@ -1073,35 +1073,36 @@ function renderSlideThemePanelHTML(deck) {
       </div><div class="sth-card-name">${esc(t.label)}</div></button>`;
   };
   const groupsOrder = SLIDE_THEME_GROUPS.concat(['Other']);
+  const groupLabels = { Professional: 'পেশাদার', Academic: 'একাডেমিক', Creative: 'ক্রিয়েটিভ', Dark: 'ডার্ক', Other: 'অন্যান্য' };
   const cards = groupsOrder.map(g => {
     const ids = Object.keys(SLIDE_THEMES).filter(id => (SLIDE_THEMES[id].group || 'Other') === g);
-    return ids.length ? `<div class="sth-group" style="margin:10px 0 4px;font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;opacity:0.7;">${g}</div><div class="sth-grid">${ids.map(themeCard).join('')}</div>` : '';
+    return ids.length ? `<div class="sth-group" style="margin:10px 0 4px;font-size:11px;font-weight:600;opacity:0.7;">${groupLabels[g] || g}</div><div class="sth-grid">${ids.map(themeCard).join('')}</div>` : '';
   }).join('');
   const opts = (script, sel) => Object.keys(SLIDE_FONT_REGISTRY).filter(id => SLIDE_FONT_REGISTRY[id].script === script)
     .map(id => `<option value="${id}"${id === sel ? ' selected' : ''}>${esc(SLIDE_FONT_REGISTRY[id].label)}</option>`).join('');
-  const pairOpts = '<option value="">— choose —</option>' + Object.keys(SLIDE_FONT_PAIRS).map(id =>
+  const pairOpts = '<option value="">— বেছে নাও —</option>' + Object.keys(SLIDE_FONT_PAIRS).map(id =>
     '<option value="' + id + '">' + SLIDE_FONT_PAIRS[id].label + ' · ' + SLIDE_FONT_PAIRS[id].mood + '</option>').join('');
   const isDark = !!(cur.backgrounds.content && cur.backgrounds.content.dark);
   return `
-    <div class="sth-sec">Theme — changes the look only, never your content</div>
+    <div class="sth-sec">থিম — শুধু লুকটাই বদলায়, তোমার কনটেন্ট কখনোই নয়</div>
     ${cards}
     <div class="sth-row">
-      <button type="button" class="sth-btn${isDark ? '' : ' active'}" onclick="setSlideThemeMode('light')">☀ Light</button>
-      <button type="button" class="sth-btn${isDark ? ' active' : ''}" onclick="setSlideThemeMode('dark')">🌙 Dark</button>
-      <label>Bengali font <select onchange="setSlideThemeFont('bengali', this.value)">${opts('bengali', cur.fonts.bengaliBody)}</select></label>
-      <label>English font <select onchange="setSlideThemeFont('latin', this.value)">${opts('latin', cur.fonts.latinBody)}</select></label>
-      <label>Font pair <select onchange="if(this.value)setSlideThemePair(this.value)">${pairOpts}</select></label>
+      <button type="button" class="sth-btn${isDark ? '' : ' active'}" onclick="setSlideThemeMode('light')">☀ হালকা</button>
+      <button type="button" class="sth-btn${isDark ? ' active' : ''}" onclick="setSlideThemeMode('dark')">🌙 ডার্ক</button>
+      <label>বাংলা ফন্ট <select onchange="setSlideThemeFont('bengali', this.value)">${opts('bengali', cur.fonts.bengaliBody)}</select></label>
+      <label>ইংরেজি ফন্ট <select onchange="setSlideThemeFont('latin', this.value)">${opts('latin', cur.fonts.latinBody)}</select></label>
+      <label>ফন্ট পেয়ার <select onchange="if(this.value)setSlideThemePair(this.value)">${pairOpts}</select></label>
       <button type="button" class="sth-btn" onclick="undoSlideThemeChange()">↶ Undo</button>
     </div>
     <div class="sth-row">
-      <input type="text" id="slide-theme-prompt-input" placeholder="e.g. আরও গাঢ় করো, বাংলা ফন্ট কালপুরুষ রাখো" onkeydown="if(event.key==='Enter'){event.preventDefault();submitSlideThemePrompt();}">
-      <button type="button" class="sth-btn" id="slide-theme-prompt-btn" onclick="submitSlideThemePrompt()">Apply</button>
+      <input type="text" id="slide-theme-prompt-input" placeholder="যেমন: আরও গাঢ় করো, বাংলা ফন্ট কালপুরুষ রাখো" onkeydown="if(event.key==='Enter'){event.preventDefault();submitSlideThemePrompt();}">
+      <button type="button" class="sth-btn" id="slide-theme-prompt-btn" onclick="submitSlideThemePrompt()">প্রয়োগ করো</button>
     </div>
-    <p class="sth-note">Preview, PDF and PowerPoint all read this one theme. PowerPoint uses a safe equivalent font (Arial, Georgia, Nirmala UI …) so slides look the same on every computer.</p>`;
+    <p class="sth-note">Preview, PDF আর PowerPoint — সবাই এই একটাই থিম পড়ে। PowerPoint নিরাপদ সমতুল্য ফন্ট (Arial, Georgia, Nirmala UI …) ব্যবহার করে, যাতে প্রতিটি কম্পিউটারে Slide একই রকম দেখায়।</p>`;
 }
 
 function slideThemeToolbarButtonHTML() {
-  return `<button type="button" class="slide-edit-btn" id="slide-theme-toggle-btn" onclick="toggleSlideThemePicker()" title="Change the deck's theme: colors, fonts, backgrounds" aria-haspopup="true" aria-expanded="${_slideThemePickerOpen ? 'true' : 'false'}">🎭 Theme</button>`;
+  return `<button type="button" class="slide-edit-btn" id="slide-theme-toggle-btn" onclick="toggleSlideThemePicker()" title="ডেকের থিম বদলাও: রং, ফন্ট, ব্যাকগ্রাউন্ড" aria-haspopup="true" aria-expanded="${_slideThemePickerOpen ? 'true' : 'false'}">🎭 থিম</button>`;
 }
 
 function slideThemePanelHTML(deck) {

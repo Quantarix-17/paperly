@@ -1,7 +1,7 @@
 {
   "name": "PaperLy",
   "short_name": "PaperLy",
-  "description": "AI diye PDF, Word ebong Slide toiri o edit korar studio",
+  "description": "AI দিয়ে PDF, Word আর Slide তৈরি ও edit করার studio",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",

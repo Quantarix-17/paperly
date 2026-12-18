@@ -121,7 +121,7 @@
   ].join('\n');
 
   function makeDefaults() {
-    return [{ id: DEFAULT_ID, name: 'Easy explainer', prompt: DEFAULT_PROMPT, builtin: true }];
+    return [{ id: DEFAULT_ID, name: 'সহজে বোঝাও', prompt: DEFAULT_PROMPT, builtin: true }];
   }
 
   // ===== STATE =====
@@ -147,7 +147,7 @@
   }
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(skills)); return true; }
-    catch (_) { toast('Could not save skills (browser storage is full or blocked).'); return false; }
+    catch (_) { toast('স্কিল সেভ করা যায়নি (ব্রাউজারের জায়গা শেষ বা বন্ধ করা আছে)।'); return false; }
   }
 
   // ===== SMALL HELPERS =====
@@ -301,9 +301,9 @@
       '<div class="skill-box">' +
         '<div class="skill-head">' +
           '<span class="skill-head-ic" aria-hidden="true">' + ICON.spark + '</span>' +
-          '<div class="skill-head-tx"><div class="skill-title" id="skill-title">Skills</div>' +
-          '<div class="skill-sub" id="skill-sub">Tick one or more skills. Every ticked skill is applied to your AI requests.</div></div>' +
-          '<button type="button" class="skill-x" id="skill-close" aria-label="Close">' + ICON.close + '</button>' +
+          '<div class="skill-head-tx"><div class="skill-title" id="skill-title">স্কিল</div>' +
+          '<div class="skill-sub" id="skill-sub">একটা বা একাধিক স্কিলে টিক দাও। টিক দেওয়া প্রতিটি স্কিল তোমার AI অনুরোধে কাজ করবে।</div></div>' +
+          '<button type="button" class="skill-x" id="skill-close" aria-label="বন্ধ করো">' + ICON.close + '</button>' +
         '</div>' +
         '<div class="skill-body" id="skill-body"></div>' +
         '<div class="skill-foot" id="skill-foot"></div>' +
@@ -342,54 +342,54 @@
     var body = el('skill-body'), foot = el('skill-foot'), sub = el('skill-sub');
     if (!body) return;
     if (ui.editingId) { renderForm(body, foot, sub); return; }
-    sub.textContent = 'Tick one or more skills. Every ticked skill is applied to your AI requests.';
+    sub.textContent = 'একটা বা একাধিক স্কিলে টিক দাও। টিক দেওয়া প্রতিটি স্কিল তোমার AI অনুরোধে কাজ করবে।';
 
     var list = skills.length ? skills.map(function (s) {
       var on = selected.indexOf(s.id) !== -1;
       var confirming = ui.confirmDeleteId === s.id;
       return '<div class="skill-item' + (on ? ' on' : '') + '" role="checkbox" aria-checked="' + on + '" tabindex="0" data-act="toggle" data-id="' + esc(s.id) + '">' +
         '<span class="skill-check">' + ICON.check + '</span>' +
-        '<div class="skill-main"><div class="skill-name">' + esc(s.name) + (s.builtin ? '<span class="skill-tag">Default</span>' : '') + '</div>' +
+        '<div class="skill-main"><div class="skill-name">' + esc(s.name) + (s.builtin ? '<span class="skill-tag">ডিফল্ট</span>' : '') + '</div>' +
         '<div class="skill-prev">' + esc(s.prompt) + '</div></div>' +
         '<div class="skill-acts">' +
-          '<button type="button" class="skill-ib" data-act="edit" data-id="' + esc(s.id) + '" aria-label="Edit ' + esc(s.name) + '" title="Edit">' + ICON.edit + '</button>' +
-          '<button type="button" class="skill-ib danger' + (confirming ? ' confirm' : '') + '" data-act="delete" data-id="' + esc(s.id) + '" aria-label="Delete ' + esc(s.name) + '" title="Delete">' +
-            ICON.trash + (confirming ? '<span>Delete?</span>' : '') + '</button>' +
+          '<button type="button" class="skill-ib" data-act="edit" data-id="' + esc(s.id) + '" aria-label="সম্পাদনা: ' + esc(s.name) + '" title="সম্পাদনা">' + ICON.edit + '</button>' +
+          '<button type="button" class="skill-ib danger' + (confirming ? ' confirm' : '') + '" data-act="delete" data-id="' + esc(s.id) + '" aria-label="মুছে ফেলো: ' + esc(s.name) + '" title="মুছে ফেলো">' +
+            ICON.trash + (confirming ? '<span>মুছবে?</span>' : '') + '</button>' +
         '</div></div>';
-    }).join('') : '<div class="skill-empty">No skills yet.<br>Create one with “New skill”, or bring back the default with “Reset default”.</div>';
+    }).join('') : '<div class="skill-empty">এখনো কোনো স্কিল নেই।<br>“নতুন স্কিল” দিয়ে একটা বানাও, বা “ডিফল্ট ফিরিয়ে আনো” দিয়ে ডিফল্টটা ফিরিয়ে আনো।</div>';
 
     body.innerHTML =
       '<div class="skill-toolbar">' +
-        '<span class="skill-count">' + selected.length + ' selected · ' + skills.length + ' total</span>' +
-        '<button type="button" class="skill-btn primary sm" id="skill-new" data-act="new">' + ICON.plus + 'New skill</button>' +
+        '<span class="skill-count">' + selected.length + 'টি বেছে নেওয়া · মোট ' + skills.length + 'টি</span>' +
+        '<button type="button" class="skill-btn primary sm" id="skill-new" data-act="new">' + ICON.plus + 'নতুন স্কিল</button>' +
       '</div><div class="skill-list">' + list + '</div>';
 
     foot.innerHTML =
       '<button type="button" class="skill-btn' + (ui.confirmReset ? ' danger' : '') + '" data-act="reset">' + ICON.reset +
-        (ui.confirmReset ? 'Tap again to confirm' : 'Reset default') + '</button>' +
-      '<button type="button" class="skill-btn primary" data-act="done">Done</button>';
+        (ui.confirmReset ? 'নিশ্চিত করতে আবার ট্যাপ করো' : 'ডিফল্ট ফিরিয়ে আনো') + '</button>' +
+      '<button type="button" class="skill-btn primary" data-act="done">হয়ে গেছে</button>';
     foot.style.display = '';
   }
 
   function renderForm(body, foot, sub) {
     var isNew = ui.editingId === 'new';
     var s = isNew ? { name: '', prompt: '' } : (byId(ui.editingId) || { name: '', prompt: '' });
-    sub.textContent = isNew ? 'Create a new skill.' : 'Edit skill.';
+    sub.textContent = isNew ? 'নতুন স্কিল বানাও।' : 'স্কিল সম্পাদনা করো।';
     body.innerHTML =
       '<div class="skill-form">' +
-        '<div><div class="skill-label"><span>Skill name</span><small id="skill-name-n">0/' + MAX_NAME + '</small></div>' +
-          '<input class="skill-input" id="skill-name" type="text" maxlength="' + MAX_NAME + '" placeholder="e.g. Exam-ready notes" autocomplete="off" value="' + esc(s.name) + '"></div>' +
-        '<div><div class="skill-label"><span>Skill prompt</span><small id="skill-prompt-n">0</small></div>' +
-          '<textarea class="skill-textarea" id="skill-prompt" maxlength="' + MAX_PROMPT + '" placeholder="Describe exactly how the AI should work and what the output should look like: structure, tone, language, canvas / page look, illustrations, figures, colors, a custom theme and how to build it…">' + esc(s.prompt) + '</textarea></div>' +
-        '<div class="skill-hint">Write it like an instruction to the AI. A skill can control anything about the output: layout, canvas, illustrations, figures, charts, and even how a custom theme is built. If several skills are ticked, all of them are applied together.</div>' +
+        '<div><div class="skill-label"><span>স্কিলের নাম</span><small id="skill-name-n">0/' + MAX_NAME + '</small></div>' +
+          '<input class="skill-input" id="skill-name" type="text" maxlength="' + MAX_NAME + '" placeholder="যেমন: পরীক্ষার জন্য নোট" autocomplete="off" value="' + esc(s.name) + '"></div>' +
+        '<div><div class="skill-label"><span>স্কিলের প্রম্পট</span><small id="skill-prompt-n">0</small></div>' +
+          '<textarea class="skill-textarea" id="skill-prompt" maxlength="' + MAX_PROMPT + '" placeholder="AI ঠিক কীভাবে কাজ করবে আর আউটপুট কেমন হবে তা লেখো: গঠন, ভাষার ধরন, ভাষা, ক্যানভাস / পেজের চেহারা, ছবি, চিত্র, রঙ, নিজের থিম আর তা কীভাবে বানাতে হবে…">' + esc(s.prompt) + '</textarea></div>' +
+        '<div class="skill-hint">AI-কে নির্দেশনা দেওয়ার মতো করে লেখো। স্কিল দিয়ে আউটপুটের সবকিছু ঠিক করা যায়: লেআউট, ক্যানভাস, ছবি, চিত্র, চার্ট, এমনকি নিজের থিম কীভাবে বানানো হবে তাও। একাধিক স্কিলে টিক দিলে সবগুলো একসাথে কাজ করবে।</div>' +
         '<div class="skill-err" id="skill-err" role="alert"></div>' +
       '</div>';
     foot.innerHTML =
       '<span></span><div class="skill-form-acts">' +
-        '<button type="button" class="skill-btn" data-act="cancel">Cancel</button>' +
-        '<button type="button" class="skill-btn primary" data-act="save">Save skill</button></div>';
+        '<button type="button" class="skill-btn" data-act="cancel">বাতিল</button>' +
+        '<button type="button" class="skill-btn primary" data-act="save">স্কিল সেভ করো</button></div>';
     var n = el('skill-name'), p = el('skill-prompt');
-    function counts() { el('skill-name-n').textContent = n.value.length + '/' + MAX_NAME; el('skill-prompt-n').textContent = p.value.length + ' chars'; }
+    function counts() { el('skill-name-n').textContent = n.value.length + '/' + MAX_NAME; el('skill-prompt-n').textContent = p.value.length + ' অক্ষর'; }
     n.addEventListener('input', counts); p.addEventListener('input', counts); counts();
     setTimeout(function () { try { (isNew ? n : p).focus(); } catch (_) {} }, 30);
   }
@@ -448,8 +448,8 @@
     var name = el('skill-name').value.trim().slice(0, MAX_NAME);
     var prompt = el('skill-prompt').value.trim();
     var err = el('skill-err');
-    if (!name) { err.textContent = 'Please enter a skill name.'; el('skill-name').focus(); return; }
-    if (!prompt) { err.textContent = 'Please write the skill prompt.'; el('skill-prompt').focus(); return; }
+    if (!name) { err.textContent = 'স্কিলের নাম লেখো।'; el('skill-name').focus(); return; }
+    if (!prompt) { err.textContent = 'স্কিলের প্রম্পট লেখো।'; el('skill-prompt').focus(); return; }
     if (ui.editingId === 'new') {
       var s = { id: newId(), name: name, prompt: prompt };
       skills.push(s);
@@ -468,7 +468,7 @@
     if (cur) { cur.name = def.name; cur.prompt = def.prompt; cur.builtin = true; }
     else skills.unshift(def);
     save(); renderChips();
-    toast('Default skill restored');
+    toast('ডিফল্ট স্কিল ফিরিয়ে আনা হয়েছে');
   }
 
   // ===== CHIPS (above the chat box) =====
@@ -506,7 +506,7 @@
       host.innerHTML = list.map(function (s) {
         return '<span class="skill-chip" title="' + esc(s.name) + '">' + ICON.spark +
           '<span class="skill-chip-name">' + esc(s.name) + '</span>' +
-          '<button type="button" class="skill-chip-x" data-id="' + esc(s.id) + '" aria-label="Remove skill ' + esc(s.name) + '">' + ICON.close.replace(/width="18" height="18"/, 'width="12" height="12"') + '</button></span>';
+          '<button type="button" class="skill-chip-x" data-id="' + esc(s.id) + '" aria-label="স্কিল সরাও: ' + esc(s.name) + '">' + ICON.close.replace(/width="18" height="18"/, 'width="12" height="12"') + '</button></span>';
       }).join('');
     }
     var b = el('skill-slash-btn');
@@ -534,8 +534,8 @@
       b.type = 'button';
       b.id = 'skill-slash-btn';
       b.className = 'icon-btn';
-      b.title = 'Skills';
-      b.setAttribute('aria-label', 'Skills');
+      b.title = 'স্কিল';
+      b.setAttribute('aria-label', 'স্কিল');
       b.textContent = '/';
       b.addEventListener('click', openModal);
       at.parentNode.insertBefore(b, at.nextSibling);
@@ -611,13 +611,13 @@
     card.setAttribute('role', 'option');
     card.setAttribute('aria-selected', n ? 'true' : 'false');
     card.setAttribute('tabindex', '0');
-    card.title = 'Skills — add your own instructions for the AI';
+    card.title = 'স্কিল — AI-কে তোমার নিজের নির্দেশনা দাও';
     var ic = document.createElement('span');
     ic.className = 'at-intent-icon';
     ic.innerHTML = ICON.spark.replace(/width="16" height="16"/, 'width="1em" height="1em"');
     var label = document.createElement('p');
     label.className = 'at-intent-label';
-    label.textContent = 'Skills';
+    label.textContent = 'স্কিল';
     card.appendChild(ic);
     card.appendChild(label);
     if (n) {
@@ -642,7 +642,7 @@
       var grid = orig.apply(this, arguments);
       var q = '';
       try { q = String((typeof AT_MENU_STATE !== 'undefined' && AT_MENU_STATE.query) || '').toLowerCase().replace(/^@/, ''); } catch (_) {}
-      if (q && 'skills'.indexOf(q) !== 0) return grid;       // typing "@xyz" filters the cards
+      if (q && 'skills'.indexOf(q) !== 0 && 'স্কিল'.indexOf(q) !== 0) return grid;       // typing "@xyz" filters the cards
       if (!grid) { grid = document.createElement('div'); grid.className = 'at-intent-grid'; }
       grid.appendChild(buildMenuCard());
       return grid;

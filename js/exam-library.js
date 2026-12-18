@@ -132,7 +132,7 @@
       bn: {
         time: 'সময়', minutes: 'মিনিট', fullMarks: 'পূর্ণমান', perQuestion: 'প্রতিটি প্রশ্নের মান',
         omrTitle: 'OMR উত্তরপত্র', name: 'নাম', roll: 'রোল', cls: 'শ্রেণি', date: 'তারিখ',
-        omrNote: 'সঠিক উত্তরের বৃত্তটি কালো কলমে সম্পূর্ণ ভরাট করুন। একটি প্রশ্নে একটির বেশি বৃত্ত ভরাট করবেন না।',
+        omrNote: 'সঠিক উত্তরের বৃত্তটি কালো কলমে সম্পূর্ণ ভরাট করো। একটি প্রশ্নে একটির বেশি বৃত্ত ভরাট করো না।',
         answerKey: 'উত্তরমালা', options: ['ক', 'খ', 'গ', 'ঘ', 'ঙ', 'চ'], digits: '০১২৩৪৫৬৭৮৯'
       },
       en: {
@@ -146,79 +146,79 @@
     clarify: {
       order: ['pages', 'omr', 'difficulty', 'count'],
       topic: {
-        bn: 'কোন বিষয় বা অধ্যায়ের ওপর পরীক্ষার প্রশ্ন তৈরি করব? বিষয়টি লিখে পাঠান।',
-        en: 'Which subject or chapter should the exam cover? Please type it.'
+        bn: 'কোন বিষয় বা অধ্যায়ের ওপর পরীক্ষার প্রশ্ন তৈরি করব? বিষয়টি লিখে পাঠাও।',
+        en: 'কোন বিষয় বা অধ্যায়ের ওপর পরীক্ষার প্রশ্ন তৈরি করব? বিষয়টি লিখে পাঠাও।'
       },
       createWhat: {
         bn: 'কী তৈরি করব? নিচের অপশন থেকে বেছে নাও।',
-        en: 'What should I create? Please pick one below.'
+        en: 'কী তৈরি করব? নিচের অপশন থেকে বেছে নাও।'
       },
       createWhatOptions: {
-        omrOnly:          { bn: 'শুধু OMR শিট',            en: 'OMR sheet only' },
-        questionsOnly:    { bn: 'প্রশ্নপত্র (OMR ছাড়া)',    en: 'Question paper (no OMR)' },
-        questionsPlusOmr: { bn: 'প্রশ্ন + OMR',             en: 'Questions + OMR' }
+        omrOnly:          { bn: 'শুধু OMR শিট',            en: 'শুধু OMR শিট' },
+        questionsOnly:    { bn: 'প্রশ্নপত্র (OMR ছাড়া)',    en: 'প্রশ্নপত্র (OMR ছাড়া)' },
+        questionsPlusOmr: { bn: 'প্রশ্ন + OMR',             en: 'প্রশ্ন + OMR' }
       },
       pages: {
         bn: 'প্রশ্নপত্র কত পেজ জুড়ে তৈরি করব?',
-        en: 'How many pages should the question paper span?',
+        en: 'প্রশ্নপত্র কত পেজ জুড়ে তৈরি করব?',
         options: [
-          { value: 1, bn: '১ পেজ', en: '1 page' },
-          { value: 2, bn: '২ পেজ', en: '2 pages' },
-          { value: 3, bn: '৩ পেজ', en: '3 pages' },
-          { value: 4, bn: '৪ পেজ', en: '4 pages' }
+          { value: 1, bn: '১ পেজ', en: '১ পেজ' },
+          { value: 2, bn: '২ পেজ', en: '২ পেজ' },
+          { value: 3, bn: '৩ পেজ', en: '৩ পেজ' },
+          { value: 4, bn: '৪ পেজ', en: '৪ পেজ' }
         ], max: 12
       },
       // ★★★ OMR — auto + grid যোগ ★★★
       omr: {
         bn: 'OMR উত্তরপত্র যুক্ত করতে চাও?',
-        en: 'Do you want to add an OMR answer sheet?',
+        en: 'OMR উত্তরপত্র যুক্ত করতে চাও?',
         options: [
-          { value: 'none',    bn: 'না',                en: 'No' },
-          { value: 'auto',    bn: 'চাই',               en: 'Yes' },
-          { value: 'grid',    bn: 'চাই (গ্রিড)',       en: 'Yes (grid)' },
-          { value: 'compact', bn: 'চাই (কমপ্যাক্ট)',   en: 'Yes (compact)' },
-          { value: 'full',    bn: 'চাই (ক্লাসিক)',     en: 'Yes (classic)' }
+          { value: 'none',    bn: 'না',                en: 'না' },
+          { value: 'auto',    bn: 'চাই',               en: 'চাই' },
+          { value: 'grid',    bn: 'চাই (গ্রিড)',       en: 'চাই (গ্রিড)' },
+          { value: 'compact', bn: 'চাই (কমপ্যাক্ট)',   en: 'চাই (কমপ্যাক্ট)' },
+          { value: 'full',    bn: 'চাই (ক্লাসিক)',     en: 'চাই (ক্লাসিক)' }
         ]
       },
       difficulty: {
         bn: 'প্রশ্নের কাঠিন্য মান কেমন হবে?',
-        en: 'How difficult should the questions be?',
+        en: 'প্রশ্নের কাঠিন্য মান কেমন হবে?',
         options: [
-          { value: 'easy',   bn: 'সহজ',                        en: 'Easy' },
-          { value: 'medium', bn: 'মাঝারি',                     en: 'Medium' },
-          { value: 'hard',   bn: 'কঠিন',                       en: 'Hard' },
-          { value: 'mixed',  bn: 'মিশ্র (সহজ + মাঝারি + কঠিন)', en: 'Mixed (easy + medium + hard)' }
+          { value: 'easy',   bn: 'সহজ',                        en: 'সহজ' },
+          { value: 'medium', bn: 'মাঝারি',                     en: 'মাঝারি' },
+          { value: 'hard',   bn: 'কঠিন',                       en: 'কঠিন' },
+          { value: 'mixed',  bn: 'মিশ্র (সহজ + মাঝারি + কঠিন)', en: 'মিশ্র (সহজ + মাঝারি + কঠিন)' }
         ]
       },
       count: {
         bn: 'মোট কতটি প্রশ্ন তৈরি করব?',
-        en: 'How many questions should I create in total?'
+        en: 'মোট কতটি প্রশ্ন তৈরি করব?'
       },
       countOmrOnly: {
         bn: 'OMR-এ কতটি প্রশ্নের ঘর থাকবে?',
-        en: 'How many question bubbles should the OMR contain?'
+        en: 'OMR-এ কতটি প্রশ্নের ঘর থাকবে?'
       },
       pagesOmrOnly: {
         bn: 'OMR কত পেজ জুড়ে তৈরি করব?',
-        en: 'How many pages should the OMR span?',
+        en: 'OMR কত পেজ জুড়ে তৈরি করব?',
         options: [
-          { value: 1, bn: '১ পেজ', en: '1 page' },
-          { value: 2, bn: '২ পেজ', en: '2 pages' },
-          { value: 3, bn: '৩ পেজ', en: '3 pages' },
-          { value: 4, bn: '৪ পেজ', en: '4 pages' },
-          { value: 5, bn: '৫ পেজ', en: '5 pages' }
+          { value: 1, bn: '১ পেজ', en: '১ পেজ' },
+          { value: 2, bn: '২ পেজ', en: '২ পেজ' },
+          { value: 3, bn: '৩ পেজ', en: '৩ পেজ' },
+          { value: 4, bn: '৪ পেজ', en: '৪ পেজ' },
+          { value: 5, bn: '৫ পেজ', en: '৫ পেজ' }
         ], max: 20
       }
     },
 
     difficulty: {
-      easy:   { label: { bn: 'সহজ', en: 'Easy' },
+      easy:   { label: { bn: 'সহজ', en: 'সহজ' },
         guidance: 'EASY: direct recall and basic definitions, single-step, commonly known facts. Distractors clearly different from the answer.' },
-      medium: { label: { bn: 'মাঝারি', en: 'Medium' },
+      medium: { label: { bn: 'মাঝারি', en: 'মাঝারি' },
         guidance: 'MEDIUM: understanding and simple application, one or two reasoning steps. Distractors plausible but distinguishable.' },
-      hard:   { label: { bn: 'কঠিন', en: 'Hard' },
+      hard:   { label: { bn: 'কঠিন', en: 'কঠিন' },
         guidance: 'HARD: competitive/admission level — multi-step reasoning, subtle distinctions, analytical or tricky application. Distractors very plausible (close values, common misconceptions).' },
-      mixed:  { label: { bn: 'মিশ্র', en: 'Mixed' }, ratio: { easy: 30, medium: 40, hard: 30 },
+      mixed:  { label: { bn: 'মিশ্র', en: 'মিশ্র' }, ratio: { easy: 30, medium: 40, hard: 30 },
         guidance: 'MIXED: spread the questions across easy, medium and hard in the given ratio, shuffled (do not group by difficulty).' }
     },
 
@@ -402,7 +402,7 @@
 
   function countOmrOptions(lang) {
     const nums = [20, 50, 100, 150, 200];
-    return nums.map(n => lang === 'bn' ? `${fmtNum(n, 'bn')}টি প্রশ্ন` : `${n} questions`);
+    return nums.map(n => `${fmtNum(n, 'bn')}টি প্রশ্ন`);
   }
 
   // ======================================================================
@@ -575,7 +575,7 @@
 
     if (spec.omrOnly) {
       if (spec.count === undefined) {
-        const q = C.countOmrOnly ? (C.countOmrOnly[L] || C.countOmrOnly.en) : 'How many bubbles?';
+        const q = C.countOmrOnly ? (C.countOmrOnly[L] || C.countOmrOnly.en) : 'OMR-এ কতটি প্রশ্নের ঘর থাকবে?';
         return { question: q, options: countOmrOptions(L) };
       }
       if (spec.pages === undefined) {
@@ -601,7 +601,7 @@
     const cap = est.first + Math.max(0, pages - 1) * est.other;
     const set = new Set();
     EXAM_LIBRARY.defaults.countOptionFractions.forEach(f => set.add(Math.max(5, Math.round((cap * f) / 5) * 5)));
-    return Array.from(set).sort((a, b) => a - b).map(n => lang === 'bn' ? `${fmtNum(n, 'bn')}টি প্রশ্ন` : `${n} questions`);
+    return Array.from(set).sort((a, b) => a - b).map(n => `${fmtNum(n, 'bn')}টি প্রশ্ন`);
   }
 
   // ======================================================================
@@ -658,10 +658,10 @@
  • classic — two-column vertical, large horizontal bubbles
  • auto    — let the engine pick the best fit for the current count
 
-IMPORTANT — when suggesting a follow-up action button related to exams, use these EXACT phrases as button labels (Bangla / English):
- • OMR only         →  "OMR তৈরি করো"  /  "Create OMR"
- • Full question    →  "প্রশ্নপত্র তৈরি করো"  /  "Create Question Paper"
- • Never use the generic label "পরীক্ষা তৈরি করো" / "Create Exam".`;
+IMPORTANT — when suggesting a follow-up action button related to exams, use these EXACT Bangla phrases as button labels:
+ • OMR only         →  "OMR তৈরি করো"
+ • Full question    →  "প্রশ্নপত্র তৈরি করো"
+ • Never use the generic label "পরীক্ষা তৈরি করো".`;
   }
 
   // ======================================================================
@@ -1273,8 +1273,7 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
 
     try {
       if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-        ProgressUI.show(spec.lang === 'bn' ? 'প্রশ্নপত্র তৈরি হচ্ছে…' : 'Creating exam paper…',
-          spec.lang === 'bn' ? `${fmtNum(target, 'bn')}টি প্রশ্ন` : `${target} questions`);
+        ProgressUI.show('প্রশ্নপত্র তৈরি হচ্ছে…', `${fmtNum(target, 'bn')}টি প্রশ্ন`);
       }
       const all = [], seen = new Set();
       let title = '', subtitle = '', attempts = 0;
@@ -1287,7 +1286,7 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
         if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) {
           const a = 6 + Math.round((all.length / target) * 74);
           ProgressUI.setStage(
-            spec.lang === 'bn' ? `প্রশ্ন লেখা হচ্ছে (${fmtNum(all.length, 'bn')}/${fmtNum(target, 'bn')})…` : `Writing (${all.length}/${target})…`,
+            `প্রশ্ন লেখা হচ্ছে (${fmtNum(all.length, 'bn')}/${fmtNum(target, 'bn')})…`,
             a, Math.min(88, a + Math.round(74 / Math.ceil(target / D.batchSize)))
           );
         }
@@ -1302,11 +1301,9 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
         normalizeQuestions(parsed.questions, seen).forEach(q => { if (all.length < target) all.push(q); });
       }
       if (!all.length) {
-        return { ok: false, message: spec.lang === 'bn'
-          ? 'AI কোনো প্রশ্ন তৈরি করতে পারেনি। আবার চেষ্টা করো বা Settings-এ API key দেখো।'
-          : 'The AI did not return any usable questions. Please try again or check your AI model settings.' };
+        return { ok: false, message: 'AI কোনো প্রশ্ন তৈরি করতে পারেনি। আবার চেষ্টা করো বা সেটিংসে API key দেখো।' };
       }
-      if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage(spec.lang === 'bn' ? 'পেজ সাজানো হচ্ছে…' : 'Laying out pages…', 88, 96);
+      if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('পেজ সাজানো হচ্ছে…', 88, 96);
       const count = all.length;
       const hd = {
         title: title || (spec.lang === 'bn' ? 'মডেল টেস্ট' : 'Model Test'),
@@ -1335,7 +1332,7 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
     } catch (e) {
       console.error('[Exam Library] generation failed:', e);
       if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
-      return { ok: false, message: (e && e.message) ? String(e.message) : 'Unknown error.' };
+      return { ok: false, message: (e && e.message) ? String(e.message) : 'অজানা সমস্যা হয়েছে।' };
     }
   }
 
@@ -1349,8 +1346,7 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
     const requestedPages = spec.pages || null;
     try {
       if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-        ProgressUI.show(spec.lang === 'bn' ? 'OMR উত্তরপত্র তৈরি হচ্ছে…' : 'Creating OMR sheet…',
-          spec.lang === 'bn' ? `${fmtNum(count, 'bn')}টি ঘর` : `${count} bubbles`);
+        ProgressUI.show('OMR উত্তরপত্র তৈরি হচ্ছে…', `${fmtNum(count, 'bn')}টি ঘর`);
       }
       try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, sleep(1200)]); } catch (_) {}
       const pages = renderOmrOnlyPages(count, ctx, style, requestedPages);
@@ -1367,32 +1363,20 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
     } catch (e) {
       console.error('[Exam Library] OMR-only failed:', e);
       if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
-      return { ok: false, message: (e && e.message) ? String(e.message) : 'Unknown error.' };
+      return { ok: false, message: (e && e.message) ? String(e.message) : 'অজানা সমস্যা হয়েছে।' };
     }
   }
 
   function formatExamSummary(r) {
     if (!r || !r.ok) return '';
-    const styleName = (s, lang) => {
-      if (lang === 'bn') return s === 'grid' ? 'গ্রিড' : (s === 'compact' ? 'কমপ্যাক্ট' : 'ক্লাসিক');
-      return s === 'grid' ? 'grid' : (s === 'compact' ? 'compact' : 'classic');
-    };
+    const styleName = (s) => s === 'grid' ? 'গ্রিড' : (s === 'compact' ? 'কমপ্যাক্ট' : 'ক্লাসিক');
     if (r.omrOnly) {
-      return r.lang === 'bn'
-        ? `✅ OMR উত্তরপত্র তৈরি হয়েছে — ${fmtNum(r.bubbleCount, 'bn')}টি ঘর, ${styleName(r.omr, 'bn')} স্টাইল, ${fmtNum(r.questionPages, 'bn')} পেজ।`
-        : `✅ OMR sheet created — ${r.bubbleCount} bubbles, ${styleName(r.omr, 'en')} style, ${r.questionPages} page(s).`;
+      return `✅ OMR উত্তরপত্র তৈরি হয়েছে — ${fmtNum(r.bubbleCount, 'bn')}টি ঘর, ${styleName(r.omr)} স্টাইল, ${fmtNum(r.questionPages, 'bn')} পেজ।`;
     }
-    const omrBn = r.omr ? `, ${styleName(r.omr, 'bn')} OMR সহ` : '';
-    const omrEn = r.omr ? `, with ${styleName(r.omr, 'en')} OMR` : '';
-    if (r.lang === 'bn') {
-      let s = `✅ পরীক্ষার প্রশ্নপত্র তৈরি হয়েছে — ${fmtNum(r.questionCount, 'bn')}টি প্রশ্ন, সময় ${fmtNum(r.minutes, 'bn')} মিনিট, পূর্ণমান ${fmtNum(r.fullMarks, 'bn')}${omrBn}।`;
-      if (r.questionCount < r.requestedCount) s += ` (চাওয়া ${fmtNum(r.requestedCount, 'bn')}টি; পাওয়া ${fmtNum(r.questionCount, 'bn')}টি।)`;
-      if (r.requestedPages && r.questionPages > r.requestedPages) s += ` প্রশ্নসংখ্যা অনুযায়ী ${fmtNum(r.questionPages, 'bn')} পেজ লেগেছে।`;
-      return s;
-    }
-    let s = `✅ Exam paper created — ${r.questionCount} questions, ${r.minutes} minutes, ${r.fullMarks} marks${omrEn}.`;
-    if (r.questionCount < r.requestedCount) s += ` (${r.requestedCount} were requested; ${r.questionCount} valid.)`;
-    if (r.requestedPages && r.questionPages > r.requestedPages) s += ` Needed ${r.questionPages} pages.`;
+    const omrBn = r.omr ? `, ${styleName(r.omr)} OMR সহ` : '';
+    let s = `✅ পরীক্ষার প্রশ্নপত্র তৈরি হয়েছে — ${fmtNum(r.questionCount, 'bn')}টি প্রশ্ন, সময় ${fmtNum(r.minutes, 'bn')} মিনিট, পূর্ণমান ${fmtNum(r.fullMarks, 'bn')}${omrBn}।`;
+    if (r.questionCount < r.requestedCount) s += ` (চাওয়া ${fmtNum(r.requestedCount, 'bn')}টি; পাওয়া ${fmtNum(r.questionCount, 'bn')}টি।)`;
+    if (r.requestedPages && r.questionPages > r.requestedPages) s += ` প্রশ্নসংখ্যা অনুযায়ী ${fmtNum(r.questionPages, 'bn')} পেজ লেগেছে।`;
     return s;
   }
 

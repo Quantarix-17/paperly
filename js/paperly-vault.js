@@ -119,8 +119,8 @@
   // ---------- vault lifecycle ----------
   function passphraseIssue(p) {
     p = String(p || '');
-    if (p.length < 10) return 'Use at least 10 characters (a few random words work great).';
-    if (/^(.)\1+$/.test(p)) return 'That passphrase is too repetitive.';
+    if (p.length < 10) return 'কমপক্ষে ১০টা অক্ষর দাও (কয়েকটা এলোমেলো শব্দ হলেই ভালো হবে)।';
+    if (/^(.)\1+$/.test(p)) return 'ওই passphrase-টা বেশি একঘেয়ে। অন্য কিছু দাও।';
     return '';
   }
   async function createVault(uid, passphrase) {
@@ -170,8 +170,8 @@
   const PIN_ITER = 800000;
   const pinIssue = p => {
     p = String(p || '');
-    if (!/^\d{6}$/.test(p)) return 'The PIN must be exactly 6 digits.';
-    if (/^(\d)\1{5}$/.test(p) || '0123456789'.includes(p) || '9876543210'.includes(p)) return 'That PIN is too easy to guess. Pick a less obvious one.';
+    if (!/^\d{6}$/.test(p)) return 'PIN-টা ঠিক ৬ সংখ্যার হতে হবে।';
+    if (/^(\d)\1{5}$/.test(p) || '0123456789'.includes(p) || '9876543210'.includes(p)) return 'ওই PIN-টা আন্দাজ করা খুব সহজ। আরেকটু কম চেনা একটা বেছে নাও।';
     return '';
   };
   async function createPinVault(uid, pin) {

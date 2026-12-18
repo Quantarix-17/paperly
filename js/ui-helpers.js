@@ -209,7 +209,7 @@ const ProgressUI = {
       panel.id = 'progress-activity';
       panel.className = 'pa-wrap';
       panel.innerHTML =
-        '<div class="pa-head"><span class="pa-live"></span><span class="pa-title">Live Activity</span><span class="pa-beat" id="pa-beat"></span></div>' +
+        '<div class="pa-head"><span class="pa-live"></span><span class="pa-title">এখন যা হচ্ছে</span><span class="pa-beat" id="pa-beat"></span></div>' +
         '<div class="pa-chips" id="pa-chips"></div>' +
         '<ol class="pa-log" id="pa-log"></ol>';
       if (steps && steps.parentNode) {
@@ -251,7 +251,7 @@ const ProgressUI = {
 
   _finishActivity() {
     this._finished = true;
-    this._logActivity('Completed');
+    this._logActivity('শেষ হয়েছে');
     const panel = document.getElementById('progress-activity');
     if (panel) panel.classList.add('pa-done');
     this._activityDirty = true;
@@ -275,9 +275,9 @@ const ProgressUI = {
 
     // chips: only facts that are actually known (no emojis)
     const items = [];
-    items.push('Elapsed ' + this._formatTime(this._finished ? (this._lastEventAt - this._startTime) : (now - this._startTime)));
-    if (this._totalPages > 0) items.push(`Page ${this._pageCount}/${this._totalPages}`);
-    if (this._totalSteps > 0) items.push(`Step ${this._stepDone}/${this._totalSteps}`);
+    items.push('সময় কেটেছে ' + this._formatTime(this._finished ? (this._lastEventAt - this._startTime) : (now - this._startTime)));
+    if (this._totalPages > 0) items.push(`পৃষ্ঠা ${this._pageCount}/${this._totalPages}`);
+    if (this._totalSteps > 0) items.push(`ধাপ ${this._stepDone}/${this._totalSteps}`);
     if (this._modelName) items.push(this._modelName);
     const sig = items.join('|');
     if (chips.dataset.sig !== sig) {
@@ -296,12 +296,12 @@ const ProgressUI = {
       if (this._finished) beat.textContent = '';
       else {
         const age = Math.max(0, Math.round((now - this._lastEventAt) / 1000));
-        beat.textContent = age < 6 ? 'just updated' : (age < 20 ? `last update ${age}s ago` : `working · last update ${age}s ago`);
+        beat.textContent = age < 6 ? 'এইমাত্র আপডেট হয়েছে' : (age < 20 ? `শেষ আপডেট ${age} সেকেন্ড আগে` : `কাজ চলছে · শেষ আপডেট ${age} সেকেন্ড আগে`);
       }
     }
 
     // timeline: rebuilt only when something real happened (or pages changed)
-    const pageSuffix = (!this._finished && this._totalPages > 0) ? ` - Page ${this._pageCount}/${this._totalPages}` : '';
+    const pageSuffix = (!this._finished && this._totalPages > 0) ? ` - পৃষ্ঠা ${this._pageCount}/${this._totalPages}` : '';
     const logSig = this._activity.map(a => a.at + a.text).join('|') + '#' + pageSuffix + '#' + this._finished;
     if (!this._activityDirty && log.dataset.sig === logSig) return;
     this._activityDirty = false;
@@ -341,14 +341,14 @@ const ProgressUI = {
 
       if (this._mode === 'indeterminate') {
         if (fill) fill.classList.add('indeterminate');
-        if (time) time.textContent = `Elapsed ${this._formatTime(elapsed)} • AI processing…`;
+        if (time) time.textContent = `সময় কেটেছে ${this._formatTime(elapsed)} • AI কাজ করছে…`;
       } else if (this._mode === 'steps') {
         const remain = Math.max(0, this._totalSteps - this._stepDone);
         if (this._stepDone > 0 && remain > 0) {
           const avg = (now - this._stepStartTime) / this._stepDone;
-          if (time) time.textContent = `Elapsed ${this._formatTime(elapsed)} • ~${this._formatTime(avg * remain)} remaining`;
+          if (time) time.textContent = `সময় কেটেছে ${this._formatTime(elapsed)} • আরো ~${this._formatTime(avg * remain)} বাকি`;
         } else if (time) {
-          time.textContent = `Elapsed ${this._formatTime(elapsed)} • ${remain ? 'Estimating…' : 'Finishing…'}`;
+          time.textContent = `সময় কেটেছে ${this._formatTime(elapsed)} • ${remain ? 'হিসাব করা হচ্ছে…' : 'শেষের দিকে…'}`;
         }
       } else if (this._mode === 'estimate') {
         const rem = Math.max(0, this._estimatedMs - elapsed);
@@ -357,15 +357,15 @@ const ProgressUI = {
         this._setPercent(Math.max(this._lastPct, target));
         if (time) {
           time.textContent = rem > 1000 ?
-            `Elapsed ${this._formatTime(elapsed)} • estimated ~${this._formatTime(rem)} remaining` :
-            `Elapsed ${this._formatTime(elapsed)} • finishing…`;
+            `সময় কেটেছে ${this._formatTime(elapsed)} • আনুমানিক আরো ~${this._formatTime(rem)} বাকি` :
+            `সময় কেটেছে ${this._formatTime(elapsed)} • শেষ হচ্ছে…`;
         }
       } else {
         const span = Math.max(1, this._stageEndPct - this._stageStartPct);
         const stageElapsed = now - this._stageStartedAt;
         const target = this._stageStartPct + Math.min(span * 0.82, span * (1 - Math.exp(-stageElapsed / 9000)));
         this._setPercent(Math.max(this._lastPct, target));
-        if (time) time.textContent = `Elapsed ${this._formatTime(elapsed)} • Working…`;
+        if (time) time.textContent = `সময় কেটেছে ${this._formatTime(elapsed)} • কাজ চলছে…`;
       }
       
       this._updatePageCountDisplay();
@@ -377,7 +377,7 @@ const ProgressUI = {
     const el = this._els().pageCount;
     if (!el) return;
     if (this._totalPages > 0) {
-      el.textContent = `Page ${this._pageCount} of ${this._totalPages}`;
+      el.textContent = `পৃষ্ঠা ${this._pageCount} / ${this._totalPages}`;
       el.style.display = 'block';
     } else {
       el.style.display = 'none';
@@ -463,7 +463,7 @@ const ProgressUI = {
     if (!this._quotesEnabled()) { this._clearQuote(); return; }
     const runId = ++this._quoteRunId;
     // জায়গাটা ফাঁকা না রেখে অপেক্ষার লেখা দেখাই (পুরোনো উক্তি নয়)
-    this._setQuoteText('Writing a fresh quote...', '');
+    this._setQuoteText('নতুন উক্তি লেখা হচ্ছে…', '');
     this._quoteBuffer = null;
     this._quoteBusy = false;
 
@@ -507,7 +507,7 @@ const ProgressUI = {
     this._updatePageCountDisplay();
     const label = this._els().previewPageLabel;
     if (label) {
-      label.textContent = totalPages ? `Page ${pageNumber || 1} of ${totalPages}` : `Page ${pageNumber || 1}`;
+      label.textContent = totalPages ? `পৃষ্ঠা ${pageNumber || 1} / ${totalPages}` : `পৃষ্ঠা ${pageNumber || 1}`;
     }
   },
 
@@ -515,11 +515,11 @@ const ProgressUI = {
   show(title, subtitle) {
     const e = this._els();
     e.overlay.style.display = 'flex';
-    e.title.textContent = title || 'Working...';
+    e.title.textContent = title || 'কাজ চলছে…';
     e.subtitle.textContent = subtitle || '';
     if (e.badge) e.badge.textContent = '';
     if (e.scope) e.scope.textContent = '';
-    if (e.time) e.time.textContent = 'Elapsed 0s';
+    if (e.time) e.time.textContent = 'সময় কেটেছে 0s';
     if (e.ringIcon) e.ringIcon.innerHTML = '';
     if (e.fill) { e.fill.classList.add('indeterminate'); e.fill.style.width = ''; }
     if (e.ringFill) e.ringFill.classList.add('indeterminate');
@@ -546,7 +546,7 @@ const ProgressUI = {
 
     this._setVisualStage(1);
     this._updatePageCountDisplay();
-    this._resetActivity(subtitle || title || 'Work started');
+    this._resetActivity(subtitle || title || 'কাজ শুরু হয়েছে');
 
     // লাইভ কোটেশন শুরু
     this._startQuoteRotation();
@@ -615,8 +615,8 @@ const ProgressUI = {
     const e = this._els().time;
     if (e) {
       e.textContent = remain ?
-        `Elapsed ${this._formatTime(elapsed)} • ~${this._formatTime(((now - this._stepStartTime) / Math.max(this._stepDone, 1)) * remain)} remaining` :
-        `Elapsed ${this._formatTime(elapsed)} • Finishing…`;
+        `সময় কেটেছে ${this._formatTime(elapsed)} • আরো ~${this._formatTime(((now - this._stepStartTime) / Math.max(this._stepDone, 1)) * remain)} বাকি` :
+        `সময় কেটেছে ${this._formatTime(elapsed)} • শেষের দিকে…`;
     }
   },
 
@@ -639,7 +639,7 @@ const ProgressUI = {
     if (e.ringIcon) {
       e.ringIcon.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     }
-    if (e.time) e.time.textContent = `Done • ${this._elapsed()}`;
+    if (e.time) e.time.textContent = `শেষ হয়েছে • ${this._elapsed()}`;
     this._finishActivity();
     this._updatePageCountDisplay();
     this._stopQuoteRotation(); // শেষে বাড়তি AI কল নয়; যে উক্তিটা চলছিল সেটাই থাকে
@@ -690,13 +690,13 @@ const ProgressUI = {
       this._updatePageCountDisplay();
       const label = this._els().previewPageLabel;
       if (label) {
-        label.textContent = `Page ${this._pageCount} of ${this._totalPages}`;
+        label.textContent = `পৃষ্ঠা ${this._pageCount} / ${this._totalPages}`;
       }
     }
   },
 
   // ===== FILE PROGRESS (for OCR) =====
-  addFileProgress(key, fileName, phase = 'Queued', meta = '') {
+  addFileProgress(key, fileName, phase = 'অপেক্ষায় আছে', meta = '') {
     if (!this._previewContainer) return null;
     const existing = this._fileProgressItems.get(key);
     if (existing) return existing;
@@ -707,13 +707,13 @@ const ProgressUI = {
     div.innerHTML = `
       <div class="progress-file-head">
         <span class="progress-file-name"></span>
-        <span class="progress-file-status">Queued</span>
+        <span class="progress-file-status">অপেক্ষায় আছে</span>
       </div>
       <div class="progress-file-meta"></div>
       <div class="progress-file-track"><div class="progress-file-fill"></div></div>
     `;
-    div.querySelector('.progress-file-name').textContent = fileName || 'File';
-    div.querySelector('.progress-file-status').textContent = phase || 'Queued';
+    div.querySelector('.progress-file-name').textContent = fileName || 'ফাইল';
+    div.querySelector('.progress-file-status').textContent = phase || 'অপেক্ষায় আছে';
     div.querySelector('.progress-file-meta').textContent = meta || '';
 
     this._previewContainer.appendChild(div);
@@ -737,7 +737,7 @@ const ProgressUI = {
     if (status) {
       status.className = 'progress-file-status' +
         (state === 'done' ? ' done' : state === 'error' ? ' error' : state === 'fallback' ? ' fallback' : '');
-      status.textContent = phase || (state === 'done' ? 'Done' : state === 'error' ? 'Error' : 'Working');
+      status.textContent = phase || (state === 'done' ? 'শেষ হয়েছে' : state === 'error' ? 'সমস্যা হয়েছে' : 'কাজ চলছে');
     }
     if (metaEl) metaEl.textContent = (meta || '') + (meta ? ' • ' : '') + Math.round(pct) + '%';
   },
@@ -850,9 +850,9 @@ function updateModeButtonText() {
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/><path d="M8.5 14.5c2 1.8 5 1.8 7 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   }
   // Shows the mode a click will switch TO (not the current one).
-  if (label) label.textContent = isMono ? 'Color' : 'Monochrome';
+  if (label) label.textContent = isMono ? 'রঙিন' : 'সাদা-কালো';
   btn.setAttribute('aria-pressed', isMono ? 'true' : 'false');
-  btn.title = isMono ? 'Switch to Color mode' : 'Switch to Monochrome mode';
+  btn.title = isMono ? 'রঙিন mode-এ যাও' : 'সাদা-কালো mode-এ যাও';
 }
 
 function togglePhotocopyMode() {
@@ -873,7 +873,7 @@ function togglePhotocopyMode() {
       generateLivePDFIframePreview();
     }
   }
-  displayToastNotification(isNowMonochrome ? 'Monochrome Mode Enabled' : 'Color Mode Enabled');
+  displayToastNotification(isNowMonochrome ? 'সাদা-কালো mode চালু হলো' : 'রঙিন mode চালু হলো');
 }
 
 // ===== TEXTAREA AUTO-RESIZE =====
@@ -985,7 +985,7 @@ function _syncReadingPanel() {
   const panel = document.getElementById('mobile-reading-content');
   if (!panel) return;
   const html = _extractReadingHTML();
-  panel.innerHTML = html || '<p style="color:var(--text-secondary);text-align:center;margin-top:40px;">No content yet. Ask AI on the left to generate notes.</p>';
+  panel.innerHTML = html || '<p style="color:var(--text-secondary);text-align:center;margin-top:40px;">এখনো কিছু নেই। বাঁয়ের চ্যাটে AI-কে বলো, নোট বানিয়ে দেবে।</p>';
 }
 
 function toggleMobileReadingView() {
@@ -1005,13 +1005,13 @@ function toggleMobileReadingView() {
     if (readingPanel) { readingPanel.style.display = 'flex'; _syncReadingPanel(); }
     if (toggleBtn) toggleBtn.classList.add('active');
     if (previewArea) { previewArea.style.flexDirection = 'column'; previewArea.style.overflow = 'hidden'; }
-    displayToastNotification('Reading mode — full-width reflow');
+    displayToastNotification('পড়ার mode — পুরো চওড়া করে সাজানো');
   } else {
     if (docContainer) docContainer.style.display = '';
     if (readingPanel) readingPanel.style.display = 'none';
     if (toggleBtn) toggleBtn.classList.remove('active');
     if (previewArea) { previewArea.style.flexDirection = ''; previewArea.style.overflow = ''; }
-    displayToastNotification('Editor view restored');
+    displayToastNotification('লেখার জায়গায় ফিরে এলে');
   }
 }
 
@@ -1083,7 +1083,7 @@ function promptForPageRange(totalPages) {
     const badge = document.getElementById('page-range-total-badge');
     if (startInput) startInput.value = 1;
     if (endInput) endInput.value = totalPages;
-    if (badge) badge.textContent = `Total: ${totalPages} pages`;
+    if (badge) badge.textContent = `মোট: ${totalPages} পৃষ্ঠা`;
     modal.dataset.totalPages = totalPages;
     modal.style.display = 'flex';
     pageRangeResolve = resolve;
@@ -1130,7 +1130,7 @@ function openEditPageModal() {
     const chips = document.getElementById('edit-page-chips');
     
     const totalPages = document.querySelectorAll('.doc-page-canvas').length || 0;
-    if (hint) hint.textContent = `Document has ${totalPages} page${totalPages !== 1 ? 's' : ''}`;
+    if (hint) hint.textContent = `এই ফাইলে ${totalPages} পৃষ্ঠা আছে`;
     
     if (input) input.value = '';
     if (chips) chips.innerHTML = '';
@@ -1172,13 +1172,13 @@ function confirmEditPages() {
   if (!input) return;
   const raw = input.value.trim();
   if (!raw) {
-    displayToastNotification('Please enter at least one page number.');
+    displayToastNotification('অন্তত একটা পৃষ্ঠার নম্বর দাও।');
     return;
   }
   const parts = raw.split(/\s+/).filter(p => p.length > 0);
   const numbers = parts.map(n => parseInt(n, 10)).filter(n => !isNaN(n) && n > 0);
   if (numbers.length === 0) {
-    displayToastNotification('Invalid page numbers. Use numbers separated by spaces (e.g., 9 10 11).');
+    displayToastNotification('পৃষ্ঠার নম্বর ঠিক নেই। ফাঁক দিয়ে নম্বর লিখো (যেমন 9 10 11)।');
     return;
   }
   const modal = document.getElementById('edit-page-modal');
@@ -1267,9 +1267,9 @@ function requestCancelProcessing() {
   } catch (e) {}
   const cancelBtn = document.getElementById('cancel-processing-btn');
   if (cancelBtn) { cancelBtn.disabled = true;
-    cancelBtn.textContent = 'Cancelling…'; }
+    cancelBtn.textContent = 'বাতিল করা হচ্ছে…'; }
   if (ProgressUI && typeof ProgressUI.hide === 'function') ProgressUI.hide();
-  displayToastNotification('Cancelled — processing stopped immediately.');
+  displayToastNotification('বাতিল হয়েছে — কাজ এখনই থামানো হয়েছে।');
 }
 
 function resetCancellationState() {
@@ -1278,7 +1278,7 @@ function resetCancellationState() {
   activeRequestAbortController = null;
   const cancelBtn = document.getElementById('cancel-processing-btn');
   if (cancelBtn) { cancelBtn.disabled = false;
-    cancelBtn.textContent = 'Cancel'; }
+    cancelBtn.textContent = 'বাতিল করো'; }
 }
 
 async function waitWhilePaused() {
@@ -1349,7 +1349,7 @@ function openMobileTabSheet() {
       row.style.webkitBackdropFilter = 'var(--glass-blur-sm)';
     }
     const name = document.createElement('span');
-    name.textContent = tab.name || 'Untitled';
+    name.textContent = tab.name || 'নাম ছাড়া';
     name.style.overflow = 'hidden';
     name.style.textOverflow = 'ellipsis';
     name.style.whiteSpace = 'nowrap';
@@ -1361,7 +1361,7 @@ function openMobileTabSheet() {
       close.type = 'button';
       close.textContent = '';
       close.style.cssText = 'width:26px; height:26px; border:none; background:transparent; color:var(--text-secondary); font-size:.9rem; cursor:pointer; border-radius:50%; flex-shrink:0;';
-      close.title = 'Close tab';
+      close.title = 'tab বন্ধ করো';
       close.onclick = (e) => { e.stopPropagation(); TAB_MANAGER.deleteTab(tab.id); openMobileTabSheet(); };
       row.appendChild(close);
     }
@@ -1444,8 +1444,8 @@ window.paperlyStarter = paperlyStarter;
   var KEY = 'paperly_tour_done_v1';
   var steps = [
     { icon: '', title: 'Paperly-তে স্বাগতম!', text: 'নোট, স্লাইড আর প্রশ্নপত্র বানানো এখন খুব সহজ। মাত্র ৩ ধাপ।' },
-    { icon: '', title: 'ধাপ ১: API key বসাও', text: 'সেটিংস (⋮) → API key-তে গিয়ে free Gemini key-টা বসিয়ে Save করো। একবারই লাগবে।' },
-    { icon: '', title: 'ধাপ ২: লিখো কী চাও', text: 'নিচের box-এ সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"। @ command লাগবে না।' },
+    { icon: '', title: 'ধাপ ১: API key বসাও', text: 'সেটিংস (⋮) → API key-তে গিয়ে ফ্রি Gemini key-টা বসিয়ে সেভ করো। একবারই লাগবে।' },
+    { icon: '', title: 'ধাপ ২: লিখো কী চাও', text: 'নিচের ঘরে সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"। @ command লাগবে না।' },
     { icon: '↓', title: 'ধাপ ৩: Download করো', text: 'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস!' }
   ];
   function show(i) {
@@ -1554,7 +1554,7 @@ window.paperlyPdfSetup = function () {
         '<div style="font-size:.82rem;opacity:.65">ধাপ ' + (i + 1) + ' / ' + steps.length + '</div>' +
         '<div style="font-weight:800;font-size:1.18rem;margin:6px 0 10px">' + s.title + '</div>' + opts +
         '<div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px;flex-wrap:wrap">' +
-        '<button type="button" class="topbar-btn" id="pps-skip">Skip &amp; Start</button>' +
+        '<button type="button" class="topbar-btn" id="pps-skip">বাদ দিয়ে শুরু করো</button>' +
         '<span>' + (i > 0 ? '<button type="button" class="topbar-btn" id="pps-prev">← আগের</button> ' : '') +
         '<button type="button" class="topbar-btn btn-primary" id="pps-next">' +
         (i === steps.length - 1 ? 'শুরু করো' : 'পরের ধাপ →') + '</button></span></div></div>';
@@ -1577,7 +1577,7 @@ window.paperlyPdfSetup = function () {
 // ===== Header theme icon: shows selected theme, tap to change =====
 (function () {
   var THEMES = [
-    ['default','Default'],['aurora','Aurora Flow'],['editorial','Editorial'],
+    ['default','ডিফল্ট'],['aurora','Aurora Flow'],['editorial','Editorial'],
     ['midnight','Midnight Canvas'],['blueprint','Blueprint Grid'],['sage','Sage Minimal'],
     ['minimal','Minimal Paper'],['rose','Rose Studio'],['ocean','Ocean Depth'],
     ['highcontrast','High Contrast']
@@ -1624,8 +1624,8 @@ window.paperlyPdfSetup = function () {
       '<label style="display:flex;align-items:center;gap:10px;padding:10px 11px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer">' +
       '<input type="checkbox" id="paperly-bg-toggle"' + (bgOn ? ' checked' : '') +
       ' style="width:18px;height:18px;accent-color:var(--brand,#1d4ed8);cursor:pointer">' +
-      '<span><b>Background</b><div style="font-size:.82rem;opacity:.65">' +
-      (bgOn ? 'রঙিন page' : 'সাদা page') + '</div></span></label>' +
+      '<span><b>পেছনের রঙ</b><div style="font-size:.82rem;opacity:.65">' +
+      (bgOn ? 'রঙিন পৃষ্ঠা' : 'সাদা পৃষ্ঠা') + '</div></span></label>' +
       THEMES.map(function (t) {
       return '<button type="button" data-theme="' + t[0] + '" style="display:flex;align-items:center;gap:10px;width:100%;' +
         'text-align:left;padding:9px 11px;border:0;border-radius:9px;background:' +
@@ -1639,7 +1639,7 @@ window.paperlyPdfSetup = function () {
     if (bgToggle) bgToggle.onchange = function () {
       window.paperlySetPageBackground(bgToggle.checked);
       var desc = bgToggle.closest('label').querySelector('div');
-      if (desc) desc.textContent = bgToggle.checked ? 'রঙিন page' : 'সাদা page';
+      if (desc) desc.textContent = bgToggle.checked ? 'রঙিন পৃষ্ঠা' : 'সাদা পৃষ্ঠা';
     };
     box.querySelectorAll('[data-theme]').forEach(function (b) {
       b.onclick = function () {
@@ -1677,7 +1677,7 @@ window.paperlyPlusMenu = function () {
     'background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);' +
     'border:1px solid var(--line,#e5e7eb);border-radius:14px;box-shadow:0 12px 32px rgba(17,24,39,.16)';
   var items = [
-    ['file', 'File যোগ করো', 'PDF, ছবি বা document'],
+    ['file', 'ফাইল যোগ করো', 'PDF, ছবি বা ডকুমেন্ট'],
     ['skill', 'Skill', 'নিজের নির্দেশনা যোগ করো'],
     ['copy_text', 'Copy', 'লেখা হুবহু সাজিয়ে'],
     ['copy_refine', 'Copy & Refine', 'file বা লেখা সুন্দর করে']
@@ -1746,8 +1746,8 @@ window.paperlySyncModeToggle = function () {
       var pages=document.querySelectorAll('#document-view-container .doc-page-canvas, .doc-page-canvas:not(.pdf-export-measure-page)');
       for(var i=0;i<pages.length;i++){
         var t=(pages[i].innerText||'')
-          .replace(/Start typing here[^\n]*/g,'')
-          .replace(/Created by Tamim Hossen Emon|Department of Statistics and Data Science|Session:\s*2025-2026|Islamic University,?\s*Kushtia|Page \d+ of \d+/g,'')
+          .replace(/Start typing here[^\n]*/g,'').replace(/এখানে লিখতে শুরু[^\n]*/g,'')
+          .replace(/Created by Tamim Hossen Emon|Department of Statistics and Data Science|Session:\s*2025-2026|Islamic University,?\s*Kushtia|Page \d+ of \d+|পৃষ্ঠা \d+ \/ \d+/g,'')
           .trim();
         if(t.length>40) return true;
         if(pages[i].querySelector('img,table,svg,canvas')) return true;
@@ -1778,7 +1778,7 @@ window.paperlySyncModeToggle = function () {
 })();
 
 // Login escape: if gate spinner >9s, show guest hint
-setTimeout(function(){var g=document.querySelector('[class*=auth],[id*=auth],[class*=login],[id*=login]');if(g&&/loading|sign/i.test(g.textContent||'')&&!document.getElementById('paperly-guest-escape')){var b=document.createElement('button');b.id='paperly-guest-escape';b.textContent='Guest হিসেবে ঢোকো';b.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:300000;padding:12px 20px;border-radius:999px;border:0;background:#1d4ed8;color:#fff;font-weight:700';b.onclick=function(){try{localStorage.setItem('paperly_mode','guest');}catch(e){}location.reload();};document.body.appendChild(b);}},9000);
+setTimeout(function(){var g=document.querySelector('[class*=auth],[id*=auth],[class*=login],[id*=login]');if(g&&/loading|sign|লোড হচ্ছে|লগইন/i.test(g.textContent||'')&&!document.getElementById('paperly-guest-escape')){var b=document.createElement('button');b.id='paperly-guest-escape';b.textContent='অতিথি হিসেবে ঢোকো';b.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:300000;padding:12px 20px;border-radius:999px;border:0;background:#1d4ed8;color:#fff;font-weight:700';b.onclick=function(){try{localStorage.setItem('paperly_mode','guest');}catch(e){}location.reload();};document.body.appendChild(b);}},9000);
 
 
 // Global export lock: one export at a time
@@ -1801,7 +1801,7 @@ setTimeout(function(){var g=document.querySelector('[class*=auth],[id*=auth],[cl
 window.paperlyShareFile = async function (btn) {
   var toast = function (m) { if (typeof displayToastNotification === 'function') displayToastNotification(m); };
   try {
-    toast('Share-এর জন্য PDF তৈরি হচ্ছে…');
+    toast('শেয়ারের জন্য PDF তৈরি হচ্ছে…');
     var captured = await new Promise(function (resolve) {
       window.__paperlyShareCapture = resolve;
       var isSlides = window.APP_STATE && APP_STATE.creationMode === 'slides' &&
@@ -1816,7 +1816,7 @@ window.paperlyShareFile = async function (btn) {
         if (window.__paperlyShareCapture) { window.__paperlyShareCapture = null; resolve(null); }
       });
     });
-    if (!captured || !captured.blob) { toast('Share করা গেল না, Download করে পাঠাও'); return; }
+    if (!captured || !captured.blob) { toast('শেয়ার করা গেল না, Download করে পাঠাও'); return; }
     var name = captured.filename || 'Paperly.pdf';
     var file = new File([captured.blob], name, { type: captured.blob.type || 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -1832,9 +1832,9 @@ window.paperlyShareFile = async function (btn) {
     if (navigator.share) {
       try { await navigator.share({ title: name, text: 'Paperly দিয়ে বানানো: ' + name, url: location.href }); return; } catch (e) {}
     }
-    toast('File download হলো, এখন Messenger/WhatsApp-এ পাঠাও');
+    toast('ফাইল download হলো, এখন Messenger/WhatsApp-এ পাঠাও');
   } catch (e) {
     if (e && e.name === 'AbortError') return;
-    toast('Share করা গেল না, Download করে পাঠাও');
+    toast('শেয়ার করা গেল না, Download করে পাঠাও');
   }
 };

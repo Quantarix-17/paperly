@@ -785,7 +785,7 @@
     const timeout = new Promise((resolve, reject) => {
       timer = setTimeout(() => {
         if (arguments.length >= 4) resolve(fallback);
-        else reject(new Error((label || 'operation') + ' timed out after ' + Math.round(ms / 1000) + 's'));
+        else reject(new Error((label || 'operation') + ' — সময় শেষ হয়ে গেছে (' + Math.round(ms / 1000) + ' সেকেন্ড)'));
       }, ms);
     });
     return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
@@ -797,7 +797,7 @@
       const img = new Image();
       if (cors) img.crossOrigin = 'anonymous';
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('image load failed'));
+      img.onerror = () => reject(new Error('ছবি লোড হয়নি'));
       img.src = src;
     }), IMG_TIMEOUT, 'image load');
   }
@@ -1175,7 +1175,7 @@
       } catch (e) {
         console.warn('[WordExport] skipping visual that could not be embedded:', e);
       } finally {
-        if (++doneCount % step === 0) toast(`⏳ Preparing visuals ${Math.round(100 * doneCount / nodes.length)}%`);
+        if (++doneCount % step === 0) toast(`⏳ Visual তৈরি হচ্ছে ${Math.round(100 * doneCount / nodes.length)}%`);
       }
     };
     await mapLimit(nodes, 6, async (n) => {
@@ -2679,7 +2679,7 @@
     const loadOne = (url) => withTimeout(new Promise((resolve, reject) => {
       const sc = document.createElement('script');
       sc.src = url; sc.async = true;
-      sc.onload = () => resolve(); sc.onerror = () => { sc.remove(); reject(new Error('failed ' + url)); };
+      sc.onload = () => resolve(); sc.onerror = () => { sc.remove(); reject(new Error('লোড হয়নি: ' + url)); };
       document.head.appendChild(sc);
     }), LIB_TIMEOUT, 'JSZip load');
     _jszipPromise = (async () => {
@@ -2699,7 +2699,7 @@
     if (!Z) {
       // No zip library available: a plain document is still perfectly valid as-is.
       if (!needsPatch) { console.warn('[WordExport] JSZip unavailable — saving unpatched .docx.'); return blob; }
-      throw new Error('JSZip library could not be loaded');
+      throw new Error('JSZip library লোড করা যায়নি');
     }
     const zip = await Z.loadAsync(blob);
     const ctx = {
@@ -2784,7 +2784,7 @@
       document.body.appendChild(frame);
       await withTimeout(loaded, 4000, 'sandbox load');
       const doc = frame.contentDocument;
-      if (!doc || !doc.body || !doc.head) throw new Error('sandbox unavailable');
+      if (!doc || !doc.body || !doc.head) throw new Error('sandbox পাওয়া যাচ্ছে না');
 
       const DARK = /^(dark|dark-mode|dark-theme|theme-dark)$/i;
       const copyAttrs = (from, to) => Array.from(from.attributes).forEach(a => {
@@ -2893,13 +2893,13 @@
     if (!window.docx || !window.docx.Document || !window.docx.Packer) {
       console.warn('[WordExport] docx library not loaded — using raw-HTML fallback.');
       if (typeof legacy === 'function') return legacy(btn);
-      toast('⚠️ Word export library failed to load. Check your connection and reload.');
+      toast('⚠️ Word export library লোড হয়নি। তোমার connection দেখে reload করো।');
       return;
     }
 
     if (typeof ensureAllPagesMathRendered === 'function') ensureAllPagesMathRendered();
     const rawContent = typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '';
-    if (!rawContent || rawContent.includes('Start typing here')) { toast('⚠️ Document is empty.'); return; }
+    if (!rawContent || rawContent.includes('Start typing here')) { toast('⚠️ ডকুমেন্ট খালি আছে।'); return; }
 
     busy(btn, true);
     const _t0 = performance.now(), _lap = (label) => console.log(`[WordExport] ${label}: ${Math.round(performance.now() - _t0)} ms`);
@@ -2929,7 +2929,7 @@
         bubbles: []
       };
       BASE = runFormat(stage);
-      toast('⏳ Preparing Word export…');
+      toast('⏳ Word export তৈরি হচ্ছে…');
       await jszipReady;   // already loading in parallel; needed for native charts/equations; non-fatal
       const kalpurushBytes = await withTimeout(fontReady, 25000, 'font', null).catch(() => null);
       st.fontEmbedded = !!kalpurushBytes;
@@ -2994,10 +2994,10 @@
       }
       _lap('finalized — total');
       downloadBlob(blob, name + '.docx');
-      const fontNote = kalpurushBytes ? '' : ' (Kalpurush font was not embedded: add fonts/kalpurush.ttf)';
+      const fontNote = kalpurushBytes ? '' : ' (Kalpurush font যোগ করা যায়নি: fonts/kalpurush.ttf যোগ করো)';
       toast(uneditableCount
-        ? `⚠️ Saved. ${uneditableCount} chart/figure(s) were exported as pictures, so their text is not editable.${fontNote}`
-        : '✅ Word Document Saved' + fontNote);
+        ? `⚠️ সেভ হয়েছে। ${uneditableCount}টি chart/figure ছবি হিসেবে export হয়েছে, তাই এগুলোর text edit করা যাবে না।${fontNote}`
+        : '✅ Word ডকুমেন্ট সেভ হয়েছে' + fontNote);
     } catch (e) {
       failed = e;
       console.error('[WordExport] native .docx build failed:', e);
@@ -3009,10 +3009,10 @@
 
     if (failed) {
       if (typeof legacy === 'function') {
-        toast('⚠️ Native Word export failed (' + (failed.message || 'unknown error') + ') — saving compatibility version instead.');
+        toast('⚠️ Native Word export হয়নি (' + (failed.message || 'অজানা সমস্যা') + ') — বদলে compatibility version সেভ হচ্ছে।');
         return legacy(btn);
       }
-      toast('⚠️ Word export failed: ' + (failed.message || 'Unknown error'));
+      toast('⚠️ Word export হয়নি: ' + (failed.message || 'অজানা সমস্যা'));
     }
   }
 

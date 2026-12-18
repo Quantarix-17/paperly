@@ -26,7 +26,7 @@ function getModeFilteredAtCommands() {
 // ===== FRIENDLIER LENGTH NAMES (PDF mode) =====
 // "Long PDF" -> "Detailed", "Short PDF" -> "Compact". Only the display label
 // changes; ids (long_pdf / short_pdf) and every check built on them stay.
-const AT_LABEL_OVERRIDES = { create_pdf: 'Create', long_pdf: 'Detailed', short_pdf: 'Compact', redesign_diagram: 'Redesign Figure' };
+const AT_LABEL_OVERRIDES = { create_pdf: 'তৈরি করো', create_slides: 'স্লাইড তৈরি করো', add: 'যোগ করো', edit: 'ঠিক করো', refine: 'সাজিয়ে দাও', refine_equation: 'সমীকরণ ঠিক করো', redesign_diagram: 'ছবি সাজাও', beautify: 'সুন্দর করো', refine_pagination: 'পৃষ্ঠা সাজাও [N]', long_pdf: 'বিস্তারিত', short_pdf: 'সংক্ষেপে', long_slides: 'বিস্তারিত স্লাইড', short_slides: 'সংক্ষেপে স্লাইড', page: 'পৃষ্ঠা [N ...]', language: 'ভাষা [X]', chat: 'চ্যাট' };
 try {
   AT_COMMANDS.forEach(c => { if (c && AT_LABEL_OVERRIDES[c.id]) c.label = AT_LABEL_OVERRIDES[c.id]; });
 } catch (_) { /* label stays as defined in constants.js */ }
@@ -44,7 +44,7 @@ try {
     const _extraCmd = Object.assign(
       { category: 'length', icon: 'document', modes: ['pdf'] },
       _baseLong || {},
-      { id: EXTRA_DETAILED_CMD_ID, label: 'Extra Detailed', desc: 'Far more depth than Detailed: every concept, derivation, example and exercise' }
+      { id: EXTRA_DETAILED_CMD_ID, label: 'আরো বিস্তারিত', desc: 'বিস্তারিতের চেয়েও অনেক গভীর: প্রতিটা ধারণা, প্রমাণ, উদাহরণ আর অনুশীলনী' }
     );
     const _baseIdx = _baseLong ? AT_COMMANDS.indexOf(_baseLong) : -1;
     if (_baseIdx > -1) AT_COMMANDS.splice(_baseIdx + 1, 0, _extraCmd); else AT_COMMANDS.push(_extraCmd);
@@ -70,7 +70,7 @@ try {
       label: 'Copy',
       category: 'intent',
       icon: 'copy',
-      desc: 'Copy & restyle typed text'
+      desc: 'লেখা হুবহু copy করে সাজাও'
     });
   }
 } catch (_) { /* constants.js not loaded yet — nothing to register into */ }
@@ -85,7 +85,7 @@ try {
       label: 'Copy & Refine',
       category: 'intent',
       icon: 'copy_refine',
-      desc: 'Copy & refine an attached file, or typed text'
+      desc: 'যোগ করা ফাইল বা লেখা copy করে সুন্দর করো'
     });
   }
 } catch (_) { /* constants.js not loaded yet */ }
@@ -178,20 +178,20 @@ const AT_MENU_STATE = {
 // entry point. refine_pagination is intentionally not shown at all: it is
 // meant to be a background auto-fix, not something someone picks by hand.
 const AT_UI_INTENT_GROUPS = [
-  { key: 'chat', label: 'Chat', icon: 'chat', members: ['chat'] },
-  { key: 'create', label: 'Create', icon: 'document', members: ['create_pdf', 'add'] },
+  { key: 'chat', label: 'চ্যাট', icon: 'chat', members: ['chat'] },
+  { key: 'create', label: 'তৈরি করো', icon: 'document', members: ['create_pdf', 'add'] },
   { key: 'copy', label: 'Copy', icon: 'copy', members: ['copy_text'] },
   { key: 'copy_refine', label: 'Copy & Refine', icon: 'copy_refine', members: ['copy_refine'] },
-  { key: 'edit_fix', label: 'Edit / fix', icon: 'edit', members: ['edit', 'refine', 'refine_equation', 'redesign_diagram'] },
-  { key: 'edit_deck', label: 'Edit deck', icon: 'slides', members: ['edit_deck'] }
+  { key: 'edit_fix', label: 'ঠিক করো', icon: 'edit', members: ['edit', 'refine', 'refine_equation', 'redesign_diagram'] },
+  { key: 'edit_deck', label: 'স্লাইড ঠিক করো', icon: 'slides', members: ['edit_deck'] }
 ];
 const AT_SUBSCOPE_LABELS = {
-  create_pdf: 'New document',
-  add: 'Add to existing',
-  edit: 'Everything',
-  refine: 'Text',
-  refine_equation: 'Equation',
-  redesign_diagram: 'Figure'
+  create_pdf: 'নতুন ফাইল',
+  add: 'আগেরটায় যোগ করো',
+  edit: 'সবকিছু',
+  refine: 'লেখা',
+  refine_equation: 'সমীকরণ',
+  redesign_diagram: 'ছবি'
 };
 const AT_RECENTS_KEY = 'atCommandRecents_v1';
 function _recordRecentAtCommand(id) {
@@ -358,7 +358,7 @@ function hasDocumentContentForAtCommands() {
       return pages.some(p => pageHasContent(p));
     }
     // Fallback (editor script not loaded yet): text-based placeholder check.
-    const placeholders = ["start typing here", "or ask ai on the left", "created by tamim"];
+    const placeholders = ["start typing here", "or ask ai on the left", "created by tamim", "লিখতে শুরু", "ai-কে বলো", "তৈরি করেছেন তামিম"];
     return pages.some(p => {
       const clone = p.cloneNode(true);
       clone.querySelectorAll(".page-footer-number").forEach(f => f.remove());
@@ -414,11 +414,11 @@ function syncCreateAddCommandSelection(opts = {}) {
       const slides = _currentAtCommandMode() === 'slides';
       sel[addIdx] = {
         id: meta.id, category: meta.category,
-        label: slides ? 'Create Slides' : meta.label, icon: slides ? 'slides' : meta.icon,
+        label: slides ? 'স্লাইড তৈরি করো' : meta.label, icon: slides ? 'slides' : meta.icon,
         param: null, implicit: false
       };
       changed = true;
-      toast = 'No document yet, so @Add is now @Create.';
+      toast = 'এখনো ফাইল তৈরি হয়নি, তাই @যোগ করো এখন @তৈরি করো হয়ে গেল।';
     }
   }
   if (!changed) return false;
@@ -484,7 +484,7 @@ function _isChatCompatibleCommand(cmd) {
 function _selectionAllowsChat(sel) {
   return (sel || []).filter(c => c.id !== 'chat').every(_isChatCompatibleCommand);
 }
-const AT_CHAT_INCOMPATIBLE_MSG = '@Chat can only be combined with Add / Edit / Refine. Remove the other command first.';
+const AT_CHAT_INCOMPATIBLE_MSG = '@চ্যাট শুধু যোগ করো / ঠিক করো / সাজিয়ে দাও-এর সাথেই চলবে। আগে অন্য কাজটা সরাও।';
 
 // ===== DEPENDENCY MANAGEMENT (no exam/MCQ logic) =====
 function ensureCommandDependencies(cmd, { silent = false } = {}) {
@@ -508,7 +508,7 @@ function ensureCommandDependencies(cmd, { silent = false } = {}) {
 
   // No exam/MCQ auto-parent logic; only handle create_pdf parent for length commands
   if (cmd.requiresDocument && !hasDocumentContentForAtCommands()) {
-    if (!silent) showAtCommandToast(`@${cmd.label} requires an existing document first.`);
+    if (!silent) showAtCommandToast(`@${cmd.label}-এর জন্য আগে একটা ফাইল তৈরি থাকতে হবে।`);
     return false;
   }
 
@@ -518,7 +518,7 @@ function ensureCommandDependencies(cmd, { silent = false } = {}) {
       id: parent.id, category: parent.category, label: parent.label,
       icon: parent.icon, param: null, implicit: true
     });
-    if (!silent) displayToastNotification(`Settings @${parent.label} enabled for @${cmd.label}`);
+    if (!silent) displayToastNotification(`@${cmd.label}-এর জন্য @${parent.label} চালু করা হলো`);
   }
   return true;
 }
@@ -538,7 +538,7 @@ function normalizeAtCommandSelection() {
 }
 
 function getAtCommandDisabledReason(cmd) {
-  if (!window.APP_STATE) return 'Application state unavailable';
+  if (!window.APP_STATE) return 'অ্যাপ এখনো তৈরি নয়';
   const sel = window.APP_STATE.selectedCommands;
   const hasChat = sel.some(c => c.id === 'chat');
   const primary = getPrimaryIntent(sel);
@@ -550,57 +550,57 @@ function getAtCommandDisabledReason(cmd) {
     const typed = getTypedTextLengthForCopy();
     const minChars = _copyMinCharsFor(cmd.id);
     if (typed < minChars) {
-      return `${cmd.label} needs an attached file or at least ${minChars} characters typed in the text box first (now ${typed}).`;
+      return `${cmd.label}-এর জন্য আগে ফাইল যোগ করো, নয়তো ঘরে অন্তত ${minChars} অক্ষর লিখো (এখন ${typed}টা আছে)।`;
     }
   }
 
-  if (hasChat && cmd.id !== 'chat' && !_isChatCompatibleCommand(cmd)) return 'Remove @Chat first — Chat only works together with Add / Edit / Refine';
-  if (cmd.id === 'chat' && sel.length > 0 && !_selectionAllowsChat(sel)) return 'Chat only works together with Add / Edit / Refine — remove the current command(s) first';
+  if (hasChat && cmd.id !== 'chat' && !_isChatCompatibleCommand(cmd)) return 'আগে @চ্যাট সরাও — চ্যাট শুধু যোগ করো / ঠিক করো / সাজিয়ে দাও-এর সাথেই চলে';
+  if (cmd.id === 'chat' && sel.length > 0 && !_selectionAllowsChat(sel)) return 'চ্যাট শুধু যোগ করো / ঠিক করো / সাজিয়ে দাও-এর সাথেই চলে — আগে এখনকার কাজটা সরাও';
 
   // Defensive net for mode-restricted commands (see getModeFilteredAtCommands):
   // the menu never renders these outside their mode, but a chip added
   // programmatically (or before the creation mode was switched) is still
   // guarded here so it can never be re-applied in the wrong mode.
   if (cmd.modes && !cmd.modes.includes(_currentAtCommandMode())) {
-    return cmd.modes.includes('slides') ? '@' + cmd.label + ' is only available in Slides mode' : '@' + cmd.label + ' is only available in PDF/Word mode';
+    return cmd.modes.includes('slides') ? '@' + cmd.label + ' শুধু স্লাইড mode-এই পাওয়া যায়' : '@' + cmd.label + ' শুধু PDF/Word mode-এই পাওয়া যায়';
   }
 
   if (cmd.id === 'edit_deck') {
     const deck = window.APP_STATE && window.APP_STATE.slideDeck;
     const realDeck = !!(deck && Array.isArray(deck.slides) && deck.slides.length &&
       !(typeof _isBlankSlideDeck === 'function' && _isBlankSlideDeck(deck)));
-    if (!realDeck) return 'Create a slide deck first';
+    if (!realDeck) return 'আগে স্লাইড তৈরি করো';
   }
 
   if (cmd.category === 'intent' && !['chat'].includes(cmd.id)) {
     if (primary && primary.id !== cmd.id) {
-      return `Remove @${primary.label} first (tap the × on it) — only one primary action is allowed`;
+      return `আগে @${primary.label} সরাও (ওর ×-এ চাপ দাও) — একসাথে একটাই মূল কাজ চলবে`;
     }
-    if (cmd.requiresDocument && !hasExistingDocument) return 'Create/open a document first';
+    if (cmd.requiresDocument && !hasExistingDocument) return 'আগে ফাইল তৈরি করো বা খোলো';
   }
 
   if (cmd.category === 'length') {
     if (!sel.some(c => c.id === 'create_pdf' || c.id === 'add')) return _currentAtCommandMode() === 'slides' ? 'স্লাইড বেছে নাও' : 'PDF বেছে নাও';
     const other = sel.find(c => c.category === 'length' && c.id !== cmd.id);
-    if (other) return `Remove @${other.label} first — choose one length`;
+    if (other) return `আগে @${other.label} সরাও — একটাই আকার বেছে নাও`;
   }
 
   if (cmd.category === 'target') {
-    if (!hasExistingDocument) return 'Create/open a document first';
+    if (!hasExistingDocument) return 'আগে ফাইল তৈরি করো বা খোলো';
     if (!primary || !isDocumentOperationIntent(primary.id)) {
-      return 'Select @Edit, @Refine, @Refine Equation, @Redesign Figure, @Beautify, or @Refine Pagination first';
+      return 'আগে @ঠিক করো, @সাজিয়ে দাও, @সমীকরণ ঠিক করো, @ছবি সাজাও, @সুন্দর করো বা @পৃষ্ঠা সাজাও বেছে নাও';
     }
   }
 
   if (cmd.category === 'language') {
-    if (!primary) return 'Select @Create or a document-editing action first';
+    if (!primary) return 'আগে @তৈরি করো বা ফাইল ঠিক করার কাজ বেছে নাও';
     const same = sel.find(c => c.category === 'language' && c.id !== cmd.id);
-    if (same) return `Remove @${same.label} first`;
+    if (same) return `আগে @${same.label} সরাও`;
   }
 
   if (cmd.category === 'visual') {
     // Canvas also works with @Copy & Refine (lets it add illustrations).
-    if (!sel.some(c => c.id === 'create_pdf' || c.id === 'add' || c.id === 'copy_refine')) return 'Select @Create, @Add or @Copy & Refine first';
+    if (!sel.some(c => c.id === 'create_pdf' || c.id === 'add' || c.id === 'copy_refine')) return 'আগে @তৈরি করো, @যোগ করো বা @Copy & Refine বেছে নাও';
   }
 
   return null;
@@ -636,7 +636,7 @@ function chooseAtCommandFromMenu(cmd) {
   // every dependency/disabled-reason check above, and the create_slides
   // conversion in buildIntentPayload(), keep working unchanged.
   if (cmd.id === 'create_pdf' && window.APP_STATE && window.APP_STATE.creationMode === 'slides') {
-    cmd = Object.assign({}, cmd, { label: 'Create Slides', icon: 'slides' });
+    cmd = Object.assign({}, cmd, { label: 'স্লাইড তৈরি করো', icon: 'slides' });
   }
 
   // Tapping @Chat again while it rides along with Add/Edit turns it OFF.
@@ -701,7 +701,7 @@ function chooseAtCommandFromMenu(cmd) {
         let list = pages;
         if (cmd.id === 'refine_pagination' && pages.length > 1) {
           list = [pages[0]];
-          displayToastNotification('Refine Pagination works on one page — using page ' + pages[0] + '.');
+          displayToastNotification('পৃষ্ঠা সাজানো একটা পৃষ্ঠাতেই হয় — ' + pages[0] + ' নম্বর পৃষ্ঠাটা নেওয়া হলো।');
         }
         attemptAddAtCommand(cmd, list.join(' '));
         renderSelectedCommandChips();
@@ -726,7 +726,7 @@ function chooseAtCommandFromMenu(cmd) {
     }
     closeAtCommandMenu();
     if (cmd.id === 'refine_pagination') {
-      displayToastNotification('Please type only the page number in English digits (e.g. 5)');
+      displayToastNotification('শুধু পৃষ্ঠার নম্বরটা English অঙ্কে লিখো (যেমন 5)');
     }
     if (ta) ta.focus();
     return;
@@ -813,7 +813,7 @@ function attemptAddAtCommand(cmd, param, options = {}) {
     if (existingSameCategory) {
       const idx = sel.indexOf(existingSameCategory);
       if (idx > -1) sel.splice(idx, 1);
-      displayToastNotification(`Replaced '@${existingSameCategory.label}' with '@${cmd.label}'`);
+      displayToastNotification(`'@${existingSameCategory.label}' বদলে '@${cmd.label}' নেওয়া হলো`);
     }
   }
 
@@ -879,7 +879,7 @@ function pruneDependentAtCommandSelections() {
   window.APP_STATE.selectedCommands = sel;
   if (removed.length) {
     const names = [...new Map(removed.filter(Boolean).map(c => [c.id || c.label, '@' + (c.label || c.id)])).values()];
-    displayToastNotification(`Removed ${names.slice(0, 3).join(', ')} because its required mode was not active.`);
+    displayToastNotification(`${names.slice(0, 3).join(', ')} সরিয়ে দেওয়া হলো, কারণ দরকারি mode-টা চালু ছিল না।`);
   }
 }
 
@@ -930,8 +930,8 @@ function _makeAtSelectedX(id, label) {
   x.className = 'at-sel-x';
   x.setAttribute('role', 'button');
   x.setAttribute('tabindex', '0');
-  x.setAttribute('aria-label', 'Remove ' + label);
-  x.title = 'Remove @' + label;
+  x.setAttribute('aria-label', 'সরাও: ' + label);
+  x.title = 'সরাও @' + label;
   x.textContent = '×';
   const stop = e => { e.stopPropagation(); };
   x.addEventListener('mousedown', stop);
@@ -951,12 +951,12 @@ function _makeAtSelectedX(id, label) {
 // Any Format-tab choice other than "Default" (the "Aa" one) is shown next to
 // the command chips in the chat panel, with a × that puts it back to Default.
 const AT_FORMAT_CHIP_INFO = {
-  english: { short: 'EN', label: 'English only' },
-  bengali: { short: 'BN', label: 'Bengali only' },
-  english_bengali: { short: 'EN/BN', label: 'অনুবাদ' },
-  bengali_english: { short: 'BN/EN', label: 'English' },
-  english_bengali_explain: { short: 'EN+বা', label: 'English + Bengali Explained' },
-  english_bengali_translate_explain: { short: 'EN/BN+বা', label: 'English + Translation + Bengali Explained' }
+  english: { short: 'EN', label: 'শুধু English' },
+  bengali: { short: 'BN', label: 'শুধু বাংলা' },
+  english_bengali: { short: 'EN/BN', label: 'English → অনুবাদ' },
+  bengali_english: { short: 'BN/EN', label: 'বাংলা → English' },
+  english_bengali_explain: { short: 'EN+বা', label: 'English + বাংলা ব্যাখ্যা' },
+  english_bengali_translate_explain: { short: 'EN/BN+বা', label: 'English + অনুবাদ + বাংলা ব্যাখ্যা' }
 };
 // Format ids whose value the older getActivePDFLanguageFormat() may not know: app.js keeps the real value.
 const _EXT_LANG_FORMAT_IDS = ['english_bengali_explain', 'english_bengali_translate_explain'];
@@ -1047,7 +1047,7 @@ function renderSelectedCommandChips() {
     const hasSelection = selectedCommands.length > 0;
     commandButton.classList.toggle('has-selection', hasSelection);
     commandButton.setAttribute('aria-pressed', hasSelection ? 'true' : 'false');
-    commandButton.setAttribute('aria-label', hasSelection ? `Selected ${_dedupeChipCommands(selectedCommands).map(g => _chipDisplayLabel(g.c)).join(', ')}` : 'Select intent');
+    commandButton.setAttribute('aria-label', hasSelection ? `বেছে নিয়েছ: ${_dedupeChipCommands(selectedCommands).map(g => _chipDisplayLabel(g.c)).join(', ')}` : 'কী করতে চাও, বেছে নাও');
   }
   if (!window.APP_STATE) return;
   _dedupeChipCommands(selectedCommands).forEach(({ c, ids }) => {
@@ -1061,7 +1061,7 @@ function renderSelectedCommandChips() {
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.className = 'at-chip-remove';
-    removeBtn.setAttribute('aria-label', `Remove ${_dispLabel}`);
+    removeBtn.setAttribute('aria-label', `সরাও: ${_dispLabel}`);
     removeBtn.textContent = '×';
     removeBtn.onclick = () => ids.forEach(id => removeSelectedAtCommand(id));
     chip.appendChild(labelSpan);
@@ -1075,8 +1075,8 @@ function renderSelectedCommandChips() {
     const themeLabel = AT_THEME_LABELS[themeId] || themeId;
     const chip = document.createElement('span');
     chip.className = 'at-chip at-chip-theme';
-    chip.title = 'Theme: ' + themeLabel;
-    chip.setAttribute('aria-label', 'Theme: ' + themeLabel);
+    chip.title = 'থিম: ' + themeLabel;
+    chip.setAttribute('aria-label', 'থিম: ' + themeLabel);
     const labelSpan = document.createElement('span');
     const sw = document.createElement('span');
     sw.className = 'at-format-swatch at-chip-swatch ' + themeId.replace(/[^a-z0-9_-]/gi, '');
@@ -1084,7 +1084,7 @@ function renderSelectedCommandChips() {
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.className = 'at-chip-remove';
-    removeBtn.setAttribute('aria-label', 'Reset theme to Default');
+    removeBtn.setAttribute('aria-label', 'থিম ডিফল্টে ফিরিয়ে নাও');
     removeBtn.textContent = '×';
     removeBtn.onclick = () => {
       if (typeof choosePDFVisualFormat === 'function') choosePDFVisualFormat('default');
@@ -1104,13 +1104,13 @@ function renderSelectedCommandChips() {
   if (fmtInfo) {
     const chip = document.createElement('span');
     chip.className = 'at-chip at-chip-format';
-    chip.title = 'Format: ' + fmtInfo.label;
+    chip.title = 'ফরম্যাট: ' + fmtInfo.label;
     const labelSpan = document.createElement('span');
     labelSpan.innerHTML = '<span class="at-chip-format-text">' + fmtInfo.short + '</span>';
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.className = 'at-chip-remove';
-    removeBtn.setAttribute('aria-label', 'Reset format to Default');
+    removeBtn.setAttribute('aria-label', 'ফরম্যাট ডিফল্টে ফিরিয়ে নাও');
     removeBtn.textContent = '×';
     removeBtn.onclick = () => {
       _applyLanguageFormatChoice('default');
@@ -1195,7 +1195,7 @@ function _buildAtIntentGrid() {
     card.appendChild(_makeAtCommandIconEl(_isAddCard ? (_resolvedCreate.icon || group.icon) : group.icon));
     const label = document.createElement('p');
     label.className = 'at-intent-label';
-    label.textContent = _isAddCard ? 'Add' : group.label;
+    label.textContent = _isAddCard ? 'যোগ করো' : group.label;
     card.appendChild(label);
     if (selectedMember) card.appendChild(_makeAtSelectedX(selectedMember.id, selectedMember.label));
     grid.appendChild(card);
@@ -1216,7 +1216,7 @@ function _buildAtSubscopePanel() {
   panel.className = 'at-subscope-panel';
   const label = document.createElement('p');
   label.className = 'at-subscope-label';
-  label.textContent = group.key === 'create' ? 'Create what?' : 'Fix what exactly?';
+  label.textContent = group.key === 'create' ? 'কী তৈরি করবে?' : 'ঠিক কী ঠিক করবে?';
   panel.appendChild(label);
 
   const row = document.createElement('div');
@@ -1253,15 +1253,15 @@ function _buildAtChatCompanionRow() {
   wrap.className = 'at-modifier-wrap at-chat-companion-wrap';
   const label = document.createElement('p');
   label.className = 'at-modifier-label';
-  label.textContent = 'Ask AI first (optional)';
+  label.textContent = 'আগে AI-কে জিজ্ঞেস করো (না করলেও চলবে)';
   wrap.appendChild(label);
   const row = document.createElement('div');
   row.className = 'at-modifier-row';
   const chip = document.createElement('button');
   chip.type = 'button';
   chip.className = 'at-modifier-chip' + (on ? ' selected' : '');
-  chip.textContent = on ? 'Chat ON: AI suggests, nothing is changed' : 'Chat: get AI suggestions';
-  chip.title = 'Keeps ' + primary.label + ' selected. The AI only suggests; tap a suggestion to apply it.';
+  chip.textContent = on ? 'চ্যাট চালু: AI শুধু পরামর্শ দেবে, কিছু বদলাবে না' : 'চ্যাট: AI-এর পরামর্শ নাও';
+  chip.title = primary.label + ' বেছে রাখা থাকবে। AI শুধু পরামর্শ দেবে; পরামর্শে চাপ দিলেই সেটা বসবে।';
   if (on) chip.appendChild(_makeAtSelectedX('chat', chatCmd.label));
   chip.onclick = () => {
     if (on) removeSelectedAtCommand('chat');
@@ -1281,7 +1281,7 @@ function _buildAtModifierRow() {
   wrap.className = 'at-modifier-wrap';
   const label = document.createElement('p');
   label.className = 'at-modifier-label';
-  label.textContent = 'Fine-tune (optional)';
+  label.textContent = 'আরো ঠিক করে নাও (না করলেও চলবে)';
   wrap.appendChild(label);
 
   const row = document.createElement('div');
@@ -1324,7 +1324,7 @@ function renderAtCommandMenuList() {
 
   const closeBtn = document.createElement('button');
   closeBtn.id = 'at-command-menu-close';
-  closeBtn.setAttribute('aria-label', 'Close menu');
+  closeBtn.setAttribute('aria-label', 'মেনু বন্ধ করো');
   closeBtn.innerHTML = renderCommandIcon('close');
   closeBtn.onclick = () => closeAtCommandMenu();
   menu.appendChild(closeBtn);
@@ -1332,9 +1332,9 @@ function renderAtCommandMenuList() {
   const sectionNav = document.createElement('nav');
   sectionNav.className = 'at-command-section-nav';
   [
-    { id: 'commands', label: 'Commands' },
-    { id: 'theme', label: 'Theme' },
-    { id: 'format', label: 'Format' }
+    { id: 'commands', label: 'কাজ' },
+    { id: 'theme', label: 'থিম' },
+    { id: 'format', label: 'ফরম্যাট' }
   ].forEach(section => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -1360,7 +1360,7 @@ function renderAtCommandMenuList() {
 
   const intentLabel = document.createElement('p');
   intentLabel.className = 'at-intent-section-label';
-  intentLabel.textContent = 'What do you want to do?';
+  intentLabel.textContent = 'কী করতে চাও?';
   commandSection.appendChild(intentLabel);
 
   const grid = _buildAtIntentGrid();
@@ -1371,7 +1371,7 @@ function renderAtCommandMenuList() {
   } else {
     const empty = document.createElement('div');
     empty.className = 'at-command-empty';
-    empty.textContent = 'No matching commands';
+    empty.textContent = 'মিলছে এমন কাজ নেই';
     commandSection.appendChild(empty);
   }
 
@@ -1392,26 +1392,26 @@ function renderAtCommandMenuList() {
 
   const formatTitle = document.createElement('div');
   formatTitle.className = 'at-command-section-title';
-  formatTitle.textContent = 'Theme & Typography';
+  formatTitle.textContent = 'থিম ও লেখার ধরন';
   formatWrap.appendChild(formatTitle);
 
   const visualTitle = document.createElement('div');
   visualTitle.className = 'at-format-title';
-  visualTitle.textContent = 'Design';
+  visualTitle.textContent = 'ডিজাইন';
   formatWrap.appendChild(visualTitle);
 
   const currentFormat = typeof getActivePDFVisualFormat === 'function' ? getActivePDFVisualFormat() : 'default';
   [
-    { id: 'default', label: 'Default', desc: 'Original PDF appearance · Arial + Times' },
-    { id: 'aurora', label: 'Aurora Flow', desc: 'Teal · Outfit + Inter' },
-    { id: 'editorial', label: 'Editorial', desc: 'Cream · Playfair Display + Lora' },
-    { id: 'midnight', label: 'Midnight Canvas', desc: 'Indigo · Sora + Inter' },
-    { id: 'blueprint', label: 'Blueprint Grid', desc: 'Technical · Space Grotesk + IBM Plex' },
-    { id: 'sage', label: 'Sage Minimal', desc: 'Soft green · DM Serif + Nunito Sans' },
-    { id: 'minimal', label: 'Minimal Paper', desc: 'Quiet white · Manrope + Source Serif' },
-    { id: 'rose', label: 'Rose Studio', desc: 'Soft rose · Cormorant + Nunito' },
-    { id: 'ocean', label: 'Ocean Depth', desc: 'Blue · Montserrat + Open Sans' },
-    { id: 'highcontrast', label: 'High Contrast', desc: 'Bold black · Archivo + Atkinson' }
+    { id: 'default', label: 'ডিফল্ট', desc: 'আগের PDF-এর চেহারা · Arial + Times' },
+    { id: 'aurora', label: 'Aurora Flow', desc: 'টিল রঙ · Outfit + Inter' },
+    { id: 'editorial', label: 'Editorial', desc: 'ক্রিম রঙ · Playfair Display + Lora' },
+    { id: 'midnight', label: 'Midnight Canvas', desc: 'গাঢ় নীল · Sora + Inter' },
+    { id: 'blueprint', label: 'Blueprint Grid', desc: 'টেকনিক্যাল · Space Grotesk + IBM Plex' },
+    { id: 'sage', label: 'Sage Minimal', desc: 'হালকা সবুজ · DM Serif + Nunito Sans' },
+    { id: 'minimal', label: 'Minimal Paper', desc: 'শান্ত সাদা · Manrope + Source Serif' },
+    { id: 'rose', label: 'Rose Studio', desc: 'হালকা গোলাপি · Cormorant + Nunito' },
+    { id: 'ocean', label: 'Ocean Depth', desc: 'নীল · Montserrat + Open Sans' },
+    { id: 'highcontrast', label: 'High Contrast', desc: 'গাঢ় কালো · Archivo + Atkinson' }
   ].forEach(f => {
     const row = document.createElement('div');
     row.className = 'at-format-item at-visual-format-item' + (currentFormat === f.id ? ' active' : '');
@@ -1438,15 +1438,15 @@ function renderAtCommandMenuList() {
   const textTitle = document.createElement('div');
   textTitle.className = 'at-format-title';
   textTitle.style.marginTop = '8px';
-  textTitle.textContent = 'Text font';
+  textTitle.textContent = 'লেখার font';
   formatWrap.appendChild(textTitle);
 
   const currentTextFormat = typeof getActivePDFTextFormat === 'function' ? getActivePDFTextFormat() : 'default';
   [
-    { id: 'default', label: 'Default', desc: 'Original text styling' },
-    { id: 'academic', label: 'Academic', desc: 'Serif · formal · spacious' },
-    { id: 'modern', label: 'Modern', desc: 'Sans-serif · bold · clean' },
-    { id: 'compact', label: 'Compact', desc: 'Tighter text · space efficient' }
+    { id: 'default', label: 'ডিফল্ট', desc: 'আগের লেখার ধরন' },
+    { id: 'academic', label: 'একাডেমিক', desc: 'Serif · আনুষ্ঠানিক · ফাঁকা ফাঁকা' },
+    { id: 'modern', label: 'আধুনিক', desc: 'Sans-serif · মোটা · পরিষ্কার' },
+    { id: 'compact', label: 'ঘন', desc: 'ঘন লেখা · জায়গা বাঁচে' }
   ].forEach(f => {
     const row = document.createElement('div');
     row.className = 'at-format-item at-text-format-item' + (currentTextFormat === f.id ? ' active' : '');
@@ -1473,7 +1473,7 @@ function renderAtCommandMenuList() {
   const resetBtn = document.createElement('button');
   resetBtn.type = 'button';
   resetBtn.className = 'at-format-reset';
-  resetBtn.textContent = 'Reset all formats to Default';
+  resetBtn.textContent = 'সব ফরম্যাট ডিফল্টে ফিরিয়ে নাও';
   resetBtn.onclick = () => {
     if (typeof applyPDFVisualFormat === 'function') applyPDFVisualFormat('default');
     if (typeof applyPDFTextFormat === 'function') applyPDFTextFormat('default');
@@ -1483,7 +1483,7 @@ function renderAtCommandMenuList() {
     if (window.PaperlyMenuPrefs) window.PaperlyMenuPrefs.save({ visual: 'default', text: 'default', language: 'default' });
     renderAtCommandMenuList();
     renderSelectedCommandChips();
-    displayToastNotification('PDF background and text restored to Default');
+    displayToastNotification('PDF-এর পেছনের রঙ আর লেখা ডিফল্টে ফিরিয়ে আনা হলো');
   };
   formatWrap.appendChild(resetBtn);
   menu.appendChild(formatWrap);
@@ -1493,20 +1493,20 @@ function renderAtCommandMenuList() {
   languageWrap.hidden = AT_MENU_STATE.section !== 'format';
   const languageTitle = document.createElement('div');
   languageTitle.className = 'at-command-section-title';
-  languageTitle.textContent = 'Format';
+  languageTitle.textContent = 'ফরম্যাট';
   languageWrap.appendChild(languageTitle);
 
   // getActivePDFLanguageFormat() may not know the newest format id, so when it reports
   // 'default' fall back to app.js's durable preference (which does).
   const currentLanguageFormat = _getCurrentLanguageFormatId();
   [
-    { id: 'default', label: 'Default', desc: 'Follow the language of your request' },
-    { id: 'english', label: 'English only', desc: 'Write everything in English' },
-    { id: 'bengali', label: 'Bengali only', desc: 'Write everything in Bengali' },
-    { id: 'english_bengali', label: 'অনুবাদ', desc: 'English first, then its Bengali translation (in larger, comfortable blocks)' },
-    { id: 'bengali_english', label: 'English', desc: 'Bengali first, then its English translation (in larger, comfortable blocks)' },
-    { id: 'english_bengali_explain', label: 'English + Bengali Explained', desc: 'English notes, plus detailed simple Bengali explanations only for hard or new concepts (not a translation)', swatchClass: 'english_bengali' },
-    { id: 'english_bengali_translate_explain', label: 'English + Translation + Bengali Explained', desc: 'English first, then its Bengali translation (in larger blocks), then a detailed simple Bengali explanation for hard or new concepts', swatchClass: 'english_bengali' }
+    { id: 'default', label: 'ডিফল্ট', desc: 'তুমি যে ভাষায় লিখবে, সেই ভাষাতেই হবে' },
+    { id: 'english', label: 'শুধু English', desc: 'সবকিছু English-এ লিখবে' },
+    { id: 'bengali', label: 'শুধু বাংলা', desc: 'সবকিছু বাংলায় লিখবে' },
+    { id: 'english_bengali', label: 'English → অনুবাদ', desc: 'আগে English, তারপর তার বাংলা অনুবাদ (বড়, আরাম করে পড়ার মতো অংশে)' },
+    { id: 'bengali_english', label: 'বাংলা → English', desc: 'আগে বাংলা, তারপর তার English অনুবাদ (বড়, আরাম করে পড়ার মতো অংশে)' },
+    { id: 'english_bengali_explain', label: 'English + বাংলা ব্যাখ্যা', desc: 'English নোট, আর শুধু কঠিন বা নতুন ধারণার জন্য বিস্তারিত সহজ বাংলা ব্যাখ্যা (অনুবাদ নয়)', swatchClass: 'english_bengali' },
+    { id: 'english_bengali_translate_explain', label: 'English + অনুবাদ + বাংলা ব্যাখ্যা', desc: 'আগে English, তারপর তার বাংলা অনুবাদ (বড় অংশে), তারপর কঠিন বা নতুন ধারণার বিস্তারিত সহজ বাংলা ব্যাখ্যা', swatchClass: 'english_bengali' }
   ].forEach(f => {
     const row = document.createElement('div');
     row.className = 'at-format-item' + (currentLanguageFormat === f.id ? ' active' : '');
@@ -1540,9 +1540,9 @@ function renderAtCommandMenuList() {
 // does NOT select/deselect the row. The level is stored by app.js (getBnExplainDensity /
 // setBnExplainDensity) and read when the PDF prompt is built.
 const BN_DENSITY_LEVELS = [
-  { id: 'normal', label: 'Normal', hint: 'Selective: only hard or new concepts' },
-  { id: 'high',   label: 'High',   hint: 'More topics get a Bengali explanation' },
-  { id: 'extra',  label: 'Extra',  hint: 'Nearly every concept gets a Bengali explanation' }
+  { id: 'normal', label: 'সাধারণ', hint: 'বেছে বেছে: শুধু কঠিন বা নতুন ধারণা' },
+  { id: 'high',   label: 'বেশি',   hint: 'আরো বেশি বিষয়ে বাংলা ব্যাখ্যা পাবে' },
+  { id: 'extra',  label: 'সবচেয়ে বেশি',  hint: 'প্রায় প্রতিটা ধারণাতেই বাংলা ব্যাখ্যা পাবে' }
 ];
 
 // ===== THEME TAB: rows span the full horizontal width of the menu =====
@@ -1611,7 +1611,7 @@ function _applyBnDescSeeMore(info, desc, key) {
   const paint = () => {
     const open = !!_bnDescOpenMap[key];
     desc.classList.toggle('at-clamp', !open);
-    more.textContent = open ? 'See less' : 'See more';
+    more.textContent = open ? 'কম দেখো' : 'আরো দেখো';
     more.setAttribute('aria-expanded', open ? 'true' : 'false');
   };
   const stop = e => { e.stopPropagation(); };
@@ -1642,7 +1642,7 @@ function _paintBnDensityButton(btn, level) {
       '<rect class="bar' + (idx >= 1 ? ' on' : '') + '" x="5.5" y="5.5" width="3" height="7.5" rx="1"/>' +
       '<rect class="bar' + (idx >= 2 ? ' on' : '') + '" x="10" y="1" width="3" height="12" rx="1"/>' +
     '</svg><span>' + info.label + '</span>';
-  const t = 'Bengali explanation amount: ' + info.label + ' — ' + info.hint + '. Tap to change.';
+  const t = 'বাংলা ব্যাখ্যা কতটা হবে: ' + info.label + ' — ' + info.hint + '। বদলাতে চাপ দাও।';
   btn.title = t;
   btn.setAttribute('aria-label', t);
 }
@@ -1663,7 +1663,7 @@ function _buildBnDensityButton() {
     const next = BN_DENSITY_LEVELS[(i + 1) % BN_DENSITY_LEVELS.length];
     const saved = typeof window.setBnExplainDensity === 'function' ? window.setBnExplainDensity(next.id) : next.id;
     _paintBnDensityButton(btn, saved);
-    try { displayToastNotification('Bengali explanations: ' + next.label); } catch (_) {}
+    try { displayToastNotification('বাংলা ব্যাখ্যা: ' + next.label); } catch (_) {}
   });
   return btn;
 }
@@ -2019,7 +2019,7 @@ const PaperlyMenuPrefs = (function () {
       .sort((a, b) => (a.def.category === 'intent' ? 0 : 1) - (b.def.category === 'intent' ? 0 : 1))
       .forEach(({ x, def }) => {
         let cmd = resolveCreateOrAddCommand(def);
-        if (cmd.id === 'create_pdf' && S.creationMode === 'slides') cmd = Object.assign({}, cmd, { label: 'Create Slides', icon: 'slides' });
+        if (cmd.id === 'create_pdf' && S.creationMode === 'slides') cmd = Object.assign({}, cmd, { label: 'স্লাইড তৈরি করো', icon: 'slides' });
         if (cmd.hasParam) return;
         if (getAtCommandDisabledReason(cmd)) return;        // e.g. Edit with no document yet
         attemptAddAtCommand(cmd, x.param, { silentParent: true });

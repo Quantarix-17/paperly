@@ -116,7 +116,7 @@ const AIQuote = (() => {
 
   // একই element-এ দ্রুত বারবার খুললে পুরোনো (দেরিতে আসা) উত্তর যেন নতুনটাকে ঢেকে না দেয়
   const _tokens = new WeakMap();
-  async function mount(el, { loadingText = '✨ Writing a fresh quote for you…' } = {}) {
+  async function mount(el, { loadingText = '✨ তোমার জন্য নতুন একটা উক্তি লিখছি…' } = {}) {
     if (!el) return;
     const token = Symbol('quote');
     _tokens.set(el, token);

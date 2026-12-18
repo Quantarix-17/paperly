@@ -105,7 +105,7 @@
     var togglePhotocopyMode = function() {
         var isPhoto = document.body.classList.toggle('photocopy-mode');
         var label = document.getElementById('mode-toggle-label');
-        if (label) label.textContent = isPhoto ? 'B&W' : 'Color';
+        if (label) label.textContent = isPhoto ? 'রঙিন' : 'সাদা-কালো';
     };
 
     var setMobileView = function(view) {
@@ -431,11 +431,11 @@
   </style>
 </head>
 <body>
-  <div id="paperly-gate" role="dialog" aria-modal="true" aria-label="Sign in">
+  <div id="paperly-gate" role="dialog" aria-modal="true" aria-label="লগইন">
     <div class="pg-card">
       <img class="pg-logo" src="icons/tamim.png" alt="">
       <h1>Paper<span class="brand-l">L</span>y</h1>
-      <div id="pg-body"><div class="pg-spin"></div><p class="pg-muted">Loading…</p></div>
+      <div id="pg-body"><div class="pg-spin"></div><p class="pg-muted">লোড হচ্ছে…</p></div>
     </div>
   </div>
   <div id="pdf-print-stage"></div>
@@ -443,7 +443,7 @@
   <!-- TOP NAV -->
   <div id="topbar">
     <div class="logo">
-      <button type="button" id="paperly-avatar-btn" class="logo-img" aria-label="Account and history" title="History &amp; account">
+      <button type="button" id="paperly-avatar-btn" class="logo-img" aria-label="অ্যাকাউন্ট ও আগের কাজ" title="আগের কাজ ও অ্যাকাউন্ট">
         <span class="pa-face"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="currentColor"/><path d="M4 20c1.2-4 4.2-6 8-6s6.8 2 8 6z" fill="currentColor"/></svg></span><span class="pa-dot"></span>
       </button>
       <span class="logo-text">Paperly</span>
@@ -452,16 +452,16 @@
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 12h8M12 8v8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         </span>
         <select id="active-model-select" onchange="setActiveAIModel(this.value)">
-          <option value="">No model added</option>
+          <option value="">কোনো model যোগ করা হয়নি</option>
         </select>
       </div>
-      <div id="creation-mode-bar" style="display:none" title="Choose what 'New document' creates">
+      <div id="creation-mode-bar" style="display:none" title="‘নতুন’ চাপলে কী তৈরি হবে, বেছে নাও">
         <span class="ui-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20H6z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14.5 3.5V7H18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
         </span>
-        <select id="creation-mode-select" onchange="setCreationMode(this.value)" aria-label="Choose what New document creates">
-          <option value="pdf">PDF / Doc</option>
-          <option value="slides">Slide Deck</option>
+        <select id="creation-mode-select" onchange="setCreationMode(this.value)" aria-label="নতুন চাপলে কী তৈরি হবে, বেছে নাও">
+          <option value="pdf">PDF / ডকুমেন্ট</option>
+          <option value="slides">স্লাইড</option>
         </select>
       </div>
     </div>
@@ -472,62 +472,62 @@
       <button type="button" data-mode="slides" onclick="paperlySetMode('slides')"
         style="border:0;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer;background:transparent;color:inherit">স্লাইড</button>
     </div>
-    <button type="button" class="topbar-btn" id="paperly-theme-btn" title="Theme" aria-label="Theme"
+    <button type="button" class="topbar-btn" id="paperly-theme-btn" title="থিম" aria-label="থিম"
       onclick="paperlyThemePicker()" style="display:inline-flex;align-items:center;gap:7px;padding:6px 10px">
       <span id="paperly-theme-swatch" class="at-format-swatch default" style="width:24px;height:24px;border-radius:50%;display:inline-block;border:1px solid var(--line,#e5e7eb)"></span>
     </button>
     <div class="spacer"></div>
 
     <button class="topbar-fab-btn" id="topbar-new-fab-btn" onclick="startNewProject()" aria-label="নতুন" title="নতুন">+</button>
-    <button class="topbar-btn" id="paperly-share-btn" type="button" onclick="paperlyShareFile(this)" title="Share করো" style="display:none">Share করো</button>
+    <button class="topbar-btn" id="paperly-share-btn" type="button" onclick="paperlyShareFile(this)" title="শেয়ার করো" style="display:none">শেয়ার করো</button>
     <button class="topbar-btn btn-primary" id="paperly-download-btn" type="button" onclick="toggleExportMenu(event)" title="Download">↓ Download</button>
-    <button class="topbar-btn" id="topbar-more-btn" type="button" aria-label="More options" aria-haspopup="menu" aria-expanded="false">⋮</button>
+    <button class="topbar-btn" id="topbar-more-btn" type="button" aria-label="আরো অপশন" aria-haspopup="menu" aria-expanded="false">⋮</button>
 
     <div id="topbar-actions" role="menu">
-      <button class="mode-toggle-btn" id="mode-toggle-btn" type="button" onclick="togglePhotocopyMode()" aria-label="Toggle monochrome color mode" title="Toggle Color / Monochrome">
+      <button class="mode-toggle-btn" id="mode-toggle-btn" type="button" onclick="togglePhotocopyMode()" aria-label="রঙিন নাকি সাদা-কালো, বদলাও" title="রঙিন / সাদা-কালো বদলাও">
         <span id="mode-toggle-icon" class="ui-icon" aria-hidden="true"></span>
-        <span id="mode-toggle-label" class="mode-label">Color</span>
+        <span id="mode-toggle-label" class="mode-label">সাদা-কালো</span>
       </button>
       <button class="topbar-btn" onclick="openAIModelsModal()">
         <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v7A2.5 2.5 0 0 1 17.5 15H11l-4.5 4v-4.6A2.5 2.5 0 0 1 4 12.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>সেটিংস
       </button>
       <button class="topbar-btn" onclick="startNewProject()">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3V20H6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14.5 3.5V7H18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>New
+        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3V20H6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14.5 3.5V7H18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>নতুন
       </button>
       <button class="topbar-btn" id="topbar-export-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu-panel" onclick="toggleExportMenu(event)">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M12 15l-4-4M12 15l4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17.5v2.5h14v-2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>Export<svg class="export-caret" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M12 15l-4-4M12 15l4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17.5v2.5h14v-2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>ফাইল নামাও<svg class="export-caret" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div id="export-legacy-buttons" hidden aria-hidden="true" style="display:none">
       <button class="topbar-btn" onclick="saveProjectFile()">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 4v5h8V4M8 16h8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>Save
+        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 4v5h8V4M8 16h8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>সেভ করো
       </button>
       <button class="topbar-btn btn-primary" id="topbar-word-btn" onclick="exportToWordDocument(this)">
         <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3V20H6z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14.5 3.5V7H18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span>Word
       </button>
-      <button class="topbar-btn btn-accent" id="topbar-truepdf-btn" onclick="exportToHighQualityPDF(this)" title="Export to PDF (slow): vector PDF built in the browser, one click, no print dialog">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3V20H6z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14.5 3.5V7H18M8 16h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span>PDF (slow)
+      <button class="topbar-btn btn-accent" id="topbar-truepdf-btn" onclick="exportToHighQualityPDF(this)" title="PDF নামাও (ধীরে): browser-এই vector PDF তৈরি হবে, এক চাপেই, print-এর ঝামেলা নেই">
+        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3V20H6z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14.5 3.5V7H18M8 16h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span>PDF (ধীরে)
       </button>
-      <button class="topbar-btn btn-accent" id="topbar-pdf-fast-btn" onclick="exportToPDFFast(this)" title="Export to PDF (fast): uses the browser print engine (Save as PDF)">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3V20H6z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14.5 3.5V7H18M8 16h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span>PDF (fast)
+      <button class="topbar-btn btn-accent" id="topbar-pdf-fast-btn" onclick="exportToPDFFast(this)" title="PDF নামাও (দ্রুত): browser-এর print দিয়ে (Save as PDF)">
+        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3V20H6z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14.5 3.5V7H18M8 16h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span>PDF (দ্রুত)
       </button>
-      <button class="topbar-btn" id="export-pptx-btn" onclick="exportSlideDeckToPptx()" title="Download the slide deck as a PowerPoint file">
+      <button class="topbar-btn" id="export-pptx-btn" onclick="exportSlideDeckToPptx()" title="স্লাইডগুলো PowerPoint ফাইল হিসেবে নামাও">
         <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M12 15l-4-4M12 15l4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17.5v2.5h14v-2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>PowerPoint
       </button>
-      <button class="topbar-btn" id="export-slides-pdf-btn" onclick="exportSlideDeckToPdf(this)" title="Download the slide deck as a true PDF at its own slide size (not A4)">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20.5h8M12 18v2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.5 10v4M9.5 10h1.4a1.6 1.6 0 0 1 0 3.2H9.5M13.5 10v4M15.5 10v4h1.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>True PDF
+      <button class="topbar-btn" id="export-slides-pdf-btn" onclick="exportSlideDeckToPdf(this)" title="স্লাইডগুলো আসল PDF হিসেবে নামাও, স্লাইডের নিজের মাপে (A4 নয়)">
+        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20.5h8M12 18v2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.5 10v4M9.5 10h1.4a1.6 1.6 0 0 1 0 3.2H9.5M13.5 10v4M15.5 10v4h1.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>আসল PDF
       </button>
       <button class="topbar-btn" id="topbar-imagepdf-btn" onclick="exportToImagePDF(this)">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="10" r="1.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m6.5 17 4-4 2.5 2.5 2-2 2.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>Image PDF
+        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="10" r="1.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m6.5 17 4-4 2.5 2.5 2-2 2.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>ছবির PDF
       </button>
       </div>
       <button class="topbar-btn" onclick="document.getElementById('project-load-input').click()">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h6l2 2h8v9a2 2 0 0 1-2 2H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>Load
+        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h6l2 2h8v9a2 2 0 0 1-2 2H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>ফাইল খোলো
       </button>
-      <button class="topbar-btn" id="view-slides-btn" onclick="viewSlideDeck()" title="View the generated slide deck">
-        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20.5h8M12 17v3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>Slides
+      <button class="topbar-btn" id="view-slides-btn" onclick="viewSlideDeck()" title="তৈরি স্লাইডগুলো দেখো">
+        <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20.5h8M12 17v3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>স্লাইড
       </button>
       <button class="topbar-btn" id="theme-toggle-btn" onclick="toggleDarkMode()">
-        <span id="theme-toggle-icon" class="ui-icon" aria-hidden="true"></span>Theme
+        <span id="theme-toggle-icon" class="ui-icon" aria-hidden="true"></span>থিম
       </button>
     </div>
   </div>
@@ -536,7 +536,7 @@
 
   <div id="mobile-nav-bar">
     <button class="mobile-nav-btn active" id="mob-btn-chat" onclick="setMobileView('chat')">চ্যাট</button>
-    <button class="mobile-nav-btn mobile-nav-more-btn" id="mob-btn-more" type="button" aria-label="More options" onclick="toggleTopbarMenu()" title="More options">⋯</button>
+    <button class="mobile-nav-btn mobile-nav-more-btn" id="mob-btn-more" type="button" aria-label="আরো অপশন" onclick="toggleTopbarMenu()" title="আরো অপশন">⋯</button>
     <button class="mobile-nav-btn" id="mob-btn-editor" onclick="setMobileView('editor')">লেখা</button>
   </div>
 
@@ -561,8 +561,8 @@
       <div id="attachment-bar"></div>
       <div id="at-command-chips"></div>
       <div id="at-command-menu-backdrop" onclick="closeAtCommandMenu()"></div>
-      <div id="at-command-menu" role="listbox" aria-label="Select AI intent command">
-        <button id="at-command-menu-close" onclick="closeAtCommandMenu()" aria-label="Close menu"></button>
+      <div id="at-command-menu" role="listbox" aria-label="কী করতে চাও, বেছে নাও">
+        <button id="at-command-menu-close" onclick="closeAtCommandMenu()" aria-label="মেনু বন্ধ করো"></button>
       </div>
       <div id="paperly-quick-actions" style="display:none">
         <button type="button" class="topbar-btn" onclick="if(window.PaperlySkills)PaperlySkills.open()">Skill</button>
@@ -570,17 +570,17 @@
         <button type="button" class="topbar-btn" onclick="paperlyQuickCopy('copy_refine')">Copy &amp; Refine</button>
       </div>
       <form id="chat-form" action="javascript:void(0);" onsubmit="handleChatFormSubmit(event)" novalidate>
-        <label class="icon-btn" for="file-upload-input" id="file-attach-btn" style="display:none" title="Attach files" aria-label="Attach files">
+        <label class="icon-btn" for="file-upload-input" id="file-attach-btn" style="display:none" title="ফাইল যোগ করো" aria-label="ফাইল যোগ করো">
           <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6.5 3.5h8l3 3V20H6.5z"/>
             <path d="M14 3.5V7h3.5M9 11h5.5M9 14.5h5.5M9 18h3.5"/>
           </svg>
         </label>
-        <button type="button" class="icon-btn" id="at-command-btn" style="display:none" title="Select intent" aria-label="Select intent" onclick="toggleAtCommandMenu()">@</button>
+        <button type="button" class="icon-btn" id="at-command-btn" style="display:none" title="কী করতে চাও, বেছে নাও" aria-label="কী করতে চাও, বেছে নাও" onclick="toggleAtCommandMenu()">@</button>
         <button type="button" class="icon-btn" id="paperly-plus-btn" title="যোগ করো" aria-label="যোগ করো"
           onclick="paperlyPlusMenu()" style="font-size:1.35rem;line-height:1">+</button>
-        <textarea id="chat-input-textarea" aria-label="Ask Paperly" rows="1" placeholder="Ask Paperly…" oninput="handleChatInputChanged(this, event)" onkeydown="handleChatKeyPress(event)"></textarea>
-        <button type="submit" class="icon-btn primary" id="send-message-btn" title="Send message" aria-label="Send message"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <textarea id="chat-input-textarea" aria-label="Paperly-কে জিজ্ঞেস করো" rows="1" placeholder="Paperly-কে জিজ্ঞেস করো…" oninput="handleChatInputChanged(this, event)" onkeydown="handleChatKeyPress(event)"></textarea>
+        <button type="submit" class="icon-btn primary" id="send-message-btn" title="পাঠাও" aria-label="পাঠাও"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </form>
     </div>
 
@@ -596,11 +596,11 @@
 
       <div id="editor-toolbar">
         <div class="tool-group">
-          <button class="tool-btn" onclick="HISTORY.undo()" title="Undo">↩</button>
-          <button class="tool-btn" onclick="HISTORY.redo()" title="Redo">↪</button>
-          <button class="tool-btn" onclick="executeEditorCommand('removeFormat')"></button>
-          <button class="tool-btn" data-paginate-btn onclick="paginateDocumentProgressive()" title="Click again to compact and polish the layout further">সাজাও</button>
-          <button class="tool-btn" id="paginate-reset-btn" data-paginate-reset onclick="resetPaginateCompact()" title="Reset to normal spacing">↺</button>
+          <button class="tool-btn" onclick="HISTORY.undo()" title="আগের অবস্থায় ফেরো" aria-label="আগের অবস্থায় ফেরো">↩</button>
+          <button class="tool-btn" onclick="HISTORY.redo()" title="আবার করো" aria-label="আবার করো">↪</button>
+          <button class="tool-btn" onclick="executeEditorCommand('removeFormat')" title="ফরম্যাট মুছো" aria-label="ফরম্যাট মুছো"></button>
+          <button class="tool-btn" data-paginate-btn onclick="paginateDocumentProgressive()" title="আবার চাপ দিলে আরো ঘন করে সুন্দরভাবে সাজাবে">সাজাও</button>
+          <button class="tool-btn" id="paginate-reset-btn" data-paginate-reset onclick="resetPaginateCompact()" title="সাধারণ ফাঁকে ফিরিয়ে নাও" aria-label="সাধারণ ফাঁকে ফিরিয়ে নাও">↺</button>
         </div>
         <div class="tool-group">
           <button class="tool-btn" onclick="addPageAfterCurrent()">পৃষ্ঠা যোগ</button>
@@ -614,27 +614,27 @@
             <option value="Georgia">Georgia</option>
           </select>
           <select class="tool-select" onchange="executeEditorCommand('fontSize', this.value)">
-            <option value="3">Normal</option>
-            <option value="1">Small</option>
-            <option value="4">Large</option>
-            <option value="5">Heading 2</option>
-            <option value="6">Heading 1</option>
+            <option value="3">সাধারণ</option>
+            <option value="1">ছোট</option>
+            <option value="4">বড়</option>
+            <option value="5">শিরোনাম ২</option>
+            <option value="6">শিরোনাম ১</option>
           </select>
-          <button class="tool-btn" onclick="decreaseSelectedFontSize()" title="Decrease font size (click repeatedly to keep shrinking)">A−</button>
-          <button class="tool-btn" onclick="increaseSelectedFontSize()" title="Increase font size (click repeatedly to keep growing)">A+</button>
+          <button class="tool-btn" onclick="decreaseSelectedFontSize()" title="লেখা ছোট করো (বারবার চাপ দিলে আরো ছোট হবে)">A−</button>
+          <button class="tool-btn" onclick="increaseSelectedFontSize()" title="লেখা বড় করো (বারবার চাপ দিলে আরো বড় হবে)">A+</button>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" id="btn-bold" onclick="executeEditorCommand('bold')"><b>B</b></button>
-          <button class="tool-btn" id="btn-italic" onclick="executeEditorCommand('italic')"><i>I</i></button>
-          <button class="tool-btn" id="btn-underline" onclick="executeEditorCommand('underline')"><u>U</u></button>
-          <div class="color-btn-container" title="Text Color"><span>A</span><input type="color" onmousedown="saveEditorSelectionForColorPicker()" onchange="applyColorCommand('foreColor', this.value)"></div>
-          <div class="color-btn-container" title="Highlight Color" style="background:#fef08a;"><span></span><input type="color" value="#ffff00" onmousedown="saveEditorSelectionForColorPicker()" onchange="applyColorCommand('hiliteColor', this.value)"></div>
+          <button class="tool-btn" id="btn-bold" onclick="executeEditorCommand('bold')" title="মোটা" aria-label="মোটা"><b>B</b></button>
+          <button class="tool-btn" id="btn-italic" onclick="executeEditorCommand('italic')" title="বাঁকা" aria-label="বাঁকা"><i>I</i></button>
+          <button class="tool-btn" id="btn-underline" onclick="executeEditorCommand('underline')" title="নিচে দাগ" aria-label="নিচে দাগ"><u>U</u></button>
+          <div class="color-btn-container" title="লেখার রঙ"><span>A</span><input type="color" onmousedown="saveEditorSelectionForColorPicker()" onchange="applyColorCommand('foreColor', this.value)"></div>
+          <div class="color-btn-container" title="হাইলাইটের রঙ" style="background:#fef08a;"><span></span><input type="color" value="#ffff00" onmousedown="saveEditorSelectionForColorPicker()" onchange="applyColorCommand('hiliteColor', this.value)"></div>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" id="btn-justifyLeft" onclick="executeEditorCommand('justifyLeft')">⫷</button>
-          <button class="tool-btn" id="btn-justifyCenter" onclick="executeEditorCommand('justifyCenter')">≡</button>
-          <button class="tool-btn" id="btn-justifyRight" onclick="executeEditorCommand('justifyRight')">⫸</button>
-          <button class="tool-btn" id="btn-justifyFull" onclick="executeEditorCommand('justifyFull')">▤</button>
+          <button class="tool-btn" id="btn-justifyLeft" onclick="executeEditorCommand('justifyLeft')" title="বাঁয়ে সাজাও" aria-label="বাঁয়ে সাজাও">⫷</button>
+          <button class="tool-btn" id="btn-justifyCenter" onclick="executeEditorCommand('justifyCenter')" title="মাঝখানে সাজাও" aria-label="মাঝখানে সাজাও">≡</button>
+          <button class="tool-btn" id="btn-justifyRight" onclick="executeEditorCommand('justifyRight')" title="ডানে সাজাও" aria-label="ডানে সাজাও">⫸</button>
+          <button class="tool-btn" id="btn-justifyFull" onclick="executeEditorCommand('justifyFull')" title="দুই পাশ মিলিয়ে সাজাও" aria-label="দুই পাশ মিলিয়ে সাজাও">▤</button>
         </div>
         <div class="tool-group">
           <button class="tool-btn" onclick="executeEditorCommand('insertUnorderedList')">• তালিকা</button>
@@ -643,7 +643,7 @@
       </div>
 
       <div id="preview-content-area">
-        <button class="mobile-back-to-chat-btn" id="mobile-back-to-chat-btn" type="button" onclick="setMobileView('chat')">← AI Chat</button>
+        <button class="mobile-back-to-chat-btn" id="mobile-back-to-chat-btn" type="button" onclick="setMobileView('chat')">← চ্যাট</button>
         <div id="document-view-container">
           <div class="doc-page-canvas" contenteditable="true" spellcheck="false" oninput="handleCanvasInput(event)" onkeydown="handlePageKeydown(event)">
             <div style="min-height:900px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:'Times New Roman',Georgia,serif;color:#111827;">
@@ -663,14 +663,14 @@
               <div id="pdf-preview-loading-status" class="pdf-preview-loading-status">পৃষ্ঠা সাজানো হচ্ছে…</div>
             </div>
           </div>
-          <iframe id="pdf-iframe" title="PDF Live Preview" loading="eager"></iframe>
+          <iframe id="pdf-iframe" title="PDF প্রিভিউ" loading="eager"></iframe>
         </div>
         <div id="slide-view-container">
           <div class="slide-empty-state">
             <div class="slide-empty-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M8 20.5h8M12 17v3.5"/></svg>
             </div>
-            <p>No slide deck yet. Use <b>@Create Slides</b> in the chat to generate one.</p>
+            <p>এখনো স্লাইড তৈরি হয়নি। চ্যাটে <b>@স্লাইড তৈরি করো</b> বেছে নিয়ে বানাও।</p>
           </div>
         </div>
       </div>
@@ -688,7 +688,7 @@
           <span class="progress-ring-icon" id="progress-ring-icon" aria-hidden="true"></span>
         </div>
         <div class="progress-title-group">
-          <h3 id="progress-overlay-title">Working...</h3>
+          <h3 id="progress-overlay-title">কাজ চলছে…</h3>
           <p id="progress-overlay-subtitle"></p>
           <div class="progress-stats-row">
             <span id="progress-model-badge"></span>
@@ -698,27 +698,27 @@
       </div>
 
       <div class="progress-live-preview-wrap" id="progress-live-preview-wrap">
-        <div class="preview-label"><span>File Processing</span></div>
+        <div class="preview-label"><span>ফাইল তৈরি হচ্ছে</span></div>
         <div id="progress-live-preview-scroll" class="progress-live-preview-scroll"></div>
       </div>
 
       <div class="progress-quote-container">
         <div id="progress-quote-text">
           <span class="quote-mark">“</span>
-          <span id="progress-quote-content">Loading wisdom...</span>
+          <span id="progress-quote-content">উক্তি আসছে…</span>
           <span class="quote-mark">”</span>
           <span class="quote-attribution" id="progress-quote-attribution">— AI</span>
         </div>
       </div>
 
       <div id="progress-steps" class="progress-steps" aria-hidden="true">
-        <span data-step="1"><span class="step-icon"></span> Plan</span>
+        <span data-step="1"><span class="step-icon"></span> পরিকল্পনা</span>
         <i></i>
-        <span data-step="2"><span class="step-icon"></span> Write</span>
+        <span data-step="2"><span class="step-icon"></span> লেখা</span>
         <i></i>
-        <span data-step="3"><span class="step-icon"></span> Render</span>
+        <span data-step="3"><span class="step-icon"></span> সাজানো</span>
         <i></i>
-        <span data-step="4"><span class="step-icon"></span> Finish</span>
+        <span data-step="4"><span class="step-icon"></span> শেষ</span>
       </div>
 
       <div class="progress-bar-track">
@@ -730,12 +730,12 @@
       </div>
 
       <div class="progress-action-row">
-        <button class="cancel-btn" id="cancel-processing-btn" onclick="requestCancelProcessing()">Cancel</button>
+        <button class="cancel-btn" id="cancel-processing-btn" onclick="requestCancelProcessing()">বাতিল করো</button>
       </div>
     </div>
   </div>
 
-  <div id="toast-notification">Notification</div>
+  <div id="toast-notification">বিজ্ঞপ্তি</div>
 
   <input type="file" id="file-upload-input" accept=".pdf,.txt,.docx,.png,.jpg,.jpeg,.webp,.bmp" multiple onchange="handleFileUploads(this.files)" class="visually-hidden-input">
   <input type="file" id="project-load-input" accept=".aipdf" onchange="loadProjectFromFile(this.files)" style="display:none;">
@@ -743,26 +743,26 @@
   <!-- ===== PAGE RANGE MODAL ===== -->
   <div id="page-range-modal" style="display:none; position:fixed; inset:0; background:var(--modal-scrim, rgba(60,64,82,0.28)); -webkit-backdrop-filter:var(--modal-blur, blur(20px)); backdrop-filter:var(--modal-blur, blur(20px)); z-index:10000; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">
     <div class="modal-card" style="background:var(--glass-bg-strong); -webkit-backdrop-filter:blur(32px) saturate(160%); backdrop-filter:blur(32px) saturate(160%); padding:28px 30px 24px; border-radius:26px; max-width:400px; width:100%; box-shadow:var(--glass-shadow); box-sizing:border-box; border:1px solid var(--glass-border);">
-      <h3 style="margin-bottom:4px; font-family:var(--font-display); font-size:1.1rem;">Select Page Range</h3>
-      <p class="modal-desc" style="color:var(--text-secondary); font-size:0.82rem; margin-bottom:8px; line-height:1.5;">Enter start and end page numbers (1‑based).</p>
-      <span id="page-range-total-badge" class="total-pages-badge" style="font-size:0.7rem; font-weight:700; color:var(--text-primary); background:rgba(var(--ink-rgb),.10); padding:2px 12px; border-radius:var(--radius-pill); display:inline-block; margin-bottom:10px;">Total: 0 pages</span>
+      <h3 style="margin-bottom:4px; font-family:var(--font-display); font-size:1.1rem;">কোন পৃষ্ঠা থেকে কোন পৃষ্ঠা?</h3>
+      <p class="modal-desc" style="color:var(--text-secondary); font-size:0.82rem; margin-bottom:8px; line-height:1.5;">শুরুর আর শেষের পৃষ্ঠার নম্বর দাও (১ থেকে গোনা)।</p>
+      <span id="page-range-total-badge" class="total-pages-badge" style="font-size:0.7rem; font-weight:700; color:var(--text-primary); background:rgba(var(--ink-rgb),.10); padding:2px 12px; border-radius:var(--radius-pill); display:inline-block; margin-bottom:10px;">মোট: 0 পৃষ্ঠা</span>
       
       <div class="range-inputs" style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
         <input type="number" id="range-start" min="1" value="1" style="flex:1; padding:8px 10px; border:1.5px solid var(--glass-border); border-radius:var(--radius-sm); background:rgba(var(--ink-rgb),.05); color:var(--text-primary); font-size:0.95rem; box-sizing:border-box; min-width:0;">
-        <span style="flex:0 0 auto; color:var(--text-secondary);">to</span>
+        <span style="flex:0 0 auto; color:var(--text-secondary);">থেকে</span>
         <input type="number" id="range-end" min="1" value="50" style="flex:1; padding:8px 10px; border:1.5px solid var(--glass-border); border-radius:var(--radius-sm); background:rgba(var(--ink-rgb),.05); color:var(--text-primary); font-size:0.95rem; box-sizing:border-box; min-width:0;">
       </div>
 
       <div class="range-presets" style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:14px;">
-        <button onclick="document.getElementById('range-start').value=1; document.getElementById('range-end').value=document.getElementById('page-range-modal').dataset.totalPages || 1;" style="padding:4px 12px; border:1px solid var(--border-color); background:var(--glass-bg-soft); color:var(--text-secondary); border-radius:var(--radius-pill); font-size:0.7rem; font-weight:600; cursor:pointer; transition:all 0.15s ease;">All</button>
-        <button onclick="document.getElementById('range-start').value=1; document.getElementById('range-end').value=Math.min(10, document.getElementById('page-range-modal').dataset.totalPages || 1);" style="padding:4px 12px; border:1px solid var(--border-color); background:var(--glass-bg-soft); color:var(--text-secondary); border-radius:var(--radius-pill); font-size:0.7rem; font-weight:600; cursor:pointer; transition:all 0.15s ease;">First 10</button>
-        <button onclick="var total=parseInt(document.getElementById('page-range-modal').dataset.totalPages)||1; var start=Math.max(1, total-9); document.getElementById('range-start').value=start; document.getElementById('range-end').value=total;" style="padding:4px 12px; border:1px solid var(--border-color); background:var(--glass-bg-soft); color:var(--text-secondary); border-radius:var(--radius-pill); font-size:0.7rem; font-weight:600; cursor:pointer; transition:all 0.15s ease;">Last 10</button>
-        <button onclick="document.getElementById('range-start').value=1; document.getElementById('range-end').value=document.getElementById('page-range-modal').dataset.totalPages || 1;" style="padding:4px 12px; border:1px solid var(--border-color); background:var(--glass-bg-soft); color:var(--text-secondary); border-radius:var(--radius-pill); font-size:0.7rem; font-weight:600; cursor:pointer; transition:all 0.15s ease;">Reset</button>
+        <button onclick="document.getElementById('range-start').value=1; document.getElementById('range-end').value=document.getElementById('page-range-modal').dataset.totalPages || 1;" style="padding:4px 12px; border:1px solid var(--border-color); background:var(--glass-bg-soft); color:var(--text-secondary); border-radius:var(--radius-pill); font-size:0.7rem; font-weight:600; cursor:pointer; transition:all 0.15s ease;">সবগুলো</button>
+        <button onclick="document.getElementById('range-start').value=1; document.getElementById('range-end').value=Math.min(10, document.getElementById('page-range-modal').dataset.totalPages || 1);" style="padding:4px 12px; border:1px solid var(--border-color); background:var(--glass-bg-soft); color:var(--text-secondary); border-radius:var(--radius-pill); font-size:0.7rem; font-weight:600; cursor:pointer; transition:all 0.15s ease;">প্রথম ১০টা</button>
+        <button onclick="var total=parseInt(document.getElementById('page-range-modal').dataset.totalPages)||1; var start=Math.max(1, total-9); document.getElementById('range-start').value=start; document.getElementById('range-end').value=total;" style="padding:4px 12px; border:1px solid var(--border-color); background:var(--glass-bg-soft); color:var(--text-secondary); border-radius:var(--radius-pill); font-size:0.7rem; font-weight:600; cursor:pointer; transition:all 0.15s ease;">শেষ ১০টা</button>
+        <button onclick="document.getElementById('range-start').value=1; document.getElementById('range-end').value=document.getElementById('page-range-modal').dataset.totalPages || 1;" style="padding:4px 12px; border:1px solid var(--border-color); background:var(--glass-bg-soft); color:var(--text-secondary); border-radius:var(--radius-pill); font-size:0.7rem; font-weight:600; cursor:pointer; transition:all 0.15s ease;">আবার শুরু</button>
       </div>
 
       <div class="modal-actions" style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
-        <button class="topbar-btn" onclick="closePageRangeModal()">Cancel</button>
-        <button class="topbar-btn btn-primary" onclick="confirmPageRange()">OK</button>
+        <button class="topbar-btn" onclick="closePageRangeModal()">বাতিল করো</button>
+        <button class="topbar-btn btn-primary" onclick="confirmPageRange()">ঠিক আছে</button>
       </div>
     </div>
   </div>
@@ -770,19 +770,19 @@
   <!-- ===== EDIT PAGE MODAL ===== -->
   <div id="edit-page-modal" style="display:none; position:fixed; inset:0; background:var(--modal-scrim, rgba(60,64,82,0.28)); -webkit-backdrop-filter:var(--modal-blur, blur(20px)); backdrop-filter:var(--modal-blur, blur(20px)); z-index:10000; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">
     <div class="modal-card" style="background:var(--glass-bg-strong); -webkit-backdrop-filter:blur(32px) saturate(160%); backdrop-filter:blur(32px) saturate(160%); padding:28px 30px 24px; border-radius:26px; max-width:440px; width:100%; box-shadow:var(--glass-shadow); box-sizing:border-box; border:1px solid var(--glass-border);">
-      <h3 style="margin-bottom:4px; font-family:var(--font-display); font-size:1.1rem;">Edit Page(s)</h3>
+      <h3 style="margin-bottom:4px; font-family:var(--font-display); font-size:1.1rem;">কোন পৃষ্ঠা ঠিক করবে?</h3>
       <p class="modal-desc" style="color:var(--text-secondary); font-size:0.82rem; margin-bottom:8px; line-height:1.5;">
-        Enter page numbers separated by spaces (e.g., <b>9 10 11</b>).
+        পৃষ্ঠার নম্বরগুলো ফাঁক দিয়ে লিখো (যেমন <b>9 10 11</b>)।
       </p>
-      <span id="edit-page-hint" class="page-hint" style="font-size:0.7rem; color:var(--text-secondary); background:rgba(var(--ink-rgb),.06); padding:4px 10px; border-radius:var(--radius-pill); display:inline-block; margin-bottom:10px;">Document has 0 pages</span>
+      <span id="edit-page-hint" class="page-hint" style="font-size:0.7rem; color:var(--text-secondary); background:rgba(var(--ink-rgb),.06); padding:4px 10px; border-radius:var(--radius-pill); display:inline-block; margin-bottom:10px;">এই ফাইলে 0 পৃষ্ঠা আছে</span>
 
-      <input type="text" id="edit-page-input" placeholder="e.g., 5 or 9 10 11" autocomplete="off" style="width:100%; padding:10px 12px; border:1.5px solid var(--glass-border); border-radius:var(--radius-sm); background:rgba(var(--ink-rgb),.05); color:var(--text-primary); font-size:0.95rem; box-sizing:border-box; transition:border 0.2s;">
+      <input type="text" id="edit-page-input" placeholder="যেমন 5 অথবা 9 10 11" autocomplete="off" style="width:100%; padding:10px 12px; border:1.5px solid var(--glass-border); border-radius:var(--radius-sm); background:rgba(var(--ink-rgb),.05); color:var(--text-primary); font-size:0.95rem; box-sizing:border-box; transition:border 0.2s;">
       
       <div id="edit-page-chips" class="chip-preview" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; min-height:28px;"></div>
 
       <div class="modal-actions" style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap;">
-        <button class="topbar-btn" onclick="closeEditPageModal()">Cancel</button>
-        <button class="topbar-btn btn-primary" onclick="confirmEditPages()">Edit</button>
+        <button class="topbar-btn" onclick="closeEditPageModal()">বাতিল করো</button>
+        <button class="topbar-btn btn-primary" onclick="confirmEditPages()">ঠিক করো</button>
       </div>
     </div>
   </div>
@@ -849,11 +849,11 @@
             <div style="font-size:.8rem;opacity:.75;margin:-4px 0 10px;">শুধু <b>API URL</b>-টাই দিতে হবে। Key, Model ID আর নাম না দিলেও চলবে — নিজের computer-এর server-এ (FreeLLMAPI, Ollama, LM Studio…) এগুলো লাগেই না।</div>
             <details style="margin-bottom:12px;">
               <summary style="cursor:pointer;font-size:.88rem;font-weight:600;">যেকোনো লেখা paste করো (curl, URL, JSON, .env, "url key model")</summary>
-              <textarea id="ai-model-paste-input" rows="4" placeholder="curl http://localhost:3001/v1/chat/completions -H 'Authorization: Bearer sk-...' -d '{&quot;model&quot;:&quot;auto&quot;}'&#10;or: http://localhost:3001&#10;or: base_url=...  api_key=...  model=..." style="width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid var(--glass-border);border-radius:var(--radius-sm);background:var(--bg-color);color:var(--text-primary);font-size:.85rem;font-family:monospace;margin-top:8px;"></textarea>
+              <textarea id="ai-model-paste-input" rows="4" placeholder="curl http://localhost:3001/v1/chat/completions -H 'Authorization: Bearer sk-...' -d '{&quot;model&quot;:&quot;auto&quot;}'&#10;অথবা: http://localhost:3001&#10;অথবা: base_url=...  api_key=...  model=..." style="width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid var(--glass-border);border-radius:var(--radius-sm);background:var(--bg-color);color:var(--text-primary);font-size:.85rem;font-family:monospace;margin-top:8px;"></textarea>
               <button type="button" class="topbar-btn" style="margin-top:6px;" onclick="handleSmartPasteModel()">এই লেখা থেকে form ভরো</button>
             </details>
             <div class="ai-model-form-grid">
-              <div class="ai-field ai-field-full"><label for="ai-model-url-input">API URL <span style="opacity:.6">(দিতেই হবে)</span></label><input type="text" id="ai-model-url-input" placeholder="https://api.openai.com/v1/chat/completions  or  http://localhost:3001"></div>
+              <div class="ai-field ai-field-full"><label for="ai-model-url-input">API URL <span style="opacity:.6">(দিতেই হবে)</span></label><input type="text" id="ai-model-url-input" placeholder="https://api.openai.com/v1/chat/completions  অথবা  http://localhost:3001"></div>
               <div class="ai-field ai-field-full"><label for="ai-model-key-input">API key <span style="opacity:.6">(না দিলেও চলবে — নিজের server হলে খালি রাখো)</span></label><input type="password" id="ai-model-key-input" placeholder="API key"></div>
               <div class="ai-field"><label for="ai-model-id-input">Model ID <span style="opacity:.6">(না দিলেও চলবে)</span></label><input type="text" id="ai-model-id-input" list="ai-model-id-list" placeholder="খালি রাখলে server ঠিক করবে"><datalist id="ai-model-id-list"></datalist></div>
               <div class="ai-field"><label for="ai-model-name-input">নাম <span style="opacity:.6">(না দিলেও চলবে)</span></label><input type="text" id="ai-model-name-input" placeholder="যেমন: আমার local router"></div>
@@ -870,7 +870,7 @@
               <div class="ai-field">
                 <label for="ai-model-auth-select">Key পাঠানোর নিয়ম</label>
                 <select id="ai-model-auth-select">
-                  <option value="auto" selected>নিজে বুঝে নেবে (Bearer ke; key না থাকলে কিছু পাঠাবে না)</option>
+                  <option value="auto" selected>নিজে বুঝে নেবে (Bearer দিয়ে; key না থাকলে কিছু পাঠাবে না)</option>
                   <option value="bearer">Authorization: Bearer</option>
                   <option value="x-api-key">x-api-key header</option>
                   <option value="api-key">api-key header (Azure)</option>
@@ -879,7 +879,7 @@
               </div>
             </div>
             <details style="margin-top:10px;">
-              <summary style="cursor:pointer;font-size:.85rem;">আরো option: বাড়তি header / বাড়তি body (JSON)</summary>
+              <summary style="cursor:pointer;font-size:.85rem;">আরো অপশন: বাড়তি header / বাড়তি body (JSON)</summary>
               <label for="ai-model-headers-input" style="display:block;font-size:.78rem;margin:8px 0 4px;">বাড়তি header</label>
               <textarea id="ai-model-headers-input" rows="2" placeholder='{"X-Custom-Header": "value"}' style="width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid var(--glass-border);border-radius:var(--radius-sm);background:var(--bg-color);color:var(--text-primary);font-size:.85rem;font-family:monospace;"></textarea>
               <label for="ai-model-body-input" style="display:block;font-size:.78rem;margin:8px 0 4px;">বাড়তি body field <span style="opacity:.6">(null দিলে ওই field বাদ যাবে, যেমন {"temperature": null})</span></label>
@@ -1002,13 +1002,13 @@
       function renderItems(p) {
         const docPdf = isShown('topbar-truepdf-btn');
         const defs = [
-          { id: 'paperly-share-btn', label: 'Share করো (Messenger / WhatsApp)' },
+          { id: 'paperly-share-btn', label: 'শেয়ার করো (Messenger / WhatsApp)' },
           { id: 'topbar-truepdf-btn', label: '↓ PDF Download' },
           { id: 'export-slides-pdf-btn', label: docPdf ? '↓ Slide PDF Download' : '↓ PDF Download' },
-          { id: 'topbar-word-btn', label: 'Word file (.docx)' },
+          { id: 'topbar-word-btn', label: 'Word ফাইল (.docx)' },
           { id: 'export-pptx-btn', label: 'PowerPoint (.pptx)' },
           { id: 'topbar-pdf-fast-btn', gate: 'topbar-truepdf-btn', label: 'PDF (দ্রুত, print দিয়ে)' },
-          { id: null, label: 'Project save (.aipdf)' }
+          { id: null, label: 'Project সেভ করো (.aipdf)' }
         ].filter(d => d.id === null || isShown(d.gate || d.id));
         p.innerHTML = '';
         defs.forEach(d => {

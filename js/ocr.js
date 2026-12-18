@@ -110,7 +110,7 @@ function _pgFileUpd(key, pct, phase, meta, state) { if (typeof ProgressUI !== 'u
 
 // ===== OCR WORKER MANAGEMENT =====
 async function createConfiguredOcrWorker() {
-  if (typeof Tesseract === 'undefined') throw new Error('OCR engine (Tesseract.js) is not loaded');
+  if (typeof Tesseract === 'undefined') throw new Error('OCR ইঞ্জিন (Tesseract.js) লোড হয়নি');
   const languageCandidates = [['eng', 'ben'], 'eng'];
   let lastError = null;
   for (const langs of languageCandidates) {
@@ -133,7 +133,7 @@ async function createConfiguredOcrWorker() {
       console.warn('Tesseract worker initialization failed for', langs, e);
     }
   }
-  throw new Error('OCR engine could not initialize' + (lastError?.message ? `: ${lastError.message}` : ''));
+  throw new Error('OCR ইঞ্জিন চালু করা যায়নি' + (lastError?.message ? `: ${lastError.message}` : ''));
 }
 
 async function ensureOcrWorkerPool(size) {
@@ -158,7 +158,7 @@ async function ensureOcrWorkerPool(size) {
         ocrWorkerPool.push({ worker: r.value, busy: false, dead: false, psm: null });
       }
       if (!ocrWorkerPool.some(s => s && !s.dead) && generation === ocrPoolGeneration) {
-        throw firstError || new Error('OCR engine could not initialize');
+        throw firstError || new Error('OCR ইঞ্জিন চালু করা যায়নি');
       }
     })();
     try {
@@ -168,18 +168,18 @@ async function ensureOcrWorkerPool(size) {
     }
     const after = ocrWorkerPool.filter(s => s && !s.dead);
     if (after.length) return after.slice(0, target);
-    if (_ocrCancelled()) throw new Error('OCR cancelled');
+    if (_ocrCancelled()) throw new Error('OCR বাতিল করা হয়েছে');
   }
 }
 
 async function acquireOcrSlot(maxWaitMs) {
   const deadline = Date.now() + (maxWaitMs || 180000);
   while (true) {
-    if (_ocrCancelled()) throw new Error('OCR cancelled');
+    if (_ocrCancelled()) throw new Error('OCR বাতিল করা হয়েছে');
     await ensureOcrWorkerPool(_ocrPoolTarget());
     const slot = ocrWorkerPool.find(s => s && !s.busy && !s.dead);
     if (slot) { slot.busy = true; return slot; }
-    if (Date.now() > deadline) throw new Error('Timed out waiting for a free OCR worker');
+    if (Date.now() > deadline) throw new Error('ফাঁকা OCR worker পেতে অনেক সময় লেগে গেছে');
     await _ocrSleep(20);
   }
 }
@@ -383,7 +383,7 @@ async function recognizeWithTimeout(worker, canvas, timeoutMs) {
     return await Promise.race([
       job,
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`OCR recognition timeout after ${Math.round(timeout / 1000)}s`)), timeout);
+        timer = setTimeout(() => reject(new Error(`OCR পড়তে ${Math.round(timeout / 1000)} সেকেন্ডের বেশি সময় লেগেছে`)), timeout);
       })
     ]);
   } finally {
@@ -397,7 +397,7 @@ function _ocrScaledTimeout(baseMs, canvas) {
 }
 
 async function _ocrRecognizeOnce(slot, canvas, psm, timeoutMs) {
-  if (!slot || slot.dead || !slot.worker) throw new Error('OCR worker unavailable');
+  if (!slot || slot.dead || !slot.worker) throw new Error('OCR worker পাওয়া যাচ্ছে না');
   await _ocrSetPsm(slot, psm);
   const { data } = await recognizeWithTimeout(slot.worker, canvas, timeoutMs);
   const text = (data && data.text) ? data.text.trim() : '';
@@ -677,7 +677,7 @@ async function recognizeImageWithOcr(imageSource, opts = {}) {
       return {
         text: '', confidence: 0, passes: attempts,
         lineCount: 0, skipped: true, reason: 'no_text',
-        skipReason: 'No readable text detected after bounded OCR attempts; region skipped.'
+        skipReason: 'অনেকবার চেষ্টা করেও পড়ার মতো লেখা পাওয়া যায়নি; এই অংশ বাদ দেওয়া হয়েছে।'
       };
     }
 
@@ -759,7 +759,7 @@ async function callGeminiVisionForOCR(cfg, base64Data, mimeType, promptText, sig
     let detail = '';
     try { const j = await response.json(); detail = j.error?.message || JSON.stringify(j); }
     catch (_) { try { detail = await response.text(); } catch (_2) {} }
-    throw new Error(`Gemini Vision OCR error (${response.status}): ${detail || 'no further details returned'}`);
+    throw new Error(`Gemini Vision OCR-এ সমস্যা (${response.status}): ${detail || 'আর কোনো বিবরণ পাওয়া যায়নি'}`);
   }
   const data = await response.json();
   const text = (data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '').trim();
@@ -800,7 +800,7 @@ async function callVisionModelForOCR(cfg, dataUrl, label, promptText, signal) {
   }];
 
   if (typeof callAIAPIRaw !== 'function') {
-    throw new Error('AI vision OCR model driver is unavailable because the raw AI caller is not loaded.');
+    throw new Error('AI vision OCR চালানো যাচ্ছে না, কারণ মূল AI caller লোড হয়নি।');
   }
 
   const result = await callAIAPIRaw(messages, {
@@ -848,7 +848,7 @@ async function _callVisionModelOnce(cfg, dataUrl, label, promptText, timeoutMs) 
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => {
       try { controller.abort(); } catch (_) {}
-      reject(new Error(`AI vision timed out after ${Math.round(timeoutMs / 1000)}s`));
+      reject(new Error(`AI vision-এ ${Math.round(timeoutMs / 1000)} সেকেন্ডের বেশি সময় লেগেছে`));
     }, timeoutMs);
   });
   const call = callVisionModelForOCR(cfg, dataUrl, label, promptText, controller.signal);
@@ -864,7 +864,7 @@ async function _runVisionPass(dataUrl, label, promptText) {
   if (_figCfg('VISION_FALLBACK_ENABLED', true) === false) return '';
   if (_visionBreakerActive()) return '';
   if (_visionBudget.calls >= _visionBudget.max) {
-    _pgScope(`Vision: budget reached (${_visionBudget.calls}/${_visionBudget.max})`);
+    _pgScope(`Vision: সীমা শেষ (${_visionBudget.calls}/${_visionBudget.max})`);
     return '';
   }
   _maybeSoftResetVisionFails();
@@ -880,7 +880,7 @@ async function _runVisionPass(dataUrl, label, promptText) {
   for (let i = 0; i < models.length; i++) {
     if (_ocrCancelled()) return '';
     if (_visionBudget.calls >= _visionBudget.max) {
-      _pgScope(`Vision: budget reached (${_visionBudget.calls}/${_visionBudget.max})`);
+      _pgScope(`Vision: সীমা শেষ (${_visionBudget.calls}/${_visionBudget.max})`);
       return '';
     }
     const cfg = models[i];
@@ -888,8 +888,8 @@ async function _runVisionPass(dataUrl, label, promptText) {
     _visionBudget.calls++;
 
     _pgModel(cfg);
-    _pgScope(`Vision: model ${i + 1}/${models.length} · call ${_visionBudget.calls}/${_visionBudget.max}${label ? ' · ' + label : ''}`);
-    _pgLabel(`AI vision reading${label ? ' ' + label : ''} (model ${i + 1}/${models.length})…`);
+    _pgScope(`Vision: model ${i + 1}/${models.length} · কল ${_visionBudget.calls}/${_visionBudget.max}${label ? ' · ' + label : ''}`);
+    _pgLabel(`AI vision দিয়ে পড়া হচ্ছে${label ? ' ' + label : ''} (model ${i + 1}/${models.length})…`);
 
     try {
       const text = await _callVisionModelOnce(cfg, dataUrl, label, promptText, timeoutMs);
@@ -908,7 +908,7 @@ async function _runVisionPass(dataUrl, label, promptText) {
     if (!_visionBreaker.notified) {
       _visionBreaker.notified = true;
       console.warn('AI vision: all models failed — skipping AI vision for the rest of this run.');
-      if (typeof displayToastNotification === 'function') displayToastNotification('⚠️ AI vision failed on every model — skipping it and moving on.');
+      if (typeof displayToastNotification === 'function') displayToastNotification('⚠️ সব model-এই AI vision কাজ করেনি — বাদ দিয়ে এগিয়ে যাচ্ছি।');
     }
   }
   return '';
@@ -926,7 +926,7 @@ async function runOcrOnImageFile(file) {
   const getDataUrl = () => dataUrlPromise || (dataUrlPromise = new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error('Could not read the image file'));
+    reader.onerror = () => reject(new Error('ছবির ফাইলটা পড়া যায়নি'));
     reader.readAsDataURL(file);
   }));
 
@@ -958,7 +958,7 @@ async function runOcrOnImageFile(file) {
     if (tok) return { text: tok, confidence: 0, skipped: false, keptAsImage: true, figureTokens: [tok] };
   }
 
-  _pgLabel(`Preparing "${file.name}"…`);
+  _pgLabel(`"${file.name}" তৈরি করা হচ্ছে…`);
 
   const objUrl = URL.createObjectURL(file);
   let canvas = null, cleanCanvas = null;
@@ -966,13 +966,13 @@ async function runOcrOnImageFile(file) {
     const img = await new Promise((resolve, reject) => {
       const image = new Image();
       image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error('Could not decode the image file'));
+      image.onerror = () => reject(new Error('ছবির ফাইলটা খোলা যায়নি'));
       image.src = objUrl;
     });
 
     const tallPolicy = _ocrTallPolicy();
     if (tallPolicy !== 'off' && !_ocrCancelled() && _ocrDetectMathLayout(img)) {
-      _pgLabel(`"${file.name}" has math structure — trying AI vision first…`);
+      _pgLabel(`"${file.name}"-এ গণিতের গঠন আছে — আগে AI vision দিয়ে চেষ্টা করছি…`);
       const tallUrl = await getDataUrl();
       const tallText = await runGeminiVisionOCRFromDataUrl(tallUrl, file.name);
       if (tallText) {
@@ -989,7 +989,7 @@ async function runOcrOnImageFile(file) {
     const scale = Math.min(3.2, Math.max(1, targetLongEdge / Math.max(1, longEdge)));
     canvas = createOcrCanvasFromImage(img, scale, 'base', 0);
 
-    _pgLabel(`Reading text from "${file.name}"…`);
+    _pgLabel(`"${file.name}" থেকে লেখা পড়া হচ্ছে…`);
     let result = await recognizeImageWithOcr(canvas);
 
     const isWeakOcrResult = (candidate) => {
@@ -1006,7 +1006,7 @@ async function runOcrOnImageFile(file) {
 
     if (hasText(result) && !_ocrCancelled() && !textSuspect.complex) {
       try {
-        _pgLabel(`"${file.name}": weak OCR, retrying on unprocessed image…`);
+        _pgLabel(`"${file.name}": OCR দুর্বল, আসল ছবিতে আবার চেষ্টা করছি…`);
         cleanCanvas = document.createElement('canvas');
         cleanCanvas.width = canvas.width;
         cleanCanvas.height = canvas.height;
@@ -1022,7 +1022,7 @@ async function runOcrOnImageFile(file) {
       }
     }
 
-    _pgLabel(`"${file.name}": local OCR unsure — trying AI vision…`);
+    _pgLabel(`"${file.name}": OCR নিশ্চিত না — AI vision দিয়ে চেষ্টা করছি…`);
     const dataUrl = await getDataUrl();
     const visionText = await runGeminiVisionOCRFromDataUrl(dataUrl, file.name);
     if (visionText) {
@@ -1038,12 +1038,12 @@ async function runOcrOnImageFile(file) {
 
     const veryWeak = !hasText(result) || (Number(result.confidence) || 0) < 30;
     if (veryWeak) {
-      _pgLabel(`"${file.name}": keeping as original image…`);
+      _pgLabel(`"${file.name}": আসল ছবি হিসেবেই রাখা হচ্ছে…`);
       const keptTok = await _keepImageFileAsImage(dataUrl);
       if (keptTok) return { text: keptTok, confidence: 0, skipped: false, keptAsImage: true, figureTokens: [keptTok] };
     }
     if (hasText(result)) return { ...result, needsVision: true, visionDataUrl: dataUrl };
-    throw new Error('This image could not be read or decoded.');
+    throw new Error('এই ছবিটা পড়া বা খোলা যায়নি।');
   } finally {
     try { URL.revokeObjectURL(objUrl); } catch (_) {}
     _ocrFreeCanvas(canvas);
@@ -1067,15 +1067,15 @@ async function runOCRWithAIFallback(file, options = {}) {
     // local OCR already gave up, we'd be doing exactly what the user asked
     // us NOT to do (calling vision on an image). Stop here instead.
     if (_ocrKeepImageOn()) {
-      throw new Error('Could not read this image file. AI vision is disabled in Settings (keep-image mode).');
+      throw new Error('এই ছবির ফাইলটা পড়া যায়নি। সেটিংসে AI vision বন্ধ করা আছে (ছবি হিসেবে রাখার মোড)।');
     }
     const dataUrl = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(new Error('Could not prepare the image for AI fallback.'));
+      reader.onerror = () => reject(new Error('AI দিয়ে পড়ার জন্য ছবিটা তৈরি করা যায়নি।'));
       reader.readAsDataURL(file);
     });
-    const text = await runGeminiVisionOCRFromDataUrl(dataUrl, file?.name || 'attachment');
+    const text = await runGeminiVisionOCRFromDataUrl(dataUrl, file?.name || 'সংযুক্ত ফাইল');
     if (text && String(text).trim()) {
       return {
         text: String(text).trim(),
@@ -1086,9 +1086,9 @@ async function runOCRWithAIFallback(file, options = {}) {
         visionDataUrl: dataUrl
       };
     }
-    throw new Error('OCR and AI fallback both failed to read this file.');
+    throw new Error('OCR আর AI, কোনোটাই এই ফাইলটা পড়তে পারেনি।');
   } catch (error) {
-    const message = error?.message || 'OCR could not read this file.';
+    const message = error?.message || 'OCR এই ফাইলটা পড়তে পারেনি।';
     throw new Error(message);
   }
 }
@@ -1110,14 +1110,14 @@ async function extractTextFromImageFilesWithOCR(files, options = {}) {
 
   if (!preservePreview && typeof ProgressUI !== 'undefined' && ProgressUI.clearPreview) ProgressUI.clearPreview();
   files.forEach((file, index) => {
-    _pgFileAdd(progressKeys[index], file.name, 'Queued', 'Waiting to start');
+    _pgFileAdd(progressKeys[index], file.name, 'অপেক্ষায়', 'শুরু হওয়ার অপেক্ষায়');
   });
 
-  _pgStage(`OCR reading ${files.length} image(s)`, 0, 95);
+  _pgStage(`OCR দিয়ে ${files.length}টি ছবি পড়া হচ্ছে`, 0, 95);
   if (typeof ProgressUI !== 'undefined' && ProgressUI.startStepEstimate) {
     ProgressUI.startStepEstimate(files.length);
   }
-  _pgLabel(`OCR reading ${files.length} image(s) — ${parallel} in parallel...`);
+  _pgLabel(`OCR দিয়ে ${files.length}টি ছবি পড়া হচ্ছে — একসাথে ${parallel}টি...`);
 
   async function worker() {
     while (true) {
@@ -1126,8 +1126,8 @@ async function extractTextFromImageFilesWithOCR(files, options = {}) {
       const { file, index, progressKey } = queue[itemIndex];
       try {
         _pgPage(index + 1, files.length);
-        _pgLabel(`Reading "${file.name}" (${index + 1}/${files.length})…`);
-        _pgFileUpd(progressKey, 8, 'Reading', 'Loading image and preparing OCR');
+        _pgLabel(`"${file.name}" পড়া হচ্ছে (${index + 1}/${files.length})…`);
+        _pgFileUpd(progressKey, 8, 'পড়া হচ্ছে', 'ছবি লোড করে OCR-এর জন্য তৈরি করা হচ্ছে');
 
         const ocrResult = await runOcrOnImageFile(file);
         results[index] = {
@@ -1145,29 +1145,29 @@ async function extractTextFromImageFilesWithOCR(files, options = {}) {
           error: null
         };
         if (ocrResult?.skipped && !String(ocrResult?.text || '').trim()) {
-          const skipMeta = ocrResult?.skipReason || 'No readable text detected; skipped this non-text region.';
-          _pgFileUpd(progressKey, 100, 'Skipped', skipMeta, 'fallback');
+          const skipMeta = ocrResult?.skipReason || 'পড়ার মতো লেখা পাওয়া যায়নি; লেখা ছাড়া এই অংশ বাদ দেওয়া হয়েছে।';
+          _pgFileUpd(progressKey, 100, 'বাদ দেওয়া হয়েছে', skipMeta, 'fallback');
         } else {
           const confidenceText = ocrResult?.keptAsImage
             ? (ocrResult?.source === 'keep-image'
-                ? 'Kept as image (per Settings)'
-                : 'Not readable as text — kept as original image')
+                ? 'ছবি হিসেবে রাখা হয়েছে (সেটিংস অনুযায়ী)'
+                : 'লেখা হিসেবে পড়া যায়নি — আসল ছবি হিসেবে রাখা হয়েছে')
             : ocrResult?.needsVision
-            ? 'OCR uncertain — image will be sent to AI vision when you ask a question'
-            : (typeof ocrResult?.confidence === 'number' ? `OCR confidence ${Math.round(ocrResult.confidence)}%` : 'OCR complete');
-          _pgFileUpd(progressKey, 100, 'Done', confidenceText, 'done');
+            ? 'OCR নিশ্চিত না — তুমি প্রশ্ন করলে ছবিটা AI vision-এ পাঠানো হবে'
+            : (typeof ocrResult?.confidence === 'number' ? `OCR নিশ্চয়তা ${Math.round(ocrResult.confidence)}%` : 'OCR হয়ে গেছে');
+          _pgFileUpd(progressKey, 100, 'হয়ে গেছে', confidenceText, 'done');
         }
       } catch (error) {
         console.warn(`OCR failed for image ${index + 1} (${file.name}):`, error);
         results[index] = { file, text: '', ai: false, confidence: 0, needsVision: true, error };
-        const message = ((error && error.message) || 'OCR failed').slice(0, 140);
-        _pgFileUpd(progressKey, 100, 'Failed', message, 'error');
+        const message = ((error && error.message) || 'OCR হয়নি').slice(0, 140);
+        _pgFileUpd(progressKey, 100, 'হয়নি', message, 'error');
       } finally {
         completed++;
         if (typeof ProgressUI !== 'undefined' && ProgressUI.reportStepComplete) {
           ProgressUI.reportStepComplete(completed);
         }
-        _pgLabel(`OCR: ${completed}/${files.length} files complete — remaining ${files.length - completed}`);
+        _pgLabel(`OCR: ${completed}/${files.length}টি ফাইল হয়ে গেছে — বাকি ${files.length - completed}টি`);
       }
     }
   }
@@ -1556,9 +1556,9 @@ async function _extractFiguresForTextPage(page, textContent, pageNum, fileTag, b
     if (!canvas) { outcomes.push(null); continue; }
     let o = { kind: 'image' };
     if (recreateFigures && (f.hasImage || _figCfg('FIGURE_CASCADE_VECTOR', false)) && !_ocrCancelled()) {
-      _pgScope(`Page ${pageNum} · Figure ${n + 1}/${figures.length}`);
-      _pgLabel(`Reading picture ${n + 1}/${figures.length} on page ${pageNum}…`);
-      o = await _readFigureRegion(canvas, `page ${pageNum} picture ${n + 1}`);
+      _pgScope(`পেজ ${pageNum} · ছবি ${n + 1}/${figures.length}`);
+      _pgLabel(`পেজ ${pageNum}-এর ${n + 1}/${figures.length} নম্বর ছবি পড়া হচ্ছে…`);
+      o = await _readFigureRegion(canvas, `পেজ ${pageNum} ছবি ${n + 1}`);
     }
     if (o.kind === 'text') budget.stats[o.source === 'vision' ? 'vision' : 'ocr']++;
     else { o.dataUrl = _encodeFigureCanvas(canvas, f); budget.stats.image++; }
@@ -1800,8 +1800,8 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
 
     if (typeof ProgressUI !== 'undefined') {
       ProgressUI.clearPreview();
-      _pgStage(`Reading pages ${start}–${end} of ${totalPages}`, 0, 20);
-      _pgLabel(`Reading pages ${start}–${end} of ${totalPages}...`);
+      _pgStage(`পেজ ${start}–${end} পড়া হচ্ছে (মোট ${totalPages} পেজ)`, 0, 20);
+      _pgLabel(`পেজ ${start}–${end} পড়া হচ্ছে (মোট ${totalPages} পেজ)...`);
     }
 
     const minTextLen = _ocrNum('OCR_MIN_TEXT_LEN_PER_PAGE', 30);
@@ -1837,8 +1837,8 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
 
     let avgConf = 0;
     if (needsOcr.length > 0 && !_ocrCancelled()) {
-      _pgStage(`OCR ${needsOcr.length} scanned page(s)`, 20, 80);
-      _pgLabel(`OCR reading ${needsOcr.length} scanned page(s)...`);
+      _pgStage(`OCR: স্ক্যান করা ${needsOcr.length}টি পেজ`, 20, 80);
+      _pgLabel(`OCR দিয়ে স্ক্যান করা ${needsOcr.length}টি পেজ পড়া হচ্ছে...`);
 
       const keepPageAsImage = async (page, pageNum) => {
         if (_keptPages.kept >= _keptPageMax) { _keptPages.dropped++; return ''; }
@@ -1851,14 +1851,14 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
 
       const processScannedPage = async ({ idx, pageNum, page }) => {
         if (_ocrCancelled()) {
-          return { idx, pageNum, text: '', confidence: 0, skipped: true, skipReason: 'Cancelled' };
+          return { idx, pageNum, text: '', confidence: 0, skipped: true, skipReason: 'বাতিল করা হয়েছে' };
         }
         // NEW SWITCH: keep-image mode (default ON) — skip OCR reading entirely,
         // just crop the scanned page and keep it as an image token.
         if (_ocrKeepImageOn()) {
           if (showPerPageProgress) {
             const pageKey = `scanned-p${pageNum}`;
-            _pgFileAdd(pageKey, `Page ${pageNum}`, 'Kept as image', 'Per Settings: OCR reading disabled');
+            _pgFileAdd(pageKey, `পেজ ${pageNum}`, 'ছবি হিসেবে রাখা হয়েছে', 'সেটিংস অনুযায়ী: OCR দিয়ে পড়া বন্ধ');
           }
           const tok = await keepPageAsImage(page, pageNum);
           return {
@@ -1866,21 +1866,21 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
             text: tok,
             confidence: 0,
             skipped: !tok,
-            skipReason: tok ? '' : 'Page could not be kept as image',
+            skipReason: tok ? '' : 'পেজটা ছবি হিসেবে রাখা যায়নি',
             keptAsImage: !!tok,
             source: 'keep-image'
           };
         }
         if (_scannedPolicy === 'image-only') {
           const tok = await keepPageAsImage(page, pageNum);
-          return { idx, pageNum, text: tok, confidence: 0, skipped: !tok, skipReason: tok ? '' : 'Not kept', keptAsImage: !!tok };
+          return { idx, pageNum, text: tok, confidence: 0, skipped: !tok, skipReason: tok ? '' : 'রাখা হয়নি', keptAsImage: !!tok };
         }
         let canvas = null;
         const pageKey = `scanned-p${pageNum}`;
 
         if (showPerPageProgress) {
-          _pgFileAdd(pageKey, `Page ${pageNum}`, 'Rendering', '');
-          _pgFileUpd(pageKey, 10, 'Rendering', 'Preparing image');
+          _pgFileAdd(pageKey, `পেজ ${pageNum}`, 'ছবি তৈরি হচ্ছে', '');
+          _pgFileUpd(pageKey, 10, 'ছবি তৈরি হচ্ছে', 'ছবি তৈরি করা হচ্ছে');
         }
 
         try {
@@ -1901,28 +1901,28 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
           await _ocrTick();
           preprocessCanvasForOcr(canvas);
 
-          if (showPerPageProgress) _pgFileUpd(pageKey, 30, 'Analyzing', 'Checking layout');
+          if (showPerPageProgress) _pgFileUpd(pageKey, 30, 'দেখা হচ্ছে', 'গঠন দেখা হচ্ছে');
 
           const _tallPolicy = _ocrTallPolicy();
           if (_tallPolicy !== 'off' && _ocrDetectMathLayout(canvas)) {
-            _pgLabel(`Page ${pageNum}: math structure detected — trying AI vision…`);
+            _pgLabel(`পেজ ${pageNum}: গণিতের গঠন পাওয়া গেছে — AI vision দিয়ে চেষ্টা করছি…`);
             const cleanTall = _figCfg('VISION_FALLBACK_ENABLED', true) === false ? null
               : await _renderPageDataUrl(page, _ocrNum('VISION_PAGE_LONG_EDGE', 2400), 0.9);
-            const tallText = cleanTall ? await runGeminiVisionOCRFromDataUrl(cleanTall.dataUrl, `page ${pageNum}`) : '';
+            const tallText = cleanTall ? await runGeminiVisionOCRFromDataUrl(cleanTall.dataUrl, `পেজ ${pageNum}`) : '';
             if (tallText) {
-              if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'Done', 'Read by AI vision', 'done');
+              if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'হয়ে গেছে', 'AI vision দিয়ে পড়া হয়েছে', 'done');
               return { idx, pageNum, text: tallText, confidence: 70, skipped: false, skipReason: '', passes: 0, lineCount: getOcrLineCount(tallText), source: 'gemini-vision' };
             }
             if (_tallPolicy === 'vision-then-image') {
               const tallTok = await keepPageAsImage(page, pageNum);
               if (tallTok) {
-                if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'Done', 'Kept as image', 'done');
+                if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'হয়ে গেছে', 'ছবি হিসেবে রাখা হয়েছে', 'done');
                 return { idx, pageNum, text: tallTok, confidence: 0, skipped: false, skipReason: '', keptAsImage: true };
               }
             }
           }
 
-          if (showPerPageProgress) _pgFileUpd(pageKey, 50, 'OCR', 'Reading text');
+          if (showPerPageProgress) _pgFileUpd(pageKey, 50, 'OCR', 'লেখা পড়া হচ্ছে');
           const result = await recognizeImageWithOcr(canvas);
           _ocrFreeCanvas(canvas); canvas = null;
 
@@ -1931,7 +1931,7 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
           const resultIsWeak = !resultText || ((Number(result?.confidence) || 0) < 50 && resultLines < 2);
           const _suspect = _ocrTallPolicy() !== 'off' ? _ocrTextLooksComplexMath(resultText) : { complex: false, reasons: [] };
           if (resultText && !resultIsWeak && !_suspect.complex) {
-            if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'Done', `Conf ${Math.round(result.confidence || 0)}%`, 'done');
+            if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'হয়ে গেছে', `নিশ্চয়তা ${Math.round(result.confidence || 0)}%`, 'done');
             return {
               idx, pageNum,
               text: result.text || '',
@@ -1943,13 +1943,13 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
             };
           }
 
-          if (showPerPageProgress) _pgFileUpd(pageKey, 75, 'Vision', 'AI fallback');
+          if (showPerPageProgress) _pgFileUpd(pageKey, 75, 'Vision', 'AI দিয়ে চেষ্টা');
           const clean = _figCfg('VISION_FALLBACK_ENABLED', true) === false ? null
             : await _renderPageDataUrl(page, _ocrNum('VISION_PAGE_LONG_EDGE', 2400), 0.9);
           const visionDataUrl = clean ? clean.dataUrl : '';
-          const visionText = visionDataUrl ? await runGeminiVisionOCRFromDataUrl(visionDataUrl, `page ${pageNum}`) : '';
+          const visionText = visionDataUrl ? await runGeminiVisionOCRFromDataUrl(visionDataUrl, `পেজ ${pageNum}`) : '';
           if (visionText) {
-            if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'Done', 'Read by AI vision', 'done');
+            if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'হয়ে গেছে', 'AI vision দিয়ে পড়া হয়েছে', 'done');
             return {
               idx, pageNum,
               text: visionText,
@@ -1962,7 +1962,7 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
             };
           }
           if (_suspect.complex && resultText && !resultIsWeak) {
-            if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'Done', 'OCR (vision unavailable)', 'done');
+            if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'হয়ে গেছে', 'OCR (vision পাওয়া যায়নি)', 'done');
             return {
               idx, pageNum, text: result.text || '', confidence: result.confidence || 0,
               skipped: false, skipReason: '', passes: result.passes || 0, lineCount: result.lineCount,
@@ -1970,7 +1970,7 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
             };
           }
           const keptToken = await keepPageAsImage(page, pageNum);
-          if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'Done', 'Kept as image', 'done');
+          if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'হয়ে গেছে', 'ছবি হিসেবে রাখা হয়েছে', 'done');
           return {
             idx, pageNum,
             text: keptToken || (result?.text || ''),
@@ -1986,9 +1986,9 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
         } catch (err) {
           console.warn(`OCR failed on page ${pageNum}:`, err);
           _ocrFreeCanvas(canvas); canvas = null;
-          if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'Failed', (err?.message || 'error').slice(0, 80), 'error');
+          if (showPerPageProgress) _pgFileUpd(pageKey, 100, 'হয়নি', (err?.message || 'সমস্যা').slice(0, 80), 'error');
           const keptToken = _ocrCancelled() ? '' : await keepPageAsImage(page, pageNum);
-          return { idx, pageNum, text: keptToken, confidence: 0, skipped: !keptToken, skipReason: keptToken ? '' : 'OCR error', keptAsImage: !!keptToken };
+          return { idx, pageNum, text: keptToken, confidence: 0, skipped: !keptToken, skipReason: keptToken ? '' : 'OCR-এ সমস্যা', keptAsImage: !!keptToken };
         } finally {
           _ocrFreeCanvas(canvas);
           try { page.cleanup(); } catch (_) {}
@@ -2013,7 +2013,7 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
         ocrDoneCount++;
 
         _pgPage(ocrDoneCount, needsOcr.length);
-        _pgLabel(`OCR: page ${res.pageNum} (${ocrDoneCount}/${needsOcr.length}) — ${res.skipped ? 'skipped' : res.keptAsImage ? 'kept as image' : 'complete'}`);
+        _pgLabel(`OCR: পেজ ${res.pageNum} (${ocrDoneCount}/${needsOcr.length}) — ${res.skipped ? 'বাদ দেওয়া হয়েছে' : res.keptAsImage ? 'ছবি হিসেবে রাখা হয়েছে' : 'হয়ে গেছে'}`);
 
         if (typeof ProgressUI !== 'undefined' && ProgressUI.reportStepComplete) {
           ProgressUI.reportStepComplete(ocrDoneCount);
@@ -2032,7 +2032,7 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
     }
 
     if (_ocrCancelled() && typeof displayToastNotification === 'function') {
-      displayToastNotification(`Cancelled — ${completedSteps}/${pagesToProcess} page(s) read, rest saved as blank.`);
+      displayToastNotification(`বাতিল করা হয়েছে — ${completedSteps}/${pagesToProcess}টি পেজ পড়া হয়েছে, বাকিগুলো ফাঁকা রাখা হয়েছে।`);
     }
 
     let fullText = '';
@@ -2047,20 +2047,20 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
     }
 
     if (ocrPageCount > 0 && typeof displayToastNotification === 'function') {
-      displayToastNotification(` OCR applied to ${ocrPageCount} scanned page(s)`);
+      displayToastNotification(` স্ক্যান করা ${ocrPageCount}টি পেজে OCR করা হয়েছে`);
       fullText =
         `[OCR Quality: Avg confidence ${avgConf}% on ${ocrPageCount} page(s), ${Math.min(_ocrPoolTarget(), ocrPageCount)} parallel worker(s)]\n` +
         fullText;
     }
 
-    _pgStage('Post-processing OCR text', 80, 100, { indeterminate: true });
-    _pgLabel('Cleaning up text and math…');
+    _pgStage('OCR লেখা গুছিয়ে নেওয়া হচ্ছে', 80, 100, { indeterminate: true });
+    _pgLabel('লেখা আর গণিত পরিষ্কার করা হচ্ছে…');
     _pgScope('');
 
     const finalText = postProcessOCRTextForMath(fullText);
 
     if (typeof ProgressUI !== 'undefined') {
-      _pgLabel(`OCR finished: ${pagesToProcess}/${pagesToProcess} pages processed${ocrPageCount ? `; ${ocrPageCount} scanned` : ''}`);
+      _pgLabel(`OCR শেষ: ${pagesToProcess}/${pagesToProcess}টি পেজ হয়ে গেছে${ocrPageCount ? `; স্ক্যান করা ${ocrPageCount}টি` : ''}`);
       ProgressUI.finish();
     }
 
@@ -2081,15 +2081,15 @@ async function extractTextFromPDFWithOCRFallback(file, startPage, endPage, prelo
     extractTextFromPDFWithOCRFallback.lastVisionDataUrls = visionDataUrls;
     extractTextFromPDFWithOCRFallback.lastFigureTokens = _figTokens;
     if (_repeatedDropped && typeof displayToastNotification === 'function') {
-      displayToastNotification(`ℹ️ ${_repeatedDropped} repeated picture(s) (logo / watermark on many pages) were ignored`);
+      displayToastNotification(`ℹ️ বারবার আসা ${_repeatedDropped}টি ছবি (অনেক পেজে logo / watermark) বাদ দেওয়া হয়েছে`);
     }
     if (_figBudget.stats && typeof displayToastNotification === 'function') {
       const st = _figBudget.stats;
-      displayToastNotification(`🖼️ Pictures in text pages — read by OCR: ${st.ocr}, read by AI vision: ${st.vision}, kept as original image: ${st.image}`);
+      displayToastNotification(`🖼️ লেখার পেজের ছবি — OCR দিয়ে পড়া: ${st.ocr}, AI vision দিয়ে পড়া: ${st.vision}, আসল ছবি হিসেবে রাখা: ${st.image}`);
     }
     if (typeof displayToastNotification === 'function') {
-      if (_keptPages.kept > 0) displayToastNotification(`🖼️ ${_keptPages.kept} page(s) could not be read as text — kept as original page images`);
-      if (_keptPages.dropped > 0) displayToastNotification(`ℹ️ ${_keptPages.dropped} page(s) were left blank (image limit of ${_keptPageMax} reached or page could not be rendered).`);
+      if (_keptPages.kept > 0) displayToastNotification(`🖼️ ${_keptPages.kept}টি পেজ লেখা হিসেবে পড়া যায়নি — আসল পেজের ছবি হিসেবে রাখা হয়েছে`);
+      if (_keptPages.dropped > 0) displayToastNotification(`ℹ️ ${_keptPages.dropped}টি পেজ ফাঁকা রাখা হয়েছে (ছবির সীমা ${_keptPageMax} শেষ, বা পেজটা তৈরি করা যায়নি)।`);
     }
 
     return finalText;
@@ -2141,8 +2141,8 @@ async function handleFileUploads(fileList) {
     if (imageJobs.length) {
       if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
         ProgressUI.show(
-          imageJobs.length > 1 ? `Reading ${imageJobs.length} images with Studio OCR` : `Reading ${imageJobs[0].file.name} with Studio OCR`,
-          'Local OCR is extracting text and equations. Gemini Vision is used only if local OCR can\'t read a file.'
+          imageJobs.length > 1 ? `${imageJobs.length}টি ছবি Studio OCR দিয়ে পড়া হচ্ছে` : `${imageJobs[0].file.name} Studio OCR দিয়ে পড়া হচ্ছে`,
+          'Local OCR লেখা আর সমীকরণ বের করছে। Local OCR কোনো ফাইল পড়তে না পারলেই কেবল Gemini Vision ব্যবহার হয়।'
         );
       }
       const results = await extractTextFromImageFilesWithOCR(
@@ -2156,7 +2156,7 @@ async function handleFileUploads(fileList) {
           delete window.APP_STATE.fileObjects[job.fileId];
           delete window.APP_STATE.attachedFiles[job.fileId];
           if (typeof displayToastNotification === 'function') {
-            displayToastNotification(`⚠️ Could not read "${job.file.name}". OCR could not extract text, and the AI fallback also failed to read it.`);
+            displayToastNotification(`⚠️ "${job.file.name}" পড়া যায়নি। OCR লেখা বের করতে পারেনি, AI-ও পড়তে পারেনি।`);
           }
           continue;
         }
@@ -2172,13 +2172,13 @@ async function handleFileUploads(fileList) {
         };
         if (result.keptAsImage && typeof displayToastNotification === 'function') {
           const reason = result.source === 'keep-image'
-            ? 'kept as image (per Settings: OCR reading disabled)'
-            : 'could not be read as text — kept as the original image';
+            ? 'ছবি হিসেবে রাখা হয়েছে (সেটিংস অনুযায়ী: OCR দিয়ে পড়া বন্ধ)'
+            : 'লেখা হিসেবে পড়া যায়নি — আসল ছবি হিসেবে রাখা হয়েছে';
           displayToastNotification(`🖼️ "${job.file.name}" ${reason}`);
         }
       }
       if (typeof ProgressUI !== 'undefined') {
-        _pgLabel(`Studio OCR complete: ${imageJobs.length}/${imageJobs.length} image(s) processed.`);
+        _pgLabel(`Studio OCR হয়ে গেছে: ${imageJobs.length}/${imageJobs.length}টি ছবি পড়া হয়েছে।`);
         ProgressUI.finish();
         _scheduleHideProgress(700);
       }
@@ -2194,9 +2194,9 @@ async function handleFileUploads(fileList) {
             try { ProgressUI.hide(); } catch (_) {}
           }
           if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-            ProgressUI.show(`Reading ${file.name}`, 'Extracting document text locally...');
+            ProgressUI.show(`${file.name} পড়া হচ্ছে`, 'ডিভাইসেই ডকুমেন্টের লেখা বের করা হচ্ছে...');
           }
-          extractedContent = (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value || '[Empty DOCX]';
+          extractedContent = (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value || '[ফাঁকা DOCX]';
           if (typeof ProgressUI !== 'undefined' && ProgressUI.finish) ProgressUI.finish();
           _scheduleHideProgress(400);
         } else if (job.ext === 'pdf') {
@@ -2221,7 +2221,7 @@ async function handleFileUploads(fileList) {
             } else {
               console.error('[OCR] #page-range-modal not found in the DOM. Falling back to full-page range.');
               if (typeof displayToastNotification === 'function') {
-                displayToastNotification('⚠️ Page-range selector not found — using all pages.');
+                displayToastNotification('⚠️ পেজ বেছে নেওয়ার অপশন পাওয়া যায়নি — সব পেজ নেওয়া হচ্ছে।');
               }
             }
             await new Promise(r => requestAnimationFrame(() => setTimeout(r, 60)));
@@ -2234,12 +2234,12 @@ async function handleFileUploads(fileList) {
               delete window.APP_STATE.fileObjects[job.fileId];
               delete window.APP_STATE.attachedFiles[job.fileId];
               if (typeof displayToastNotification === 'function') {
-                displayToastNotification(`Cancelled reading "${file.name}"`);
+                displayToastNotification(`"${file.name}" পড়া বাতিল করা হয়েছে`);
               }
               continue;
             }
             if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-              ProgressUI.show(`Reading ${file.name} with Studio OCR`, `Pages ${range.start}–${range.end}...`);
+              ProgressUI.show(`${file.name} Studio OCR দিয়ে পড়া হচ্ছে`, `পেজ ${range.start}–${range.end}...`);
             }
             try {
               extractedContent = await extractTextFromPDFWithOCRFallback(file, range.start, range.end, pdfDocForCount);
@@ -2248,7 +2248,7 @@ async function handleFileUploads(fileList) {
               delete window.APP_STATE.attachedFiles[job.fileId];
               if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
               if (typeof displayToastNotification === 'function') {
-                displayToastNotification(`⚠️ Could not read "${file.name}". OCR could not extract text, and the AI fallback also failed to read it.`);
+                displayToastNotification(`⚠️ "${file.name}" পড়া যায়নি। OCR লেখা বের করতে পারেনি, AI-ও পড়তে পারেনি।`);
               }
               continue;
             }
@@ -2261,7 +2261,7 @@ async function handleFileUploads(fileList) {
             try { ProgressUI.hide(); } catch (_) {}
           }
           if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-            ProgressUI.show(`Reading ${file.name}`, 'Reading text locally...');
+            ProgressUI.show(`${file.name} পড়া হচ্ছে`, 'ডিভাইসেই লেখা পড়া হচ্ছে...');
           }
           extractedContent = await file.text();
           if (typeof ProgressUI !== 'undefined') {
@@ -2277,7 +2277,7 @@ async function handleFileUploads(fileList) {
           figureTokens: job.ext === 'pdf' && Array.isArray(extractTextFromPDFWithOCRFallback.lastFigureTokens) ? extractTextFromPDFWithOCRFallback.lastFigureTokens : []
         };
         if (typeof displayToastNotification === 'function') {
-          displayToastNotification(`✅ Loaded: ${file.name} — Studio OCR/local extraction complete`);
+          displayToastNotification(`✅ লোড হয়েছে: ${file.name} — Studio OCR দিয়ে পড়া হয়ে গেছে`);
         }
       } catch (error) {
         console.error(`Attachment read failed for ${file.name}:`, error);
@@ -2286,7 +2286,7 @@ async function handleFileUploads(fileList) {
           name: file.name, content: '', sent: false, status: 'error', sourceMode: 'ocr', order: job.index
         };
         if (typeof displayToastNotification === 'function') {
-          displayToastNotification(`Error reading ${file.name}: ${error.message}`);
+          displayToastNotification(`${file.name} পড়তে সমস্যা: ${error.message}`);
         }
       }
     }
@@ -2315,7 +2315,7 @@ function renderAttachmentBar() {
 
     const nameEl = document.createElement('span');
     nameEl.className = 'file-tag-name';
-    nameEl.textContent = fileData.name || 'file';
+    nameEl.textContent = fileData.name || 'ফাইল';
     tag.appendChild(nameEl);
 
     const removeBtn = document.createElement('button');
@@ -2330,8 +2330,8 @@ function renderAttachmentBar() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ai-vision-btn';
-      btn.textContent = ' Retry OCR';
-      btn.title = 'Read this file again using local OCR only';
+      btn.textContent = ' আবার OCR করো';
+      btn.title = 'শুধু ডিভাইসের OCR দিয়ে এই ফাইলটা আবার পড়ো';
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         handleFileWithStudioOCR(id);
@@ -2369,7 +2369,7 @@ async function handleFileWithStudioOCR(fileId) {
   const file = window.APP_STATE.fileObjects && window.APP_STATE.fileObjects[fileId];
   if (!fileData || !file) {
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification('⚠️ File data not available. Please re-upload the file.');
+      displayToastNotification('⚠️ ফাইলের তথ্য পাওয়া যাচ্ছে না। ফাইলটা আবার আপলোড করো।');
     }
     return;
   }
@@ -2387,7 +2387,7 @@ async function handleFileWithStudioOCR(fileId) {
         try { ProgressUI.hide(); } catch (_) {}
       }
       if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-        ProgressUI.show(`Retrying OCR: ${file.name}`, 'Local OCR is reading the image again...');
+        ProgressUI.show(`আবার OCR করা হচ্ছে: ${file.name}`, 'OCR ছবিটা আবার পড়ছে...');
       }
       resetVisionBreaker();
       const result = await runOcrOnImageFile(file);
@@ -2414,7 +2414,7 @@ async function handleFileWithStudioOCR(fileId) {
         } else {
           console.error('[OCR] #page-range-modal not found. Falling back to full-page range.');
           if (typeof displayToastNotification === 'function') {
-            displayToastNotification('⚠️ Page-range selector not found — using all pages.');
+            displayToastNotification('⚠️ পেজ বেছে নেওয়ার অপশন পাওয়া যায়নি — সব পেজ নেওয়া হচ্ছে।');
           }
         }
         await new Promise(r => requestAnimationFrame(() => setTimeout(r, 60)));
@@ -2428,7 +2428,7 @@ async function handleFileWithStudioOCR(fileId) {
           return;
         }
         if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-          ProgressUI.show(`Retrying OCR: ${file.name}`, `Pages ${range.start}–${range.end}...`);
+          ProgressUI.show(`আবার OCR করা হচ্ছে: ${file.name}`, `পেজ ${range.start}–${range.end}...`);
         }
         extractedContent = await extractTextFromPDFWithOCRFallback(file, range.start, range.end, pdfDoc);
       } finally {
@@ -2442,7 +2442,7 @@ async function handleFileWithStudioOCR(fileId) {
         try { ProgressUI.hide(); } catch (_) {}
       }
       if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-        ProgressUI.show(`Reading ${file.name}`, 'Extracting document text locally...');
+        ProgressUI.show(`${file.name} পড়া হচ্ছে`, 'ডিভাইসেই ডকুমেন্টের লেখা বের করা হচ্ছে...');
       }
       extractedContent = (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value || '';
     } else {
@@ -2450,7 +2450,7 @@ async function handleFileWithStudioOCR(fileId) {
         try { ProgressUI.hide(); } catch (_) {}
       }
       if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-        ProgressUI.show(`Reading ${file.name}`, 'Reading text locally...');
+        ProgressUI.show(`${file.name} পড়া হচ্ছে`, 'ডিভাইসেই লেখা পড়া হচ্ছে...');
       }
       extractedContent = await file.text();
     }
@@ -2472,13 +2472,13 @@ async function handleFileWithStudioOCR(fileId) {
       }
       if (typeof displayToastNotification === 'function') {
         const msg = resultSource === 'keep-image'
-          ? `🖼️ "${file.name}" kept as image (per Settings)`
-          : `✅ OCR extracted content from "${file.name}"`;
+          ? `🖼️ "${file.name}" ছবি হিসেবে রাখা হয়েছে (সেটিংস অনুযায়ী)`
+          : `✅ "${file.name}" থেকে OCR দিয়ে লেখা বের করা হয়েছে`;
         displayToastNotification(msg);
       }
     } else {
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification(`⚠️ No readable text found in "${file.name}" — skipped.`);
+        displayToastNotification(`⚠️ "${file.name}"-এ পড়ার মতো লেখা পাওয়া যায়নি — বাদ দেওয়া হয়েছে।`);
       }
     }
     if (typeof ProgressUI !== 'undefined') {
@@ -2494,7 +2494,7 @@ async function handleFileWithStudioOCR(fileId) {
     if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
     fileData.status = 'error';
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification(`Error OCR failed for "${file.name}": ${err.message}`);
+      displayToastNotification(`"${file.name}"-এ OCR হয়নি: ${err.message}`);
     }
     renderAttachmentBar();
   }
@@ -2506,9 +2506,9 @@ async function handleFileWithAIVision(fileId) {
 
 // ===== OCR CONFIDENCE BADGE =====
 function getConfidenceBadge(confidence) {
-  if (confidence >= 75) return '<span class="ocr-confidence-badge ocr-conf-high" aria-label="High confidence">High <span aria-hidden="true">✓</span></span>';
-  if (confidence >= 45) return '<span class="ocr-confidence-badge ocr-conf-med" aria-label="Medium confidence">Medium <span aria-hidden="true">~</span></span>';
-  return '<span class="ocr-confidence-badge ocr-conf-low" aria-label="Low confidence">Low <span aria-hidden="true">⚠</span></span>';
+  if (confidence >= 75) return '<span class="ocr-confidence-badge ocr-conf-high" aria-label="নিশ্চয়তা বেশি">বেশি <span aria-hidden="true">✓</span></span>';
+  if (confidence >= 45) return '<span class="ocr-confidence-badge ocr-conf-med" aria-label="নিশ্চয়তা মাঝারি">মাঝারি <span aria-hidden="true">~</span></span>';
+  return '<span class="ocr-confidence-badge ocr-conf-low" aria-label="নিশ্চয়তা কম">কম <span aria-hidden="true">⚠</span></span>';
 }
 
 // ============================================================

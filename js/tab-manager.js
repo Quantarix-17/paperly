@@ -535,18 +535,18 @@ window.renderStudioSwitches = function (containerEl, options) {
   rows.push(buildSwitch({
     key: 'useAIVision',
     label: 'AI দিয়ে ছবি পড়ো',
-    desc: 'Scan করা page আর ছবি, যেগুলো ফোনের OCR পড়তে পারে না, সেগুলো AI দিয়ে পড়া হবে।',
+    desc: 'স্ক্যান করা পেজ আর ছবি, যেগুলো ফোনের OCR পড়তে পারে না, সেগুলো AI দিয়ে পড়া হবে।',
     onStatus: 'আগে ফোনের OCR চেষ্টা করবে; পড়তে না পারলেই AI আসবে।',
     offStatus: 'AI দিয়ে ছবি পড়া বন্ধ। পড়া না গেলে ছবি/scan যেমন আছে তেমনই থাকবে।'
   }));
   rows.push(buildSwitch({
     key: 'keepFiguresAsImage',
     label: 'ছবি/চিত্র ছবি হিসেবেই রাখো',
-    desc: 'লেখার page-এ থাকা diagram আর চিত্র কীভাবে রাখা হবে।',
+    desc: 'লেখার পেজে থাকা ডায়াগ্রাম আর চিত্র কীভাবে রাখা হবে।',
     requires: 'useAIVision',
     lockedValue: true,
-    onStatus: 'চিত্র page থেকে কেটে ছবি হিসেবে বসানো হবে।',
-    offStatus: 'AI page-এর লেখা থেকে চিত্র আবার বানাবে। আসলের সাথে নাও মিলতে পারে।',
+    onStatus: 'চিত্র পেজ থেকে কেটে ছবি হিসেবে বসানো হবে।',
+    offStatus: 'AI পেজের লেখা থেকে চিত্র আবার বানাবে। আসলের সাথে নাও মিলতে পারে।',
     lockedStatus: '“AI দিয়ে ছবি পড়ো” বন্ধ থাকলে এটা চালুই থাকবে। AI দিয়ে চিত্র বানাতে চাইলে ওটা চালু করো।'
   }));
   rows.push(buildSwitch({
@@ -559,37 +559,37 @@ window.renderStudioSwitches = function (containerEl, options) {
   rows.push(buildSwitch({
     key: 'showToasts',
     label: 'ছোট বার্তা দেখাও',
-    desc: 'Screen-এর ধারে কিছুক্ষণের জন্য ভেসে ওঠা ছোট বার্তা (যেমন নোট তৈরি হলে)।',
+    desc: 'স্ক্রিনের ধারে কিছুক্ষণের জন্য ভেসে ওঠা ছোট বার্তা (যেমন নোট তৈরি হলে)।',
     onStatus: 'ছোট বার্তাগুলো দেখানো হবে।',
-    offStatus: 'ছোট বার্তা দেখানো হবে না। Chat-এর লেখায় কোনো বদল হবে না।'
+    offStatus: 'ছোট বার্তা দেখানো হবে না। চ্যাটের লেখায় কোনো বদল হবে না।'
   }));
   rows.push(buildSwitch({
     key: 'pdfOutlineReview',
     label: 'PDF বানানোর আগে রূপরেখা দেখাও',
-    desc: 'PDF লেখার আগে chat-এ ছোট্ট রূপরেখা দেখাবে, তুমি দেখে নিতে পারবে।',
+    desc: 'PDF লেখার আগে চ্যাটে ছোট্ট রূপরেখা দেখাবে, তুমি দেখে নিতে পারবে।',
     onStatus: 'আগে রূপরেখা দেখে তুমি ঠিক বললে, তারপর সেই অনুযায়ী PDF লেখা হবে।',
     offStatus: 'রূপরেখার ধাপ বাদ। তোমার কথা অনুযায়ী সরাসরি PDF লেখা হবে।'
   }));
   rows.push(buildSwitch({
     key: 'showPdfSummary',
     label: 'PDF তৈরির পর সারসংক্ষেপ',
-    desc: 'PDF তৈরি হলে chat-এ সারসংক্ষেপের card দেখাবে (কয় page, কয় শব্দ, পড়তে কতক্ষণ, কোন কোন অংশ)।',
-    onStatus: 'PDF তৈরি হলে chat-এ সারসংক্ষেপের card আসবে।',
-    offStatus: 'PDF তৈরি হলেও সারসংক্ষেপের card দেখাবে না।'
+    desc: 'PDF তৈরি হলে চ্যাটে সারসংক্ষেপের কার্ড দেখাবে (কয় পেজ, কয় শব্দ, পড়তে কতক্ষণ, কোন কোন অংশ)।',
+    onStatus: 'PDF তৈরি হলে চ্যাটে সারসংক্ষেপের কার্ড আসবে।',
+    offStatus: 'PDF তৈরি হলেও সারসংক্ষেপের কার্ড দেখাবে না।'
   }));
   rows.push(buildSwitch({
     key: 'aiSuggestions',
     label: 'AI-এর পরামর্শ',
-    desc: 'AI চাপ দিয়ে বেছে নেওয়ার মতো পরামর্শ দিতে পারবে: PDF, প্রশ্নপত্র বা স্লাইড বানানোর আগে option-সহ প্রশ্ন, আর chat-এ ৩–৫টা ধারণা।',
-    onStatus: 'AI আগে option-সহ প্রশ্ন করতে পারে, আর চাপ দেওয়ার মতো পরামর্শের বাটন দেখাবে।',
-    offStatus: 'কোনো প্রশ্ন বা পরামর্শের বাটন না। সরাসরি কাজ শুরু হবে, আর chat-এ ছোট্ট সাধারণ উত্তর আসবে।'
+    desc: 'AI চাপ দিয়ে বেছে নেওয়ার মতো পরামর্শ দিতে পারবে: PDF, প্রশ্নপত্র বা স্লাইড বানানোর আগে অপশনসহ প্রশ্ন, আর চ্যাটে ৩–৫টা ধারণা।',
+    onStatus: 'AI আগে অপশনসহ প্রশ্ন করতে পারে, আর চাপ দেওয়ার মতো পরামর্শের বাটন দেখাবে।',
+    offStatus: 'কোনো প্রশ্ন বা পরামর্শের বাটন না। সরাসরি কাজ শুরু হবে, আর চ্যাটে ছোট্ট সাধারণ উত্তর আসবে।'
   }));
   rows.push(buildSwitch({
     key: 'darkEditorPage',
-    label: 'Dark mode-এ লেখার page কালো রাখো',
-    desc: 'App dark mode-এ থাকলে লেখার page-টা কালো হবে কিনা বেছে নাও।',
-    onStatus: 'Dark mode-এ লেখার page কালোই থাকবে।',
-    offStatus: 'Dark mode-এও লেখার page সাদা থাকবে, light mode-এর মতো।'
+    label: 'ডার্ক মোডে লেখার পেজ কালো রাখো',
+    desc: 'অ্যাপ ডার্ক মোডে থাকলে লেখার পেজটা কালো হবে কিনা বেছে নাও।',
+    onStatus: 'ডার্ক মোডে লেখার পেজ কালোই থাকবে।',
+    offStatus: 'ডার্ক মোডেও লেখার পেজ সাদা থাকবে, লাইট মোডের মতো।'
   }));
 
   let resetBtn = null;
@@ -777,8 +777,8 @@ function _studioMoveAutoSwitch() {
 
   const shell = _studioBuildRowShell(
     'studio-autoswitch',
-    'ভুল হলে নিজে model বদলাও',
-    'এখনকার model কাজ না করলে নিজে নিজে অন্য চলতি model-এ চলে যাবে।'
+    'ভুল হলে নিজে মডেল বদলাও',
+    'এখনকার মডেল কাজ না করলে নিজে নিজে অন্য চলতি মডেলে চলে যাবে।'
   );
   shell.row.setAttribute('data-setting-key', 'autoSwitch');
   shell.status.remove();
@@ -868,7 +868,7 @@ function _studioEnsureTabLabel() {
   if (!mid) {
     const tabs = Array.prototype.slice.call(tabBar.querySelectorAll('[data-tab]'));
     mid = tabs.slice(1).find(function (b) { return /model/i.test(b.dataset.tab || ''); }) ||
-          tabs.slice(1).find(function (b) { return /setting/i.test(b.dataset.tab || '') || /setting/i.test(b.textContent || ''); }) ||
+          tabs.slice(1).find(function (b) { return /setting/i.test(b.dataset.tab || '') || /(setting|সেটিংস)/i.test(b.textContent || ''); }) ||
           tabs[1];
     if (!mid) return;
     mid.setAttribute('data-ai-models-tab', '1');
@@ -907,7 +907,7 @@ function _studioMoveAddModelButton() {
     });
     return hit;
   };
-  const addBtn = findBtn(/^\+?\s*(add new ai model|নতুন ai model যোগ করো)$/i);
+  const addBtn = findBtn(/^\+?\s*(add new ai model|নতুন ai model যোগ করো|নতুন AI মডেল যোগ করো)$/i);
   const importBtn = findBtn(/^(import|ফাইল থেকে আনো)$/i);
   if (!addBtn || !importBtn) return false;
   const toolbar = importBtn.parentElement;
@@ -930,7 +930,7 @@ function _studioMoveAddModelButton() {
   panels.forEach(function (p) {
     if (heading) return;
     p.querySelectorAll('*').forEach(function (el) {
-      if (!heading && !el.children.length && /^\s*(add a new model|নতুন model যোগ করো)\s*$/i.test(el.textContent || '')) heading = el;
+      if (!heading && !el.children.length && /^\s*(add a new model|নতুন model যোগ করো|নতুন মডেল যোগ করো)\s*$/i.test(el.textContent || '')) heading = el;
     });
   });
   if (heading) {
@@ -1095,7 +1095,7 @@ function _studioCollapseAiPanelTop() {
       if (heading) return;
       p.querySelectorAll('*').forEach(function (el) {
         if (heading || el.children.length) return;
-        if (/^\s*(model list|model-এর তালিকা)\s*$/i.test(el.textContent || '') && _studioIsShown(el)) heading = el;
+        if (/^\s*(model list|model-এর তালিকা|মডেলের তালিকা)\s*$/i.test(el.textContent || '') && _studioIsShown(el)) heading = el;
       });
     });
     if (!heading) return changed;
@@ -1227,8 +1227,8 @@ const TAB_MANAGER = {
 
   _defaultSlideDeck() {
     return {
-      title: 'Untitled Deck',
-      slides: [{ title: 'Untitled Deck', bullets: [], visual: null, visualSVG: null, align: null, bg: null }]
+      title: 'শিরোনামহীন Slide',
+      slides: [{ title: 'শিরোনামহীন Slide', bullets: [], visual: null, visualSVG: null, align: null, bg: null }]
     };
   },
 
@@ -1236,7 +1236,7 @@ const TAB_MANAGER = {
     if (!deck || typeof deck !== 'object' || !Array.isArray(deck.slides)) return null;
     if (deck.slides.length === 0) {
       deck.slides = this._defaultSlideDeck().slides;
-      if (!deck.title) deck.title = 'Untitled Deck';
+      if (!deck.title) deck.title = 'শিরোনামহীন Slide';
     }
     return deck;
   },
@@ -1246,14 +1246,14 @@ const TAB_MANAGER = {
   },
 
   _getTabNameFromHtml(html) {
-    if (!html) return 'Untitled';
+    if (!html) return 'শিরোনামহীন';
     const head = html.length > 60000 ? html.slice(0, 60000) : html;
     if (this._nameHeadCache === head) return this._nameCache;
     const temp = document.createElement('div');
     temp.innerHTML = head;
     const h1 = temp.querySelector('h1, h2, h3');
-    let result = 'Untitled';
-    if (h1 && h1.innerText.trim() && !h1.innerText.includes('Start typing here')) {
+    let result = 'শিরোনামহীন';
+    if (h1 && h1.innerText.trim() && !h1.innerText.includes('Start typing here') && !h1.innerText.includes('এখানে লেখা শুরু করো')) {
       result = h1.innerText.trim().slice(0, 24);
     }
     this._nameHeadCache = head;
@@ -1263,7 +1263,7 @@ const TAB_MANAGER = {
 
   _createBlankState() {
     return {
-      htmlContent: `<h1 style="text-align: center; margin-top: 30%; color: #9ca3af; font-family: 'Inter', sans-serif; font-weight:400;">Start typing here...<br><span style="font-size: 14pt;">Or ask AI on the left to generate notes, MCQ Quizzes, or charts!</span></h1>`,
+      htmlContent: `<h1 style="text-align: center; margin-top: 30%; color: #9ca3af; font-family: 'Inter', sans-serif; font-weight:400;">এখানে লেখা শুরু করো...<br><span style="font-size: 14pt;">অথবা বাম পাশে AI-কে বলো — নোট, MCQ প্রশ্ন বা চার্ট বানিয়ে দেবে!</span></h1>`,
       chatHistory: [],
       attachedFiles: {},
       undoStack: [],
@@ -1333,7 +1333,7 @@ const TAB_MANAGER = {
               <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v7A2.5 2.5 0 0 1 17.5 15H11l-4.5 4v-4.6A2.5 2.5 0 0 1 4 12.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
             </span>
             <div class="chat-empty-title">কী বানাতে চাও?</div>
-<div class="chat-empty-desc">একটা বেছে নাও, তারপর শুধু topic-টা লিখে পাঠাও। বাকিটা Paperly করে দেবে।</div>
+<div class="chat-empty-desc">একটা বেছে নাও, তারপর শুধু বিষয়টা লিখে পাঠাও। বাকিটা Paperly করে দেবে।</div>
 <div class="chat-empty-suggestions">
   <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('note')">নোট / PDF</button>
   <button type="button" class="chat-suggestion-chip" onclick="paperlyStarter('slides')">স্লাইড</button>
@@ -1493,7 +1493,7 @@ const TAB_MANAGER = {
 
         return {
           id: t.id,
-          name: t.name || 'Untitled',
+          name: t.name || 'শিরোনামহীন',
           htmlContent: t.htmlContent || '',
           attachedFiles,
           selectedPage: t.selectedPage ?? null,
@@ -1550,7 +1550,7 @@ const TAB_MANAGER = {
           }
           return {
             id: t.id,
-            name: t.name || 'Untitled',
+            name: t.name || 'শিরোনামহীন',
             htmlContent: t.id === this.activeId ? String(t.htmlContent || '').slice(0, 180000) : '',
             selectedPage: t.selectedPage ?? null,
             projectVersion: t.projectVersion || 0,
@@ -1584,7 +1584,7 @@ const TAB_MANAGER = {
 
       this.tabs = data.tabs.map(t => ({
         id: t.id || this._generateId(),
-        name: t.name || 'Untitled',
+        name: t.name || 'শিরোনামহীন',
         htmlContent: t.htmlContent || this._createBlankState().htmlContent,
         chatHistory: Array.isArray(t.chatHistory) ? t.chatHistory : [],
         attachedFiles: Object.fromEntries(Object.entries(t.attachedFiles || {}).map(([id, f]) => [id, { ...(f || {}), sourceMode: 'ocr' }])),
@@ -1612,7 +1612,7 @@ const TAB_MANAGER = {
     const state = stateOverrides || this._createBlankState();
     const tab = {
       id: this._generateId(),
-      name: name || this._getTabNameFromHtml(state.htmlContent) || 'Untitled',
+      name: name || this._getTabNameFromHtml(state.htmlContent) || 'শিরোনামহীন',
       htmlContent: htmlContent || state.htmlContent || this._createBlankState().htmlContent,
       chatHistory: state.chatHistory ? [...state.chatHistory] : [],
       attachedFiles: state.attachedFiles ? { ...state.attachedFiles } : {},
@@ -1636,19 +1636,19 @@ const TAB_MANAGER = {
 
   duplicateActiveTab() {
     if (this.tabs.length === 0) {
-      const tab = this.createTab('Untitled');
+      const tab = this.createTab('শিরোনামহীন');
       this.switchTo(tab.id);
       return;
     }
     const active = this.getActive();
     if (!active) {
-      const tab = this.createTab('Untitled');
+      const tab = this.createTab('শিরোনামহীন');
       this.switchTo(tab.id);
       return;
     }
     this._captureCurrentState(this.activeId);
     const newTab = this.createTab(
-      active.name + ' (copy)',
+      active.name + ' (কপি)',
       active.htmlContent, {
         htmlContent: active.htmlContent,
         chatHistory: [],
@@ -1664,7 +1664,7 @@ const TAB_MANAGER = {
       }
     );
     this.switchTo(newTab.id);
-    if (typeof displayToastNotification === 'function') displayToastNotification(`New tab: "${newTab.name}"`);
+    if (typeof displayToastNotification === 'function') displayToastNotification(`নতুন ট্যাব: "${newTab.name}"`);
   },
 
   closeAllTabsWithConfirm() {
@@ -1679,13 +1679,13 @@ const TAB_MANAGER = {
     const mode = (window.APP_STATE && window.APP_STATE.creationMode === 'slides') ? 'slides' : 'pdf';
     const state = this._createBlankState();
     if (mode === 'slides') state.slideDeck = this._defaultSlideDeck();
-    const tab = this.createTab(mode === 'slides' ? 'Untitled Deck' : 'Untitled', state.htmlContent, state, false);
+    const tab = this.createTab(mode === 'slides' ? 'শিরোনামহীন Slide' : 'শিরোনামহীন', state.htmlContent, state, false);
     TAB_FILE_OBJECTS.set(tab.id, {});
     this.activeId = tab.id;
     this._loadStateIntoUI(tab);
     this._persist();
     this.renderTabBar();
-    if (typeof displayToastNotification === 'function') displayToastNotification("New session");
+    if (typeof displayToastNotification === 'function') displayToastNotification("নতুন সেশন শুরু হলো");
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => { if (typeof fitEditorPagesToScreen === 'function') fitEditorPagesToScreen(); });
     }
@@ -1697,10 +1697,10 @@ const TAB_MANAGER = {
       window.APP_STATE.fileObjects = {};
     }
     const state = this._createBlankState();
-    const tab = this.createTab('Blank', state.htmlContent, state);
+    const tab = this.createTab('খালি', state.htmlContent, state);
     TAB_FILE_OBJECTS.set(tab.id, {});
     this.switchTo(tab.id);
-    if (typeof displayToastNotification === 'function') displayToastNotification(`New blank tab`);
+    if (typeof displayToastNotification === 'function') displayToastNotification(`নতুন খালি ট্যাব তৈরি হলো`);
   },
 
   createBlankSlideTab() {
@@ -1710,10 +1710,10 @@ const TAB_MANAGER = {
     }
     const state = this._createBlankState();
     state.slideDeck = this._defaultSlideDeck();
-    const tab = this.createTab('Blank Slide Deck', state.htmlContent, state);
+    const tab = this.createTab('খালি Slide সেট', state.htmlContent, state);
     TAB_FILE_OBJECTS.set(tab.id, {});
     this.switchTo(tab.id);
-    if (typeof displayToastNotification === 'function') displayToastNotification(`New blank slide deck`);
+    if (typeof displayToastNotification === 'function') displayToastNotification(`নতুন খালি Slide তৈরি হলো`);
   },
 
   switchTo(tabId) {
@@ -1738,13 +1738,13 @@ const TAB_MANAGER = {
   deleteTab(tabId) {
     if (this.tabs.length <= 1) {
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification("Cannot delete the last tab. Start a new document if you need a fresh one.");
+        displayToastNotification("শেষ ট্যাবটা মুছতে পারবে না। নতুন করে শুরু করতে চাইলে নতুন ডকুমেন্ট বানাও।");
       }
       return;
     }
     const tab = this.tabs.find(t => t.id === tabId);
     if (!tab) return;
-    if (!confirm(`Delete tab "${tab.name}"? This will discard all its content.`)) return;
+    if (!confirm(`"${tab.name}" ট্যাবটা মুছবে? এর সব লেখা বাদ হয়ে যাবে।`)) return;
     const wasActive = this.activeId === tabId;
     const index = this.tabs.indexOf(tab);
     this.tabs.splice(index, 1);
@@ -1758,7 +1758,7 @@ const TAB_MANAGER = {
     }
     this._persist();
     this.renderTabBar();
-    if (typeof displayToastNotification === 'function') displayToastNotification(`Tab "${tab.name}" deleted`);
+    if (typeof displayToastNotification === 'function') displayToastNotification(`"${tab.name}" ট্যাব মুছে ফেলা হলো`);
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => { if (typeof fitEditorPagesToScreen === 'function') fitEditorPagesToScreen(); });
     }
@@ -1771,7 +1771,7 @@ const TAB_MANAGER = {
 
   ensureTab() {
     if (this.tabs.length === 0) {
-      const tab = this.createTab('Untitled');
+      const tab = this.createTab('শিরোনামহীন');
       this.activeId = tab.id;
       this._loadStateIntoUI(tab);
       this._persist();
@@ -1792,7 +1792,7 @@ const TAB_MANAGER = {
       if (!window.APP_STATE || window.APP_STATE.creationMode !== 'slides') return;
       const tab = this.getActive();
       if (!tab || tab.slideDeck) return;
-      const isBlank = String(tab.htmlContent || '').includes('Start typing here') &&
+      const isBlank = (String(tab.htmlContent || '').includes('Start typing here') || String(tab.htmlContent || '').includes('এখানে লেখা শুরু করো')) &&
         !(Array.isArray(tab.chatHistory) && tab.chatHistory.length) &&
         !Object.keys(tab.attachedFiles || {}).length;
       if (!isBlank) return;
@@ -1822,7 +1822,7 @@ const TAB_MANAGER = {
       state.photocopyMode = document.body.classList.contains('photocopy-mode');
 
       const tab = this.createTab(
-        this._getTabNameFromHtml(state.htmlContent) || 'Untitled',
+        this._getTabNameFromHtml(state.htmlContent) || 'শিরোনামহীন',
         state.htmlContent,
         state,
         false
@@ -1869,16 +1869,16 @@ window.saveProjectFile = function() {
     selectedPage: window.APP_STATE?.selectedPage || null,
     projectVersion: window.APP_STATE?.projectVersion || 0,
     tabId: TAB_MANAGER.activeId,
-    tabName: TAB_MANAGER.getActive() ? TAB_MANAGER.getActive().name : 'Untitled'
+    tabName: TAB_MANAGER.getActive() ? TAB_MANAGER.getActive().name : 'শিরোনামহীন'
   };
   const blob = new Blob([JSON.stringify(projectData, null, 2)], { type: 'application/json' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = (projectData.tabName || 'Document') + '.aipdf';
+  link.download = (projectData.tabName || 'ডকুমেন্ট') + '.aipdf';
   link.click();
   URL.revokeObjectURL(link.href);
   if (typeof displayToastNotification === 'function') {
-    displayToastNotification(`Saved Project (tab: ${projectData.tabName})`);
+    displayToastNotification(`প্রজেক্ট সেভ হলো (ট্যাব: ${projectData.tabName})`);
   }
 };
 
@@ -1900,17 +1900,17 @@ window.loadProjectFromFile = function(fileList) {
       state.redoStack = [];
 
       const tab = TAB_MANAGER.createTab(
-        parsedData.tabName || 'Loaded',
+        parsedData.tabName || 'লোড করা প্রজেক্ট',
         state.htmlContent,
         state
       );
       TAB_MANAGER.switchTo(tab.id);
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification(`Loaded project: "${tab.name}"`);
+        displayToastNotification(`প্রজেক্ট লোড হলো: "${tab.name}"`);
       }
     } catch (e) {
       if (typeof displayToastNotification === 'function') {
-        displayToastNotification('Error Invalid project format.');
+        displayToastNotification('⚠️ প্রজেক্টের ফরম্যাট ঠিক নেই।');
       }
     }
   };

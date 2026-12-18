@@ -135,7 +135,7 @@ function autoModelName(f) {
   if (f && f.modelId) return f.modelId;
   let host = '';
   try { host = new URL(completeAIBareUrl(f && f.apiUrl)).host; } catch (_) {}
-  return host ? `Model @ ${host}` : 'নিজের model';
+  return host ? `${host}-এর model` : 'নিজের model';
 }
 
 function _aiParseJsonObject(v) {
@@ -179,12 +179,12 @@ function _aiLocalFetchOpts(url) {
 async function _aiExplainNetworkFailure(url) {
   let u; try { u = new URL(url); } catch (_) { return ''; }
   const sync = _aiNetworkHint(url);
-  if (/HTTPS but the URL is http/.test(sync)) return sync;
+  if (/HTTPS but the URL is http|এই page HTTPS/.test(sync)) return sync;
   try {
     await fetch(u.origin + '/', Object.assign({ mode: 'no-cors', signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined }, _aiLocalFetchOpts(url)));
     return ' Server চলছে ঠিকই, কিন্তু browser ওর উত্তর আটকে দিয়েছে (CORS বা local network-এর অনুমতি)। সমাধান:  node local-proxy.js ' + u.origin + '  চালিয়ে http://127.0.0.1:31416 ব্যবহার করো; browser local device-এর অনুমতি চাইলে Allow বেছে নাও।';
   } catch (_) {
-    return _aiIsLocalHost(u.hostname) ? ' No answer from ' + u.origin + '. Either the server is not running / the port is wrong, or this browser denied "Local network access" for this website (Chrome: lock icon next to the address bar > Site settings > Local network access > Allow, then reload). Safari blocks this completely — use Chrome or Edge.' : sync;
+    return _aiIsLocalHost(u.hostname) ? ' ' + u.origin + ' থেকে কোনো উত্তর আসেনি। হয় server-টা চলছে না / port-টা ভুল, নয়তো এই browser এই website-এর জন্য "Local network access" আটকে দিয়েছে (Chrome: address bar-এর পাশের lock icon > Site settings > Local network access > Allow, তারপর reload করো)। Safari এটা পুরোপুরি আটকে দেয় — Chrome বা Edge ব্যবহার করো।' : sync;
   }
 }
 
@@ -331,7 +331,7 @@ function parseAIResponseText(raw) {
 
 async function fetchAIModelList(cfg) {
   const type = resolveAIModelApiType(cfg);
-  let u; try { u = new URL(completeAIBareUrl(cfg.apiUrl)); } catch (_) { throw new Error('The API URL is not valid.'); }
+  let u; try { u = new URL(completeAIBareUrl(cfg.apiUrl)); } catch (_) { throw new Error('API URL-টা ঠিক নেই।'); }
   const path = u.pathname.replace(/\/+$/, '');
   let listUrl;
   if (type === 'ollama') listUrl = u.origin + '/api/tags';
@@ -342,7 +342,7 @@ async function fetchAIModelList(cfg) {
   delete headers['Content-Type'];
   let res;
   try { res = await fetch(listUrl, Object.assign({ headers, signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }, _aiLocalFetchOpts(listUrl))); }
-  catch (e) { throw new Error('Could not reach ' + u.origin + '.' + await _aiExplainNetworkFailure(u.href)); }
+  catch (e) { throw new Error(u.origin + '-এ পৌঁছানো যায়নি।' + await _aiExplainNetworkFailure(u.href)); }
   if (!res.ok) throw new Error(`Model-এর তালিকা চাইতে server HTTP ${res.status} উত্তর দিয়েছে।`);
   const j = await res.json();
   const arr = Array.isArray(j) ? j : (j.data || j.models || j.results || []);
@@ -567,9 +567,9 @@ async function _testAIModelConnectionOnce(cfg) {
         let detail = '';
         try { const j = await response.json(); detail = j.error?.message || JSON.stringify(j); } catch (e) { try { detail = await response.text(); } catch (e2) {} }
         let hint = '';
-        if (/api key not valid|api_key_invalid|invalid api key/i.test(detail)) hint = ' — Hint: Gemini says the API key is not valid; check the key.';
-        else if (/invalid json payload|unknown name|cannot find field/i.test(detail)) hint = ' — Hint: this URL looks like an OpenAI-compatible endpoint, not a native Gemini one.';
-        else if (/is not found|not supported for generatecontent|not found for api version/i.test(detail)) hint = ' — Hint: check the Model ID (and that the URL has models/<model-id>:generateContent).';
+        if (/api key not valid|api_key_invalid|invalid api key/i.test(detail)) hint = ' — পরামর্শ: Gemini বলছে API key-টা ঠিক নেই; key-টা দেখো।';
+        else if (/invalid json payload|unknown name|cannot find field/i.test(detail)) hint = ' — পরামর্শ: এই URL-টা OpenAI-compatible ঠিকানার মতো লাগছে, আসল Gemini ঠিকানা না।';
+        else if (/is not found|not supported for generatecontent|not found for api version/i.test(detail)) hint = ' — পরামর্শ: Model ID-টা দেখো (আর URL-এ models/<model-id>:generateContent আছে কিনা দেখো)।';
         return { ok: false, message: `HTTP ${response.status}: ${detail || 'আর কোনো তথ্য পাওয়া যায়নি'}${hint}` };
       }
       const data = await response.json();
@@ -607,7 +607,7 @@ async function _testAIModelConnectionOnce(cfg) {
     if (!parsed) {
       return { ok: false, message: `API উত্তর দিয়েছে, কিন্তু উত্তরের format বোঝা যায়নি: ${String(rawText).slice(0, 140)}` };
     }
-    const label = { openai: 'Text', anthropic: 'Anthropic', ollama: 'Ollama' }[type] || 'Text';
+    const label = { openai: 'API', anthropic: 'Anthropic', ollama: 'Ollama' }[type] || 'API';
     return { ok: true, message: `${label} সংযোগ হয়েছে` };
   } catch (networkError) {
     if (networkError && networkError.name === 'TimeoutError') return { ok: false, message: 'সময় শেষ: ৬০ সেকেন্ডেও এই URL থেকে কোনো উত্তর আসেনি।' };
@@ -762,7 +762,7 @@ function openAIModelEditDialog(id) {
 
       <label style="${_AI_DLG_LABEL}">Key পাঠানোর নিয়ম</label>
       <select id="edit-ai-auth" style="${_AI_DLG_INPUT}">
-        <option value="auto" ${auth === 'auto' ? 'selected' : ''}>নিজে বুঝে নেবে (Bearer ke; key না থাকলে কিছু পাঠাবে না)</option>
+        <option value="auto" ${auth === 'auto' ? 'selected' : ''}>নিজে বুঝে নেবে (Bearer দিয়ে; key না থাকলে কিছু পাঠাবে না)</option>
         <option value="bearer" ${auth === 'bearer' ? 'selected' : ''}>Authorization: Bearer</option>
         <option value="x-api-key" ${auth === 'x-api-key' ? 'selected' : ''}>x-api-key header</option>
         <option value="api-key" ${auth === 'api-key' ? 'selected' : ''}>api-key header (Azure)</option>
@@ -1002,7 +1002,7 @@ function openAIModelAddDialog() {
 
       <label style="${_AI_DLG_LABEL}">Key পাঠানোর নিয়ম</label>
       <select id="ai-model-auth-select" style="${_AI_DLG_INPUT}">
-        <option value="auto">নিজে বুঝে নেবে (Bearer ke; key না থাকলে কিছু পাঠাবে না)</option>
+        <option value="auto">নিজে বুঝে নেবে (Bearer দিয়ে; key না থাকলে কিছু পাঠাবে না)</option>
         <option value="bearer">Authorization: Bearer</option>
         <option value="x-api-key">x-api-key header</option>
         <option value="api-key">api-key header (Azure)</option>
@@ -1016,7 +1016,7 @@ function openAIModelAddDialog() {
       <textarea id="ai-model-body-input" rows="2" placeholder='{"max_tokens": 16000}' style="${_AI_DLG_INPUT}font-family:monospace;"></textarea>
 
       <label style="${_AI_DLG_LABEL}">লেখা paste করে ভরো</label>
-      <textarea id="ai-model-paste-input" rows="2" placeholder="curl / JSON / .env lines / url key model" style="${_AI_DLG_INPUT}font-family:monospace;"></textarea>
+      <textarea id="ai-model-paste-input" rows="2" placeholder="curl / JSON / .env লাইন / url key model" style="${_AI_DLG_INPUT}font-family:monospace;"></textarea>
       <button type="button" class="topbar-btn" data-act="paste" style="margin-top:6px;">Paste করা লেখা বসাও</button>
 
       <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:.88rem;">

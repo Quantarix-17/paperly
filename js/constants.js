@@ -29,52 +29,52 @@ const UI_ICONS = Object.freeze({
 // ========================================================================
 
 const AT_COMMANDS = [
-  { id: 'create_pdf', label: 'Create PDF', icon: 'document', category: 'intent',
-    description: 'Create, add to, or replace document content', autoParent: null },
-  { id: 'create_slides', label: 'Create Slides', icon: 'slides', category: 'intent',
-    description: 'Create a new slide deck/presentation (title + bullet points, downloadable as PowerPoint)', autoParent: null, requiresDocument: false },
-  { id: 'add', label: 'Add', icon: 'long', category: 'intent',
-    description: 'Add more notes, content, or pages according to the prompt', autoParent: null, requiresDocument: false },
-  { id: 'edit', label: 'Edit', icon: 'edit', category: 'intent',
-    description: 'Edit selected pages/sections of the current document', autoParent: null, requiresDocument: true },
-  { id: 'refine', label: 'Refine', icon: 'refine', category: 'intent',
-    description: 'Improve the requested content while preserving useful information', autoParent: null, requiresDocument: true },
-  { id: 'refine_equation', label: 'Refine Equation', icon: 'equation', category: 'intent',
-    description: 'Fix only equations, LaTeX/KaTeX and math rendering', autoParent: null, requiresDocument: true },
-  { id: 'redesign_diagram', label: 'Redesign Diagram', icon: 'diagram', category: 'intent',
-    description: 'Redesign/replace a chart, diagram, concept map, flowchart, or SVG illustration/artwork (tree, person, animal, nature scene, object, etc.)', autoParent: null, requiresDocument: true },
-  { id: 'beautify', label: 'Beautify', icon: 'beautify', category: 'intent',
-    description: 'Improve layout, typography and visual hierarchy only', autoParent: null, requiresDocument: true },
-  { id: 'refine_pagination', label: 'Refine Pagination [N]', icon: 'pagination', category: 'intent',
+  { id: 'create_pdf', label: 'তৈরি করো', icon: 'document', category: 'intent',
+    description: 'ডকুমেন্টের লেখা তৈরি করো, যোগ করো, অথবা বদলে দাও', autoParent: null },
+  { id: 'create_slides', label: 'স্লাইড তৈরি করো', icon: 'slides', category: 'intent',
+    description: 'নতুন Slide deck/presentation বানাও (শিরোনাম + bullet point, PowerPoint হিসেবে Download করা যাবে)', autoParent: null, requiresDocument: false },
+  { id: 'add', label: 'যোগ করো', icon: 'long', category: 'intent',
+    description: 'তোমার বলা অনুযায়ী আরো নোট, লেখা, অথবা পৃষ্ঠা যোগ করো', autoParent: null, requiresDocument: false },
+  { id: 'edit', label: 'ঠিক করো', icon: 'edit', category: 'intent',
+    description: 'এখনকার ডকুমেন্টের বেছে নেওয়া পৃষ্ঠা/অংশ বদলাও', autoParent: null, requiresDocument: true },
+  { id: 'refine', label: 'সাজিয়ে দাও', icon: 'refine', category: 'intent',
+    description: 'কাজের তথ্য রেখে চাওয়া লেখাটা আরো ভালো করো', autoParent: null, requiresDocument: true },
+  { id: 'refine_equation', label: 'সমীকরণ ঠিক করো', icon: 'equation', category: 'intent',
+    description: 'শুধু সমীকরণ, LaTeX/KaTeX আর গণিত দেখানোটা ঠিক করো', autoParent: null, requiresDocument: true },
+  { id: 'redesign_diagram', label: 'ছবি সাজাও', icon: 'diagram', category: 'intent',
+    description: 'chart, ডায়াগ্রাম, concept map, flowchart, অথবা SVG ছবি/শিল্পকর্ম (গাছ, মানুষ, প্রাণী, প্রকৃতির দৃশ্য, জিনিস ইত্যাদি) নতুন করে বানাও/বদলে দাও', autoParent: null, requiresDocument: true },
+  { id: 'beautify', label: 'সুন্দর করো', icon: 'beautify', category: 'intent',
+    description: 'শুধু layout, লেখার ধরন আর দেখার সাজটা ভালো করো', autoParent: null, requiresDocument: true },
+  { id: 'refine_pagination', label: 'পৃষ্ঠা সাজাও [N]', icon: 'pagination', category: 'intent',
     hasParam: true, insertText: '@refine_pagination:', paramPattern: /@refine_pagination:(\d+)\b/i,
-    description: 'Fix only page-break/pagination of a specified page', autoParent: null, requiresDocument: true },
-  { id: 'long_pdf', label: 'Long PDF', icon: 'long', category: 'length', modes: ['pdf'],
-    description: 'Create a genuinely long, in-depth document — detailed explanations, derivations and worked math examples; length is decided by how much depth the topic supports, not a fixed page count. Use only with @Create PDF',
+    description: 'শুধু বলা পৃষ্ঠাটার page-break/পৃষ্ঠা ভাগ ঠিক করো', autoParent: null, requiresDocument: true },
+  { id: 'long_pdf', label: 'বিস্তারিত', icon: 'long', category: 'length', modes: ['pdf'],
+    description: 'সত্যিই লম্বা, গভীর ডকুমেন্ট বানাও — বিস্তারিত ব্যাখ্যা, derivation আর করা গণিতের উদাহরণসহ; লম্বা কতটা হবে তা বিষয়টা কতটা গভীরে যাওয়া যায় তার ওপর ঠিক হয়, নির্দিষ্ট পৃষ্ঠা সংখ্যায় না। শুধু @তৈরি করোর সাথে ব্যবহার করো',
     autoParent: 'create_pdf', requiresParent: 'create_pdf' },
-  { id: 'short_pdf', label: 'Short PDF', icon: 'short', category: 'length', modes: ['pdf'],
-    description: 'Compact version with only essential concepts and examples; use only with @Create PDF',
+  { id: 'short_pdf', label: 'সংক্ষেপে', icon: 'short', category: 'length', modes: ['pdf'],
+    description: 'শুধু দরকারি ধারণা আর উদাহরণসহ ছোট সংস্করণ; শুধু @তৈরি করোর সাথে ব্যবহার করো',
     autoParent: 'create_pdf', requiresParent: 'create_pdf' },
   // Slide-deck counterparts of Long/Short PDF. A page-count concept like
   // "Long PDF" doesn't mean anything for a slide deck, so these replace
   // long_pdf/short_pdf whenever the header's creation-mode dropdown is set
   // to Slides (see getModeFilteredAtCommands() in command-menu.js, which
   // reads the `modes` field on every @ command).
-  { id: 'long_slides', label: 'Detailed Deck', icon: 'long', category: 'length', modes: ['slides'],
-    description: 'More slides with deeper sub-points, examples and supporting detail per topic — one idea per slide, nothing crammed in. Use only with @Create Slides',
+  { id: 'long_slides', label: 'বিস্তারিত স্লাইড', icon: 'long', category: 'length', modes: ['slides'],
+    description: 'প্রতি বিষয়ে আরো গভীর ছোট point, উদাহরণ আর সহায়ক বিস্তারিতসহ বেশি Slide — এক Slide-এ একটাই ধারণা, কিছু ঠেসে ভরা না। শুধু @স্লাইড তৈরি করোর সাথে ব্যবহার করো',
     autoParent: 'create_pdf', requiresParent: 'create_pdf' },
-  { id: 'short_slides', label: 'Compact Deck', icon: 'short', category: 'length', modes: ['slides'],
-    description: 'A tight deck with fewer slides, each covering only the essential point — no filler slides. Use only with @Create Slides',
+  { id: 'short_slides', label: 'সংক্ষেপে স্লাইড', icon: 'short', category: 'length', modes: ['slides'],
+    description: 'কম Slide-এর গোছানো deck, প্রতিটায় শুধু দরকারি কথাটা — বাড়তি Slide নেই। শুধু @স্লাইড তৈরি করোর সাথে ব্যবহার করো',
     autoParent: 'create_pdf', requiresParent: 'create_pdf' },
-  { id: 'page', label: 'Page [N ...]', icon: 'page', category: 'target', hasParam: true,
+  { id: 'page', label: 'পৃষ্ঠা [N ...]', icon: 'page', category: 'target', hasParam: true,
     autoParent: null, insertText: '@page:', paramPattern: /@page\s*:?\s*(\d+(?:\s*[, ]\s*\d+)*)/i,
-    description: 'Target one or more pages, e.g. @page 5 10 11; use with Edit/Refine' },
-  { id: 'language', label: 'Language [X]', icon: 'language', category: 'language',
+    description: 'একটা বা বেশি পৃষ্ঠা বেছে নাও, যেমন @page 5 10 11; ঠিক করো/সাজিয়ে দাওর সাথে ব্যবহার করো' },
+  { id: 'language', label: 'ভাষা [X]', icon: 'language', category: 'language',
     hasParam: true, autoParent: null, insertText: '@language:', paramPattern: /@language:([a-zA-Z\u0980-\u09FF]+)\b/i,
-    description: 'Choose the output language, e.g. @language:bangla' },
-  { id: 'canvas', label: 'Canvas', icon: 'canvas', category: 'visual', autoParent: null,
-    description: 'Force at least one visual into the response: a table/diagram/concept map/SVG illustration/chart is always added, not just when it happens to help' },
-  { id: 'chat', label: 'Chat', icon: 'chat', category: 'intent',
-    description: 'Plain conversation; does not edit the document' }
+    description: 'উত্তরের ভাষা বেছে নাও, যেমন @language:bangla' },
+  { id: 'canvas', label: 'ছবি/ডায়াগ্রাম', icon: 'canvas', category: 'visual', autoParent: null,
+    description: 'উত্তরে অন্তত একটা ভিজ্যুয়াল থাকবেই: table/ডায়াগ্রাম/concept map/SVG ছবি/chart সবসময় যোগ হবে, শুধু কাজে লাগলেই না' },
+  { id: 'chat', label: 'চ্যাট', icon: 'chat', category: 'intent',
+    description: 'সাধারণ কথা; ডকুমেন্ট বদলায় না' }
 ];
 
 // ========================================================================
@@ -82,9 +82,9 @@ const AT_COMMANDS = [
 // ========================================================================
 
 const AT_COMMAND_CATEGORIES = [
-  { id: 'chat', label: 'Chat', icon: 'chat', description: 'Conversation' },
-  { id: 'create_edit', label: 'Create & Edit', icon: 'document', description: 'Create, edit and refine documents' },
-  { id: 'views', label: 'Views', icon: 'canvas', description: 'PDF, text and display options' }
+  { id: 'chat', label: 'চ্যাট', icon: 'chat', description: 'কথাবার্তা' },
+  { id: 'create_edit', label: 'তৈরি ও বদল', icon: 'document', description: 'ডকুমেন্ট তৈরি করো, বদলাও আর আরো ভালো করো' },
+  { id: 'views', label: 'দেখার ধরন', icon: 'canvas', description: 'PDF, লেখা আর দেখানোর অপশন' }
 ];
 
 const AT_COMMAND_PRIORITY = {
@@ -218,19 +218,19 @@ function _slideThemeFrom(o) {
 }
 
 const SLIDE_THEME_PRESETS = Object.freeze([
-  _slideThemeFrom({ id: 'classic', label: 'Classic Blue', accent: '#4f7df3' }),
-  _slideThemeFrom({ id: 'emerald', label: 'Emerald', accent: '#0f9b6c', accent2: '#5fd3a8',
+  _slideThemeFrom({ id: 'classic', label: 'ক্লাসিক নীল', accent: '#4f7df3' }),
+  _slideThemeFrom({ id: 'emerald', label: 'পান্না সবুজ', accent: '#0f9b6c', accent2: '#5fd3a8',
     text: '#10261f', muted: '#4b6358', tableStripe: '#f3faf7' }),
-  _slideThemeFrom({ id: 'sunset', label: 'Sunset', accent: '#e8590c', accent2: '#ffa94d',
+  _slideThemeFrom({ id: 'sunset', label: 'সূর্যাস্ত', accent: '#e8590c', accent2: '#ffa94d',
     text: '#2b1a10', muted: '#7c5a45', tableStripe: '#fff8f2' }),
-  _slideThemeFrom({ id: 'violet', label: 'Violet', accent: '#7c3aed', accent2: '#b197fc',
+  _slideThemeFrom({ id: 'violet', label: 'বেগুনি', accent: '#7c3aed', accent2: '#b197fc',
     text: '#1e1633', muted: '#6b5b8c', tableStripe: '#f8f5ff' }),
-  _slideThemeFrom({ id: 'graphite', label: 'Graphite', accent: '#334155', accent2: '#94a3b8',
+  _slideThemeFrom({ id: 'graphite', label: 'গ্রাফাইট', accent: '#334155', accent2: '#94a3b8',
     text: '#111827', muted: '#64748b', tableStripe: '#f1f5f9',
     fontLatin: 'Calibri',
     fontStack: "'Calibri', 'Segoe UI', 'Noto Sans Bengali', Arial, sans-serif",
     pdfFontStack: "Calibri, Arial, 'Noto Sans Bengali', 'Nirmala UI', sans-serif" }),
-  _slideThemeFrom({ id: 'editorial', label: 'Editorial Serif', accent: '#b4232a', accent2: '#e8868a',
+  _slideThemeFrom({ id: 'editorial', label: 'এডিটোরিয়াল সেরিফ', accent: '#b4232a', accent2: '#e8868a',
     text: '#222222', muted: '#6b6b6b', tableStripe: '#faf6f3',
     fontLatin: 'Georgia', fontBengali: 'Nirmala UI',
     fontStack: "Georgia, 'Noto Serif Bengali', 'Nirmala UI', 'Times New Roman', serif",

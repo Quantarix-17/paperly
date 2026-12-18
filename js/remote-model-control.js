@@ -112,7 +112,7 @@
         ? 'Gemini model এখন Paperly থেকে ঠিক করা: <b>' + controlledModelId() + '</b>' +
           (n ? ' (' + n + 'টা Gemini model-এ চালু)' : ' (Gemini model যোগ করলেই চালু হবে)') +
           '<br>তোমার API key তোমার device-এই থাকে — Paperly শুধু model-টা ঠিক করে দেয়, যাতে সবসময় সবচেয়ে ভালো/সাশ্রয়ী model চলে।'
-        : 'তুমি নিজের পছন্দের model ব্যবহার করছো। চাইলে Paperly-র recommended model-এ ফিরতে পারো।') +
+        : 'তুমি নিজের পছন্দের model ব্যবহার করছো। চাইলে Paperly-র সুপারিশ করা model-এ ফিরতে পারো।') +
       '</div>' +
       '<button type="button" class="topbar-btn" style="margin-top:10px" onclick="paperlyToggleModelControl()">' +
       (on ? 'নিজে বেছে নাও — নিজের model ব্যবহার করবো' : 'Paperly-র model ব্যবহার করো') +
@@ -139,7 +139,7 @@
       (has ? 'Gemini API key' : 'শুরু করতে শুধু API key বসাও') + '</div>' +
       '<div style="font-size:.86rem;line-height:1.55;opacity:.85">' +
       (has ? 'Key বদলাতে চাইলে নতুন key বসিয়ে Save করো।'
-           : '১. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"><b>এখানে চাপ দাও</b></a> → Google account দিয়ে login করো<br>' +
+           : '১. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"><b>এখানে চাপ দাও</b></a> → Google account দিয়ে লগইন করো<br>' +
              '২. <b>Create API key</b> বাটনে চাপ দাও → key-টা copy করো<br>' +
              '৩. এই page-এ ফিরে এসে নিচে paste করে <b>Save করো</b> চাপ দাও<br>' +
              '<span style="opacity:.75">একবারই করতে হবে। key শুধু তোমার ফোনেই থাকবে।</span>') +
@@ -247,7 +247,7 @@ window.paperlyShowKeyGuide = function () {
       (i > 0 ? '<button type="button" class="topbar-btn" id="pkg-prev">← আগের</button>' : '') +
       '<button type="button" class="topbar-btn" id="pkg-close">বন্ধ করো</button>' +
       '<button type="button" class="topbar-btn btn-primary" id="pkg-next">' +
-      (i === total - 1 ? 'বুঝেছি ' : 'পরের ধাপ →') + '</button></div></div>';
+      (i === total - 1 ? 'বুঝেছি' : 'পরের ধাপ →') + '</button></div></div>';
     var prev = wrap.querySelector('#pkg-prev');
     if (prev) prev.onclick = function () { i--; render(); };
     wrap.querySelector('#pkg-close').onclick = function () { wrap.remove(); };

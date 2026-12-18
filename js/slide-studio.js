@@ -152,26 +152,26 @@ let _customBgScopeAll = false;
 // SLIDE BACKGROUNDS — 20 FIXED, PRE-DESIGNED PRESETS
 // ========================================================================
 const SLIDE_BACKGROUNDS = [
-  { id: 'sunrise', label: 'Sunrise Blush', css: 'linear-gradient(135deg,#ffecd2 0%,#fcb69f 100%)', pptx: 'FCB69F', dark: false },
-  { id: 'ocean-depth', label: 'Ocean Depth', css: 'linear-gradient(135deg,#2b5876 0%,#4e4376 100%)', pptx: '2B5876', dark: true },
-  { id: 'aurora-mint', label: 'Aurora Mint', css: 'linear-gradient(135deg,#d4fc79 0%,#96e6a1 100%)', pptx: '96E6A1', dark: false },
-  { id: 'midnight-navy', label: 'Midnight Navy', css: 'linear-gradient(135deg,#0f2027 0%,#203a43 55%,#2c5364 100%)', pptx: '0F2027', dark: true },
-  { id: 'rose-gold', label: 'Rose Gold', css: 'linear-gradient(135deg,#f7cac9 0%,#f4a9a8 100%)', pptx: 'F4A9A8', dark: false },
-  { id: 'slate-pro', label: 'Slate Professional', css: 'linear-gradient(135deg,#e2e8f0 0%,#cbd5e1 100%)', pptx: 'CBD5E1', dark: false },
-  { id: 'royal-purple', label: 'Royal Purple', css: 'linear-gradient(135deg,#41295a 0%,#2f0743 100%)', pptx: '2F0743', dark: true },
-  { id: 'sunset-orange', label: 'Sunset Orange', css: 'linear-gradient(135deg,#ff9a56 0%,#ff6666 100%)', pptx: 'FF7A56', dark: false },
-  { id: 'emerald-corp', label: 'Emerald Corporate', css: 'linear-gradient(135deg,#0f9b6c 0%,#0c6b58 100%)', pptx: '0F9B6C', dark: true },
-  { id: 'sky-fresh', label: 'Sky Fresh', css: 'linear-gradient(135deg,#89f7fe 0%,#66a6ff 100%)', pptx: '66A6FF', dark: false },
-  { id: 'charcoal-editorial', label: 'Charcoal Editorial', css: 'linear-gradient(135deg,#232526 0%,#414345 100%)', pptx: '232526', dark: true },
-  { id: 'peach-cream', label: 'Peach Cream', css: 'linear-gradient(135deg,#fddb92 0%,#d1fdff 100%)', pptx: 'FDDB92', dark: false },
-  { id: 'berry-punch', label: 'Berry Punch', css: 'linear-gradient(135deg,#ff5f6d 0%,#ffc371 100%)', pptx: 'FF5F6D', dark: false },
-  { id: 'deep-teal', label: 'Deep Teal', css: 'linear-gradient(135deg,#134e5e 0%,#71b280 100%)', pptx: '134E5E', dark: true },
-  { id: 'lavender-fields', label: 'Lavender Fields', css: 'linear-gradient(135deg,#c471f5 0%,#fa71cd 100%)', pptx: 'C471F5', dark: false },
-  { id: 'golden-hour', label: 'Golden Hour', css: 'linear-gradient(135deg,#f6d365 0%,#fda085 100%)', pptx: 'F6D365', dark: false },
-  { id: 'graphite-blue', label: 'Graphite Blue', css: 'linear-gradient(135deg,#3a6073 0%,#16222a 100%)', pptx: '16222A', dark: true },
-  { id: 'cotton-candy', label: 'Cotton Candy', css: 'linear-gradient(135deg,#fbc2eb 0%,#a6c1ee 100%)', pptx: 'A6C1EE', dark: false },
-  { id: 'forest-corp', label: 'Forest Corporate', css: 'linear-gradient(135deg,#0b3d2e 0%,#11998e 100%)', pptx: '0B3D2E', dark: true },
-  { id: 'crimson-bold', label: 'Crimson Bold', css: 'linear-gradient(135deg,#0f0c29 0%,#302b63 55%,#24243e 100%)', pptx: '24243E', dark: true }
+  { id: 'sunrise', label: 'সূর্যোদয়ের আভা', css: 'linear-gradient(135deg,#ffecd2 0%,#fcb69f 100%)', pptx: 'FCB69F', dark: false },
+  { id: 'ocean-depth', label: 'মহাসাগরের গভীরতা', css: 'linear-gradient(135deg,#2b5876 0%,#4e4376 100%)', pptx: '2B5876', dark: true },
+  { id: 'aurora-mint', label: 'অরোরা মিন্ট', css: 'linear-gradient(135deg,#d4fc79 0%,#96e6a1 100%)', pptx: '96E6A1', dark: false },
+  { id: 'midnight-navy', label: 'মিডনাইট নেভি', css: 'linear-gradient(135deg,#0f2027 0%,#203a43 55%,#2c5364 100%)', pptx: '0F2027', dark: true },
+  { id: 'rose-gold', label: 'রোজ গোল্ড', css: 'linear-gradient(135deg,#f7cac9 0%,#f4a9a8 100%)', pptx: 'F4A9A8', dark: false },
+  { id: 'slate-pro', label: 'স্লেট প্রফেশনাল', css: 'linear-gradient(135deg,#e2e8f0 0%,#cbd5e1 100%)', pptx: 'CBD5E1', dark: false },
+  { id: 'royal-purple', label: 'রয়্যাল বেগুনি', css: 'linear-gradient(135deg,#41295a 0%,#2f0743 100%)', pptx: '2F0743', dark: true },
+  { id: 'sunset-orange', label: 'সানসেট কমলা', css: 'linear-gradient(135deg,#ff9a56 0%,#ff6666 100%)', pptx: 'FF7A56', dark: false },
+  { id: 'emerald-corp', label: 'পান্না কর্পোরেট', css: 'linear-gradient(135deg,#0f9b6c 0%,#0c6b58 100%)', pptx: '0F9B6C', dark: true },
+  { id: 'sky-fresh', label: 'আকাশি সতেজ', css: 'linear-gradient(135deg,#89f7fe 0%,#66a6ff 100%)', pptx: '66A6FF', dark: false },
+  { id: 'charcoal-editorial', label: 'চারকোল এডিটোরিয়াল', css: 'linear-gradient(135deg,#232526 0%,#414345 100%)', pptx: '232526', dark: true },
+  { id: 'peach-cream', label: 'পিচ ক্রিম', css: 'linear-gradient(135deg,#fddb92 0%,#d1fdff 100%)', pptx: 'FDDB92', dark: false },
+  { id: 'berry-punch', label: 'বেরি পাঞ্চ', css: 'linear-gradient(135deg,#ff5f6d 0%,#ffc371 100%)', pptx: 'FF5F6D', dark: false },
+  { id: 'deep-teal', label: 'গাঢ় টিল', css: 'linear-gradient(135deg,#134e5e 0%,#71b280 100%)', pptx: '134E5E', dark: true },
+  { id: 'lavender-fields', label: 'ল্যাভেন্ডার মাঠ', css: 'linear-gradient(135deg,#c471f5 0%,#fa71cd 100%)', pptx: 'C471F5', dark: false },
+  { id: 'golden-hour', label: 'সোনালি মুহূর্ত', css: 'linear-gradient(135deg,#f6d365 0%,#fda085 100%)', pptx: 'F6D365', dark: false },
+  { id: 'graphite-blue', label: 'গ্রাফাইট নীল', css: 'linear-gradient(135deg,#3a6073 0%,#16222a 100%)', pptx: '16222A', dark: true },
+  { id: 'cotton-candy', label: 'কটন ক্যান্ডি', css: 'linear-gradient(135deg,#fbc2eb 0%,#a6c1ee 100%)', pptx: 'A6C1EE', dark: false },
+  { id: 'forest-corp', label: 'বন কর্পোরেট', css: 'linear-gradient(135deg,#0b3d2e 0%,#11998e 100%)', pptx: '0B3D2E', dark: true },
+  { id: 'crimson-bold', label: 'ক্রিমসন বোল্ড', css: 'linear-gradient(135deg,#0f0c29 0%,#302b63 55%,#24243e 100%)', pptx: '24243E', dark: true }
 ];
 
 function getSlideBackgroundById(id) {
@@ -217,7 +217,7 @@ function _resolveSlideBackground(slide, deck) {
 const SLIDE_AUTO_BG_STORAGE_KEY = 'aipdf_slide_auto_background_mode';
 const SLIDE_AUTO_BG_LEGACY_KEY = 'aipdf_slide_auto_background_enabled';
 const SLIDE_AUTO_BG_MODES = ['off', 'single', 'varied'];
-const SLIDE_AUTO_BG_MODE_LABELS = { off: 'Off', single: 'Single', varied: 'Varied' };
+const SLIDE_AUTO_BG_MODE_LABELS = { off: 'বন্ধ', single: 'একটি', varied: 'বিভিন্ন' };
 
 function getSlideAutoBackgroundMode() {
   try {
@@ -249,10 +249,10 @@ function _updateAutoBgButtonLabel() {
   const btn = document.getElementById('slide-auto-bg-toggle-btn');
   if (!btn) return;
   const mode = getSlideAutoBackgroundMode();
-  const label = SLIDE_AUTO_BG_MODE_LABELS[mode] || 'Off';
+  const label = SLIDE_AUTO_BG_MODE_LABELS[mode] || 'বন্ধ';
   btn.classList.toggle('active', mode !== 'off');
   btn.setAttribute('aria-pressed', mode !== 'off' ? 'true' : 'false');
-  btn.innerHTML = `${typeof getUIIcon === 'function' ? getUIIcon('background') : '🎨'} Auto BG: ${label}`;
+  btn.innerHTML = `${typeof getUIIcon === 'function' ? getUIIcon('background') : '🎨'} অটো ব্যাকগ্রাউন্ড: ${label}`;
 }
 
 function cycleSlideAutoBackgroundMode() {
@@ -263,9 +263,9 @@ function cycleSlideAutoBackgroundMode() {
   _updateAutoBgButtonLabel();
   if (typeof displayToastNotification === 'function') {
     const msgs = {
-      off: '🎨 Auto Background: OFF — new decks get a plain white canvas.',
-      single: '🎨 Auto Background: SINGLE — the next generated deck gets ONE designed background applied to every slide.',
-      varied: '🎨 Auto Background: VARIED — the next generated deck gets one coordinated background family (hero, section, content variants), assigned per slide by role.'
+      off: '🎨 অটো ব্যাকগ্রাউন্ড: বন্ধ — নতুন ডেকে সাদামাটা সাদা ক্যানভাস থাকবে।',
+      single: '🎨 অটো ব্যাকগ্রাউন্ড: একটি — পরের তৈরি ডেকে একটা ডিজাইন করা ব্যাকগ্রাউন্ড সব Slide-এ বসবে।',
+      varied: '🎨 অটো ব্যাকগ্রাউন্ড: বিভিন্ন — পরের তৈরি ডেকে একটা মিলিয়ে-সাজানো ব্যাকগ্রাউন্ড পরিবার (হিরো, সেকশন, কনটেন্টের ভিন্ন রূপ) প্রতিটি Slide-এ তার ভূমিকা অনুযায়ী বসবে।'
     };
     displayToastNotification(msgs[next]);
   }
@@ -338,10 +338,10 @@ const SLIDE_CONTENT_CATEGORIES = [
 // (plus a "type my own" option) so the user picks from a stable, known set
 // instead of AI-invented option text that could vary between requests.
 const SLIDE_CATEGORY_DISPLAY_LABELS = {
-  academic: { en: 'Academic / Class Notes', bn: 'একাডেমিক / ক্লাস নোট' },
-  business: { en: 'Business / Pitch Deck', bn: 'বিজনেস / পিচ ডেক' },
-  office: { en: 'Office / Report', bn: 'অফিস / রিপোর্ট' },
-  general: { en: 'General / Other', bn: 'সাধারণ / অন্যান্য' }
+  academic: { en: 'একাডেমিক / ক্লাস নোট', bn: 'একাডেমিক / ক্লাস নোট' },
+  business: { en: 'বিজনেস / পিচ ডেক', bn: 'বিজনেস / পিচ ডেক' },
+  office: { en: 'অফিস / রিপোর্ট', bn: 'অফিস / রিপোর্ট' },
+  general: { en: 'সাধারণ / অন্যান্য', bn: 'সাধারণ / অন্যান্য' }
 };
 
 function _slideContentCategoryRules() {
@@ -856,13 +856,13 @@ function _bgRoleForLayout(layout) {
 function _bgColorName(hex) {
   const lum = _dcLum(hex), fam = _hexToHueFamily(hex);
   const rgb = _dcRgb(hex), sat = (Math.max.apply(null, rgb) - Math.min.apply(null, rgb)) / 255;
-  const tone = lum < 0.08 ? 'Deep' : lum > 0.85 ? (fam === 'yellow' || fam === 'orange' || fam === 'white' ? 'Warm' : 'Pale') : sat < 0.35 ? 'Muted' : 'Rich';
-  const names = { white: 'Paper', grey: 'Slate', black: 'Ink', red: 'Crimson', orange: 'Amber', yellow: 'Cream', green: 'Green', teal: 'Teal', blue: 'Cobalt', purple: 'Violet', pink: 'Rose', unknown: 'Neutral' };
+  const tone = lum < 0.08 ? 'গাঢ়' : lum > 0.85 ? (fam === 'yellow' || fam === 'orange' || fam === 'white' ? 'উষ্ণ' : 'ফ্যাকাশে') : sat < 0.35 ? 'মৃদু' : 'সমৃদ্ধ';
+  const names = { white: 'কাগজ', grey: 'স্লেট', black: 'কালি', red: 'ক্রিমসন', orange: 'অ্যাম্বার', yellow: 'ক্রিম', green: 'সবুজ', teal: 'টিল', blue: 'কোবাল্ট', purple: 'বেগুনি', pink: 'গোলাপি', unknown: 'নিরপেক্ষ' };
   return `${tone} ${names[fam] || fam}`;
 }
 function slideBackgroundRecommendation(contract) {
   const p = contract.palette, d = contract.dna || {};
-  const tex = { orb_grid: 'Fine Grid', blueprint_grid: 'Fine Grid', editorial_lines: 'Ruled Lines', topographic: 'Contour Lines', paper_layer: 'Paper Grain', diagonal_editorial: 'Dot Cluster', soft_arc: 'Thin Arcs', minimal_frame: 'Hairline Frame' }[contract.bgRecipe] || 'Soft Glow';
+  const tex = { orb_grid: 'সূক্ষ্ম গ্রিড', blueprint_grid: 'সূক্ষ্ম গ্রিড', editorial_lines: 'টানা লাইন', topographic: 'কনট্যুর লাইন', paper_layer: 'কাগজের দানা', diagonal_editorial: 'বিন্দুর গুচ্ছ', soft_arc: 'পাতলা বাঁক', minimal_frame: 'চুলের মতো ফ্রেম' }[contract.bgRecipe] || 'নরম আভা';
   return {
     family: String(d.backgroundFamily || 'Professional').replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase()),
     hero: _bgColorName(_dcDarkenUntil(_dcMix(p.primary, '#05070f', 0.55), 0.12)),
@@ -902,8 +902,9 @@ function buildSlideBackground(recipeId, tokens, role) {
     a: x => Math.min(0.9, x * k * (dark ? 1 : 1))
   };
   const svgFn = _bgSvgEngineOn() && SLIDE_BG_SVG_RECIPES[recipeId];
-  const roleLabel = { hero: 'Hero · ', section: 'Section · ', visual: 'Visual · ', data: 'Data · ', final: 'Final · ' }[role] || '';
-  const label = (roleLabel + (recipeId || 'clean_mesh').replace(/_/g, ' ')).slice(0, 40);
+  const roleLabel = { hero: 'হিরো · ', section: 'সেকশন · ', visual: 'ভিজ্যুয়াল · ', data: 'ডেটা · ', final: 'শেষ · ' }[role] || '';
+  const recipeLabel = { clean_mesh: 'পরিষ্কার মেশ', orb_grid: 'অর্ব গ্রিড', corner_glow: 'কোণার আভা', diagonal_ribbon: 'তির্যক ফিতা', paper_wave: 'কাগজের ঢেউ', blueprint_grid: 'ব্লুপ্রিন্ট গ্রিড', soft_blob: 'নরম ব্লব', geometric_cut: 'জ্যামিতিক কাট', dark_glow: 'গাঢ় আভা', editorial_lines: 'এডিটোরিয়াল লাইন', topographic: 'টপোগ্রাফিক', minimal_frame: 'মিনিমাল ফ্রেম', clean_plain: 'পরিষ্কার সাদামাটা', soft_mesh: 'নরম মেশ', asymmetric_corner: 'অসম কোণ', paper_layer: 'কাগজের স্তর', diagonal_editorial: 'তির্যক এডিটোরিয়াল', soft_arc: 'নরম বাঁক', data_grid: 'ডেটা গ্রিড' }[recipeId] || (recipeId || 'clean_mesh').replace(/_/g, ' ');
+  const label = (roleLabel + recipeLabel).slice(0, 40);
   if (svgFn) {
     const comp = _bgComposeSvg(svgFn(c, role), role, c, `bg-${recipeId}-${role}`, k);
     return { label, css: `linear-gradient(135deg, ${c.base} 0%, ${c.base2} 100%)`, pptx: base.slice(1).toUpperCase(), dark, svg: comp.svg, metrics: comp.metrics };
@@ -1032,7 +1033,7 @@ function pickSlideArtDirection(categoryId, purposeId, opts) {
 const SLIDE_PURPOSES = {
   academic_notes: {
     id: 'academic_notes', legacyCategory: 'academic', tier: 'A', density: 'balanced',
-    label: { en: 'Academic Notes', bn: 'একাডেমিক নোট' },
+    label: { en: 'একাডেমিক নোট', bn: 'একাডেমিক নোট' },
     content:
       'Write premium digital CLASS NOTES in textbook style, not a presentation. Use these note blocks wherever the subject has them: Definition, Key Terms, Explanation, Classification, Formula, Example / Worked Example, Important Points, Difference, Process, Summary, Exam Focus, Common Mistake, Likely Question. Each slide is one note block with a clear heading. Never write marketing fragments and never force a block the material does not have.',
     forms: ['definition', 'key_terms', 'explanation', 'classification', 'formula', 'worked_example', 'comparison', 'process', 'cause_effect', 'exam_focus', 'misconception', 'recap'],
@@ -1043,7 +1044,7 @@ const SLIDE_PURPOSES = {
   },
   presentation: {
     id: 'presentation', legacyCategory: 'business', tier: 'A', density: 'airy',
-    label: { en: 'Presentation', bn: 'প্রেজেন্টেশন' },
+    label: { en: 'প্রেজেন্টেশন', bn: 'প্রেজেন্টেশন' },
     content:
       'Write for an audience in a room: very little text per slide, one big headline, visual-led compositions, statement slides, real statistics, comparisons, a story arc, section dividers, a strong opening and a strong ending.',
     forms: ['statement', 'big_number', 'comparison', 'story', 'image_led', 'section', 'quote', 'timeline'],
@@ -1054,7 +1055,7 @@ const SLIDE_PURPOSES = {
   },
   report: {
     id: 'report', legacyCategory: 'office', tier: 'A', density: 'balanced',
-    label: { en: 'Report', bn: 'রিপোর্ট' },
+    label: { en: 'রিপোর্ট', bn: 'রিপোর্ট' },
     content:
       'Write a formal, restrained analytical report: precise fact-first statements, tables, charts, findings, methodology, conclusion and recommendations. Every number must come from the request or the attached source — never invent data.',
     forms: ['finding', 'table', 'chart', 'methodology', 'comparison', 'conclusion', 'recommendation'],
@@ -1065,7 +1066,7 @@ const SLIDE_PURPOSES = {
   },
   study_guide: {
     id: 'study_guide', legacyCategory: 'academic', tier: 'A', density: 'rich',
-    label: { en: 'Study Guide', bn: 'স্টাডি গাইড' },
+    label: { en: 'স্টাডি গাইড', bn: 'স্টাডি গাইড' },
     content:
       'Write an exam-oriented revision guide: concept -> explanation -> example -> recap. Include definitions, formulas, quick-revision lists, common mistakes and likely questions. Information-dense but controlled: short lines, strong hierarchy, no filler.',
     forms: ['definition', 'formula', 'explanation', 'example', 'quick_revision', 'misconception', 'likely_question', 'recap'],
@@ -1076,7 +1077,7 @@ const SLIDE_PURPOSES = {
   },
   visual_explainer: {
     id: 'visual_explainer', legacyCategory: 'general', tier: 'B', density: 'airy',
-    label: { en: 'Visual Explainer', bn: 'ভিজ্যুয়াল এক্সপ্লেইনার' },
+    label: { en: 'ভিজ্যুয়াল এক্সপ্লেইনার', bn: 'ভিজ্যুয়াল এক্সপ্লেইনার' },
     content:
       'Explain through pictures: concept maps, processes, sequences and visual comparisons with large image slots and only a few words per slide. Every slide should be understandable from its visual first.',
     forms: ['concept_map', 'process', 'sequence', 'visual_comparison', 'image_slot', 'annotated_visual'],
@@ -1370,7 +1371,7 @@ function buildDesignContract(j, artDir, ctx) {
   if (purpose && purpose.tier === 'A' && purpose.bgRecipes.indexOf(bgRecipe) === -1) bgRecipe = purpose.bgRecipes[0];
 
   const contract = {
-    theme_name: clip(j.theme_name, 60) || (artDir && artDir.label) || 'Deck Theme',
+    theme_name: clip(j.theme_name, 60) || (artDir && artDir.label) || 'ডেক থিম',
     style: clip(j.style, 60) || (artDir && artDir.label) || '',
     adaptation: clip(j.adaptation, 280),
     voice: clip(j.voice, 120),
@@ -3336,7 +3337,7 @@ function sanitizeSlideDeckJSON(raw, autoBgMode) {
       if (!_dcIsBackgroundFamily(backgrounds) && Number.isInteger(aiIdx) && aiIdx >= 0 && aiIdx < backgrounds.length) bgIndex = aiIdx;
     }
     return {
-      title: title || 'Untitled Slide',
+      title: title || 'শিরোনামহীন Slide',
       bullets,
       visual: visualRaw,
       visualSVG: null,
@@ -3442,9 +3443,9 @@ function renderImagePlaceholderSVG(shape, description) {
 
   const badge =
     `<rect x="${cx - 34}" y="${cy + 24}" width="68" height="22" rx="11" style="fill:${A};fill-opacity:0.12"/>` +
-    `<text x="${cx}" y="${cy + 39}" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" letter-spacing="2.2" font-weight="700" style="fill:${M}">IMAGE</text>`;
+    `<text x="${cx}" y="${cy + 39}" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="700" style="fill:${M}">ছবি</text>`;
 
-  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Image placeholder">` +
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ছবির জায়গা">` +
     (tip ? `<title>${tip}</title>` : '') +
     `${frame}${marks}${icon}${badge}</svg>`;
 }
@@ -3579,7 +3580,7 @@ function _imagePlaceholderEditorHTML(target, parsed, slotAspect, widthPct) {
   const spec = _phBuildSpec(parsed.shape, slotAspect);
   const id = _phRegister(target, spec);
   const circle = spec.shape === 'circle';
-  const descRaw = parsed.description || 'Image needed here';
+  const descRaw = parsed.description || 'এখানে ছবি লাগবে';
   const desc = _escSlideHtml(descRaw);
   const btnGuard = 'onmousedown="event.preventDefault()"';
   // Clean by default: icon + "+" + size chip. The prompt is one click away (Prompt) or one click to the clipboard (Copy prompt).
@@ -3587,14 +3588,14 @@ function _imagePlaceholderEditorHTML(target, parsed, slotAspect, widthPct) {
     <div class="ss-imgph-cue" aria-hidden="true"></div>
     <div class="ss-imgph-inner">
       <div class="ss-imgph-center">
-        <button type="button" class="ss-imgph-plus" title="Add image" aria-label="Add image" ${btnGuard} onclick="event.stopPropagation(); triggerPlaceholderImageUpload('${id}')"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button>
-        <span class="ss-imgph-label">IMAGE</span>
+        <button type="button" class="ss-imgph-plus" title="ছবি যোগ করো" aria-label="ছবি যোগ করো" ${btnGuard} onclick="event.stopPropagation(); triggerPlaceholderImageUpload('${id}')"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button>
+        <span class="ss-imgph-label">ছবি</span>
       </div>
       <div class="ss-imgph-foot">
-        <span class="ss-imgph-size">${spec.w} × ${spec.h} px · ${spec.ratio}${circle ? ' · circle' : ''}</span>
+        <span class="ss-imgph-size">${spec.w} × ${spec.h} px · ${spec.ratio}${circle ? ' · বৃত্ত' : ''}</span>
         <span class="ss-imgph-actions">
-          <button type="button" class="ss-imgph-copy ss-imgph-peek" title="Show or hide the AI image prompt" ${btnGuard} onclick="event.stopPropagation(); toggleImagePlaceholderPrompt(this)">Prompt</button>
-          <button type="button" class="ss-imgph-copy" title="Copy prompt with size" ${btnGuard} onclick="event.stopPropagation(); copyImagePlaceholderPrompt('${id}', this)">Copy prompt</button>
+          <button type="button" class="ss-imgph-copy ss-imgph-peek" title="AI ছবির Prompt দেখাও বা লুকাও" ${btnGuard} onclick="event.stopPropagation(); toggleImagePlaceholderPrompt(this)">Prompt</button>
+          <button type="button" class="ss-imgph-copy" title="সাইজসহ Prompt কপি করো" ${btnGuard} onclick="event.stopPropagation(); copyImagePlaceholderPrompt('${id}', this)">Prompt কপি করো</button>
         </span>
       </div>
       <div class="ss-imgph-prompt">${desc}</div>
@@ -3606,7 +3607,7 @@ function toggleImagePlaceholderPrompt(btn) {
   const ph = btn && btn.closest ? btn.closest('.ss-imgph') : null;
   if (!ph) return;
   const open = ph.classList.toggle('ss-imgph-open');
-  btn.textContent = open ? 'Hide' : 'Prompt';
+  btn.textContent = open ? 'লুকাও' : 'Prompt';
 }
 
 function _phCopyText(text) {
@@ -3635,12 +3636,12 @@ function copyImagePlaceholderPrompt(id, btn) {
   _phCopyText(text).then(() => {
     if (btn) {
       const old = btn.textContent;
-      btn.textContent = 'Copied ✓';
+      btn.textContent = 'কপি হয়েছে ✓';
       setTimeout(() => { btn.textContent = old; }, 1500);
     }
-    if (typeof displayToastNotification === 'function') displayToastNotification('Prompt copied.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('Prompt কপি হয়েছে।');
   }).catch(() => {
-    if (typeof displayToastNotification === 'function') displayToastNotification('Could not copy the prompt.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('Prompt-টা কপি করা যায়নি।');
   });
 }
 
@@ -3666,7 +3667,7 @@ function triggerPlaceholderImageUpload(id) {
 // image); if there is no placeholder to restore, the visual is removed.
 function _imageRemoveBtnHTML(target, circle) {
   const id = _phRegister(target, null);
-  return `<button type="button" class="ss-img-remove${circle ? ' ss-img-remove-circle' : ''}" title="Remove image" aria-label="Remove image" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); removePlaceholderImage('${id}')"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/></svg></button>`;
+  return `<button type="button" class="ss-img-remove${circle ? ' ss-img-remove-circle' : ''}" title="ছবি সরাও" aria-label="ছবি সরাও" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); removePlaceholderImage('${id}')"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/></svg></button>`;
 }
 
 function removePlaceholderImage(id) {
@@ -3686,7 +3687,7 @@ function removePlaceholderImage(id) {
   target.phRaw = null;
   if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(APP_STATE.slideDeck);
   renderSlideDeckPreview(APP_STATE.slideDeck);
-  if (typeof displayToastNotification === 'function') displayToastNotification('Image removed.');
+  if (typeof displayToastNotification === 'function') displayToastNotification('ছবি সরানো হয়েছে।');
 }
 window.removePlaceholderImage = removePlaceholderImage;
 
@@ -3949,7 +3950,7 @@ async function _continueSlideOutlineFlow(pending, userMessage, env) {
     if (revised) {
       pending.outline = revised;
       _setPendingSlideOutline(pending);
-      const note = (typeof j.note === 'string' && j.note.trim()) ? j.note.trim() : (isBn ? 'আউটলাইন আপডেট করা হয়েছে।' : 'Outline updated.');
+      const note = (typeof j.note === 'string' && j.note.trim()) ? j.note.trim() : (isBn ? 'আউটলাইন আপডেট করা হয়েছে।' : 'আউটলাইন আপডেট করা হয়েছে।');
       return { result: { ok: false, outline: revised, outlineNote: note, isBn } };
     }
   }
@@ -3961,8 +3962,8 @@ async function _continueSlideOutlineFlow(pending, userMessage, env) {
       outline: pending.outline,
       isBn,
       outlineNote: isBn
-        ? '⚠️ পরিবর্তনটি প্রয়োগ করা যায়নি, আউটলাইন আগের মতোই আছে। অন্যভাবে লিখে আবার বলুন।'
-        : '⚠️ I couldn\'t apply that change, so the outline is unchanged. Try rephrasing it.'
+        ? '⚠️ পরিবর্তনটি প্রয়োগ করা যায়নি, আউটলাইন আগের মতোই আছে। অন্যভাবে লিখে আবার বলো।'
+        : '⚠️ পরিবর্তনটি প্রয়োগ করা যায়নি, আউটলাইন আগের মতোই আছে। অন্যভাবে লিখে আবার বলো।'
     }
   };
 }
@@ -4020,7 +4021,7 @@ async function _buildSlideDeckFromOutline(pending, env) {
   const ranges = _outlineBatchRanges(total, !!outline);
 
   if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-    ProgressUI.show('Generating Slides...', outline ? 'Building the deck from your approved outline…' : 'AI is planning the deck…');
+    ProgressUI.show('Slide তৈরি হচ্ছে...', outline ? 'তোমার অনুমোদিত আউটলাইন থেকে ডেক বানানো হচ্ছে…' : 'AI ডেকের পরিকল্পনা করছে…');
     if (ProgressUI.startAutoEstimate) ProgressUI.startAutoEstimate(APP_CONFIG.SINGLE_SHOT_ESTIMATED_SECONDS * ranges.length);
   }
 
@@ -4033,7 +4034,7 @@ async function _buildSlideDeckFromOutline(pending, env) {
     pending.artDirectionId = artDir.id;
     const fingerprints = _deckFpLoad();
     let designBrief = null;
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Designing the look…', 6, 20, { indeterminate: true });
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('লুকটা ডিজাইন করা হচ্ছে…', 6, 20, { indeterminate: true });
     try {
       designBrief = await _generateDeckDesignBrief(pending, artDir, fingerprints, autoBgMode, env);
     } catch (briefErr) {
@@ -4055,8 +4056,8 @@ async function _buildSlideDeckFromOutline(pending, env) {
         const from = 20 + Math.round((ri / ranges.length) * 55);
         const to = 20 + Math.round(((ri + 1) / ranges.length) * 55);
         const label = ranges.length > 1
-          ? `Writing slides ${range[0] + 1}–${range[1]} of ${total}…`
-          : 'AI slide generation in progress…';
+          ? `${total}-এর মধ্যে ${range[0] + 1}–${range[1]} নম্বর Slide লেখা হচ্ছে…`
+          : 'AI দিয়ে Slide তৈরি চলছে…';
         ProgressUI.setStage(label, from, to, { indeterminate: true });
       }
 
@@ -4089,8 +4090,8 @@ async function _buildSlideDeckFromOutline(pending, env) {
       if (!parsed) parsed = attemptRepairAndParse(result.content);
       if (!parsed || !Array.isArray(parsed.slides) || !parsed.slides.length) {
         throw new Error(ranges.length > 1
-          ? `The AI did not return usable slides for part ${ri + 1} of ${ranges.length}.`
-          : 'The AI did not return a usable slide deck.');
+          ? `AI ${ranges.length} ভাগের ${ri + 1} নম্বর ভাগের জন্য ব্যবহারযোগ্য Slide দেয়নি।`
+          : 'AI ব্যবহারযোগ্য Slide ডেক দেয়নি।');
       }
       if (ri === 0) {
         deckRaw = parsed;
@@ -4105,14 +4106,14 @@ async function _buildSlideDeckFromOutline(pending, env) {
       parsed.slides.forEach(s => mergedSlides.push(s));
     }
 
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Building slides…', 75, 92);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Slide বানানো হচ্ছে…', 75, 92);
 
     deckRaw.slides = mergedSlides;
     if (outline && !deckRaw.deck_title) deckRaw.deck_title = outline.deck_title;
     let deck;
     _slideElementCtx = { purposeId: pending.purposeId, subjectId: pending.subjectId, palette: contract.palette };
     try { deck = sanitizeSlideDeckJSON(deckRaw, autoBgMode); } finally { _slideElementCtx = null; }
-    if (!deck) throw new Error('The AI did not return a usable slide deck.');
+    if (!deck) throw new Error('AI ব্যবহারযোগ্য Slide ডেক দেয়নি।');
     deck.design = designSummary(contract);
     try { recordSlidePreference(deck.design, 0.4); } catch (_) {}
     // Signature slides (1-2 deliberately unusual slides in a long deck), then the density / lint / repair pass.
@@ -4148,14 +4149,14 @@ async function _buildSlideDeckFromOutline(pending, env) {
     // Keep the approved outline pending so the user can just press
     // "Generate deck" again instead of starting over.
     if (outline) {
-      const msg = (e && e.message) ? String(e.message) : 'Unknown error.';
+      const msg = (e && e.message) ? String(e.message) : 'অজানা ত্রুটি।';
       return {
         ok: false,
         outline,
         isBn,
         outlineNote: isBn
-          ? `⚠️ ডেক তৈরি ব্যর্থ হয়েছে: ${msg} আউটলাইন সংরক্ষিত আছে — আবার "ডেক বানাও" চাপুন।`
-          : `⚠️ Deck generation failed: ${msg} Your outline is still saved — press "Generate deck" to retry.`
+          ? `⚠️ ডেক তৈরি ব্যর্থ হয়েছে: ${msg} আউটলাইন সংরক্ষিত আছে — আবার "ডেক বানাও" চাপো।`
+          : `⚠️ ডেক তৈরি ব্যর্থ হয়েছে: ${msg} আউটলাইন সংরক্ষিত আছে — আবার "ডেক বানাও" চাপো।`
       };
     }
     throw e;
@@ -4269,12 +4270,12 @@ async function generateSlideDeckDirectMode(promptText, fileContextString, models
     return { ok: false, outline, isBn: _slideIsBengali(promptText, outputLanguage) };
   } catch (e) {
     console.error('[Slide Studio] generation failed:', e);
-    const errorMsg = (e && e.message) ? String(e.message) : 'Unknown error.';
+    const errorMsg = (e && e.message) ? String(e.message) : 'অজানা ত্রুটি।';
     if (e && e.noModelConfigured) {
-      if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', '⚠️ No AI model configured. Please click the "AI Models" button in the top bar, add a model, and try again.');
+      if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', '⚠️ কোনো AI মডেল সেট করা নেই। উপরের বারের AI মডেল বাটনে ক্লিক করে একটা মডেল যোগ করে আবার চেষ্টা করো।');
     } else {
-      if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `⚠️ Slide generation failed: ${errorMsg}`);
-      if (typeof displayToastNotification === 'function') displayToastNotification(`Error: ${errorMsg}`);
+      if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `⚠️ Slide তৈরি ব্যর্থ হয়েছে: ${errorMsg}`);
+      if (typeof displayToastNotification === 'function') displayToastNotification(`ত্রুটি: ${errorMsg}`);
     }
     if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
     return { ok: false, message: errorMsg };
@@ -4297,8 +4298,8 @@ async function handleCopyToSlidesCommand(attachedEntries, loadingElement, sendBt
 
   try {
     if (typeof ProgressUI !== 'undefined' && ProgressUI.show) {
-      ProgressUI.show('Copying & restyling…', 'Turning the attached file content into slides — nothing added or removed.');
-      ProgressUI.setStage('AI building slides…', 8, 78, { indeterminate: true });
+      ProgressUI.show('কপি করে নতুন স্টাইলে সাজানো হচ্ছে…', 'সংযুক্ত ফাইলের কনটেন্ট Slide-এ রূপ দেওয়া হচ্ছে — কিছু যোগও করা হচ্ছে না, বাদও দেওয়া হচ্ছে না।');
+      ProgressUI.setStage('AI Slide বানাচ্ছে…', 8, 78, { indeterminate: true });
     }
 
     const sourceBlocks = attachedEntries.map(([, fileData], i) => {
@@ -4335,12 +4336,12 @@ async function handleCopyToSlidesCommand(attachedEntries, loadingElement, sendBt
       modelsUsedSet: modelsUsed
     });
 
-    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('Finalizing…', 78, 92);
+    if (typeof ProgressUI !== 'undefined' && ProgressUI.setStage) ProgressUI.setStage('শেষ ধাপ চলছে…', 78, 92);
 
     let parsed = safeParseAIJson(result.content, null);
     if (!parsed) parsed = attemptRepairAndParse(result.content);
     const deck = sanitizeSlideDeckJSON(parsed, autoBgMode);
-    if (!deck) throw new Error('The AI did not return a usable slide deck.');
+    if (!deck) throw new Error('AI ব্যবহারযোগ্য Slide ডেক দেয়নি।');
 
     resolveAllSlideVisuals(deck);
     APP_STATE.slideDeck = deck;
@@ -4358,15 +4359,15 @@ async function handleCopyToSlidesCommand(attachedEntries, loadingElement, sendBt
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
     if (typeof appendChatMessageToUI === 'function') {
       appendChatMessageToUI('ai', attachedEntries.length > 1 ?
-        `✅ Copied and restyled ${attachedEntries.length} files' content into ${deck.slides.length} slides — nothing added or removed.` :
-        `✅ Copied and restyled the file's content into ${deck.slides.length} slides — nothing added or removed.`);
+        `✅ ${attachedEntries.length}টা ফাইলের কনটেন্ট কপি করে ${deck.slides.length}টা Slide-এ নতুন স্টাইলে সাজানো হয়েছে — কিছু যোগও করা হয়নি, বাদও দেওয়া হয়নি।` :
+        `✅ ফাইলের কনটেন্ট কপি করে ${deck.slides.length}টা Slide-এ নতুন স্টাইলে সাজানো হয়েছে — কিছু যোগও করা হয়নি, বাদও দেওয়া হয়নি।`);
     }
-    if (typeof displayToastNotification === 'function') displayToastNotification('✅ Copy complete — restyled into slides, content unchanged.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('✅ কপি শেষ — Slide-এ নতুন স্টাইলে সাজানো হয়েছে, কনটেন্ট আগের মতোই আছে।');
   } catch (err) {
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
     console.error('Copy-to-slides command failed:', err);
-    if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Copy failed: ${err.message || err}`);
-    if (typeof displayToastNotification === 'function') displayToastNotification(`Error Copy failed: ${err.message || err}`);
+    if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `কপি ব্যর্থ হয়েছে: ${err.message || err}`);
+    if (typeof displayToastNotification === 'function') displayToastNotification(`ত্রুটি: কপি ব্যর্থ হয়েছে: ${err.message || err}`);
   } finally {
     if (typeof ProgressUI !== 'undefined') { ProgressUI.finish(); setTimeout(() => { if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide(); }, 300); }
     APP_STATE.isAIGenerating = false;
@@ -4431,7 +4432,7 @@ function persistSlideDeckToActiveTab(deck) {
     const isQuotaError = e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 ||
       /quota/i.test(String(e.message || '')));
     if (isQuotaError && typeof displayToastNotification === 'function') {
-      displayToastNotification('⚠️ This deck is too large to save (likely from uploaded images) — your last change may not persist after a refresh. Try smaller images or fewer of them.');
+      displayToastNotification('⚠️ এই ডেকটা সংরক্ষণের জন্য বেশি বড় (সম্ভবত আপলোড করা ছবির কারণে) — রিফ্রেশের পর তোমার শেষ পরিবর্তনটা নাও থাকতে পারে। ছোট ছবি বা কম ছবি ব্যবহার করে দেখো।');
     }
   }
 }
@@ -4446,7 +4447,7 @@ function startSlideAIEditCommand(index) {
   goToSlide(index);
   window.APP_STATE.selectedCommands = window.APP_STATE.selectedCommands.filter(c => c.id !== 'chat');
   const slideNumber = index + 1;
-  const cmd = { id: 'edit_slide', category: 'intent', label: `Edit Slide ${slideNumber}`, icon: 'edit' };
+  const cmd = { id: 'edit_slide', category: 'intent', label: `Slide ${slideNumber} এডিট করো`, icon: 'edit' };
   if (typeof attemptAddAtCommand === 'function') {
     attemptAddAtCommand(cmd, String(slideNumber));
   } else {
@@ -4455,7 +4456,7 @@ function startSlideAIEditCommand(index) {
   }
   const ta = document.getElementById('chat-input-textarea');
   if (ta) { try { ta.focus(); } catch (_) { /* noop */ } }
-  if (typeof displayToastNotification === 'function') displayToastNotification(`AI replies now edit only Slide ${slideNumber}. Remove the chip to return to normal chat.`);
+  if (typeof displayToastNotification === 'function') displayToastNotification(`AI-এর উত্তর এখন শুধু Slide ${slideNumber}-ই এডিট করবে। সাধারণ চ্যাটে ফিরতে chip-টা সরিয়ে দাও।`);
 }
 
 function buildSingleSlideEditSystemPrompt(outputLanguage) {
@@ -4513,7 +4514,7 @@ function _slideEditableSnapshot(slide) {
 async function editSingleSlideViaAI(promptText, slideIndex, fileContextString, modelsUsedSet) {
   const deck = APP_STATE.slideDeck;
   if (!deck || !Array.isArray(deck.slides) || !deck.slides[slideIndex]) {
-    return { ok: false, message: 'That slide no longer exists.' };
+    return { ok: false, message: 'ওই Slide-টা আর নেই।' };
   }
   const slide = deck.slides[slideIndex];
   const outputLanguage = typeof detectOutputLanguage === 'function' ? detectOutputLanguage(promptText) : 'English';
@@ -4546,10 +4547,10 @@ async function editSingleSlideViaAI(promptText, slideIndex, fileContextString, m
     let parsed = safeParseAIJson(result.content, null);
     if (!parsed) parsed = attemptRepairAndParse(result.content);
     if (!parsed || typeof parsed !== 'object') {
-      return { ok: false, message: 'The AI did not return a usable slide update.' };
+      return { ok: false, message: 'AI ব্যবহারযোগ্য Slide আপডেট দেয়নি।' };
     }
 
-    const title = _truncateSlideText(parsed.title || slide.title || '', SLIDE_DECK_MAX_TITLE_CHARS) || slide.title || 'Untitled Slide';
+    const title = _truncateSlideText(parsed.title || slide.title || '', SLIDE_DECK_MAX_TITLE_CHARS) || slide.title || 'শিরোনামহীন Slide';
     const bulletsSrc = Array.isArray(parsed.bullets) ? parsed.bullets : [];
     const bullets = bulletsSrc
       .filter(b => typeof b === 'string' && b.trim())
@@ -4589,7 +4590,7 @@ async function editSingleSlideViaAI(promptText, slideIndex, fileContextString, m
     return { ok: true, slideNumber: slideIndex + 1, title: slide.title };
   } catch (e) {
     console.error('[Slide Studio] single-slide AI edit failed:', e);
-    return { ok: false, message: (e && e.message) ? String(e.message) : 'Unknown error.', noModelConfigured: !!(e && e.noModelConfigured) };
+    return { ok: false, message: (e && e.message) ? String(e.message) : 'অজানা ত্রুটি।', noModelConfigured: !!(e && e.noModelConfigured) };
   }
 }
 
@@ -4636,7 +4637,7 @@ function _isValidSlideBgCss(css) {
 
 function _sanitizeCustomBackgroundJSON(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const label = _truncateSlideText(typeof raw.label === 'string' ? raw.label : '', 40) || 'Custom';
+  const label = _truncateSlideText(typeof raw.label === 'string' ? raw.label : '', 40) || 'কাস্টম';
   const css = typeof raw.css === 'string' ? raw.css.trim() : '';
   if (!_isValidSlideBgCss(css)) return null;
   const pptxRaw = typeof raw.pptx === 'string' ? raw.pptx.replace('#', '').trim() : '';
@@ -4678,13 +4679,13 @@ function buildCustomBackgroundSystemPrompt() {
 async function applyCustomSlideBackgroundViaAI(promptText, bgTarget, fileContextString, modelsUsedSet) {
   const deck = APP_STATE.slideDeck;
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
-    return { ok: false, message: 'No slide deck is available to style.' };
+    return { ok: false, message: 'স্টাইল করার মতো কোনো Slide ডেক নেই।' };
   }
   const targetIndexes = bgTarget === 'all'
     ? deck.slides.map((_, i) => i)
     : [parseInt(bgTarget, 10) - 1].filter(i => Number.isInteger(i) && deck.slides[i]);
   if (!targetIndexes.length) {
-    return { ok: false, message: 'That slide is no longer available.' };
+    return { ok: false, message: 'ওই Slide-টা আর পাওয়া যাচ্ছে না।' };
   }
 
   // Start every request from the model the user currently has selected. The
@@ -4710,7 +4711,7 @@ async function applyCustomSlideBackgroundViaAI(promptText, bgTarget, fileContext
     if (!parsed) parsed = attemptRepairAndParse(result.content);
     const customBg = _sanitizeCustomBackgroundJSON(parsed);
     if (!customBg) {
-      return { ok: false, message: 'The AI did not return a usable background. Try describing it differently.' };
+      return { ok: false, message: 'AI ব্যবহারযোগ্য ব্যাকগ্রাউন্ড দেয়নি। অন্যভাবে বর্ণনা করে দেখো।' };
     }
 
     targetIndexes.forEach(i => {
@@ -4727,7 +4728,7 @@ async function applyCustomSlideBackgroundViaAI(promptText, bgTarget, fileContext
     return { ok: true, label: customBg.label };
   } catch (e) {
     console.error('[Slide Studio] custom background generation failed:', e);
-    return { ok: false, message: (e && e.message) ? String(e.message) : 'Unknown error.', noModelConfigured: !!(e && e.noModelConfigured) };
+    return { ok: false, message: (e && e.message) ? String(e.message) : 'অজানা ত্রুটি।', noModelConfigured: !!(e && e.noModelConfigured) };
   }
 }
 
@@ -4740,7 +4741,7 @@ function setCustomBgScope(isAll) {
 function startCustomSlideBackgroundCommand() {
   const deck = APP_STATE.slideDeck;
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('Generate a slide deck first.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('আগে একটা Slide ডেক তৈরি করো।');
     return;
   }
   if (!window.APP_STATE) return;
@@ -4750,7 +4751,7 @@ function startCustomSlideBackgroundCommand() {
   const cmd = {
     id: 'custom_background',
     category: 'intent',
-    label: target === 'all' ? 'Custom Background (All Slides)' : `Custom Background (Slide ${target})`,
+    label: target === 'all' ? 'কাস্টম ব্যাকগ্রাউন্ড (সব Slide)' : `কাস্টম ব্যাকগ্রাউন্ড (Slide ${target})`,
     icon: 'background'
   };
   if (typeof attemptAddAtCommand === 'function') {
@@ -4768,9 +4769,9 @@ function startCustomSlideBackgroundCommand() {
 
   const ta = document.getElementById('chat-input-textarea');
   if (ta) { try { ta.focus(); } catch (_) { /* noop */ } }
-  const scopeText = target === 'all' ? 'every slide' : `Slide ${target}`;
+  const scopeText = target === 'all' ? 'সব Slide-এর জন্য' : `Slide ${target}-এর জন্য`;
   if (typeof displayToastNotification === 'function') {
-    displayToastNotification(`Describe the background you want, then send — AI will design it for ${scopeText}. Remove the chip to go back to normal chat.`);
+    displayToastNotification(`তুমি যেমন ব্যাকগ্রাউন্ড চাও লিখে পাঠাও — AI ${scopeText} ডিজাইন করে দেবে। সাধারণ চ্যাটে ফিরতে chip-টা সরিয়ে দাও।`);
   }
 }
 
@@ -4784,11 +4785,11 @@ const SLIDE_IMAGE_JPEG_QUALITY = 0.85;
 function triggerSlideImageUpload() {
   const slide = _currentSlide();
   if (!slide) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('Open or create a slide deck first.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('আগে একটা Slide ডেক খোলো বা তৈরি করো।');
     return;
   }
   if (SLIDE_VISUAL_LAYOUTS.indexOf(slide.layout || 'content') === -1) {
-    if (typeof displayToastNotification === 'function') displayToastNotification("This slide's layout doesn't show an image — switch it to Content, Visual Left, or Visual Focus first.");
+    if (typeof displayToastNotification === 'function') displayToastNotification("এই Slide-এর লেআউটে ছবি দেখায় না — আগে কনটেন্ট, ভিজ্যুয়াল লেফট বা ভিজ্যুয়াল ফোকাস লেআউটে বদলে নাও।");
     return;
   }
   const input = document.getElementById('slide-image-file-input');
@@ -4910,15 +4911,15 @@ async function handleSlideImageFileSelected(event) {
   if (!file) return;
   const slide = _currentSlide();
   if (!slide) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('Open or create a slide deck first.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('আগে একটা Slide ডেক খোলো বা তৈরি করো।');
     return;
   }
   if (file.size > SLIDE_IMAGE_MAX_SOURCE_BYTES) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('That image is too large (max 20MB).');
+    if (typeof displayToastNotification === 'function') displayToastNotification('ছবিটা বেশি বড় (সর্বোচ্চ 20MB)।');
     return;
   }
   if (!_isSvgFile(file) && !/^image\//i.test(file.type || '')) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('Please choose an image file (PNG, JPG, WEBP, GIF, or SVG).');
+    if (typeof displayToastNotification === 'function') displayToastNotification('একটা ছবির ফাইল বেছে নাও (PNG, JPG, WEBP, GIF বা SVG)।');
     return;
   }
 
@@ -4953,15 +4954,15 @@ async function handleSlideImageFileSelected(event) {
     if (_isSvgFile(file) && !svgViaCrop) {
       let raw = (await _readFileAsText(file)).trim();
       if (typeof sanitizeHTML !== 'function') {
-        if (typeof displayToastNotification === 'function') displayToastNotification('SVG sanitizer unavailable; upload blocked.');
+        if (typeof displayToastNotification === 'function') displayToastNotification('SVG পরিষ্কার করার ব্যবস্থা পাওয়া যাচ্ছে না; আপলোড আটকানো হয়েছে।');
         return;
       }
       try { raw = sanitizeHTML(raw); } catch (_) {
-        if (typeof displayToastNotification === 'function') displayToastNotification('That SVG could not be sanitized safely.');
+        if (typeof displayToastNotification === 'function') displayToastNotification('ওই SVG-টা নিরাপদভাবে পরিষ্কার করা যায়নি।');
         return;
       }
       if (!/^<svg[\s>]/i.test(raw.trim())) {
-        if (typeof displayToastNotification === 'function') displayToastNotification('That file is not a valid SVG image.');
+        if (typeof displayToastNotification === 'function') displayToastNotification('ওই ফাইলটা বৈধ SVG ছবি নয়।');
         return;
       }
       svgString = raw.trim();
@@ -4978,15 +4979,15 @@ async function handleSlideImageFileSelected(event) {
     target.visualSVG = typeof resolveSlideVisualSVG === 'function' ? resolveSlideVisualSVG(svgString) : svgString;
     target.visualChartData = null;
     if (!target.visualSVG) {
-      if (typeof displayToastNotification === 'function') displayToastNotification('That image could not be added to the slide.');
+      if (typeof displayToastNotification === 'function') displayToastNotification('ছবিটা Slide-এ যোগ করা যায়নি।');
       return;
     }
     if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(APP_STATE.slideDeck);
     renderSlideDeckPreview(APP_STATE.slideDeck);
-    if (typeof displayToastNotification === 'function') displayToastNotification('Image added to the slide.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('ছবি Slide-এ যোগ করা হয়েছে।');
   } catch (e) {
     console.error('[Slide Studio] image insert failed:', e);
-    if (typeof displayToastNotification === 'function') displayToastNotification(`Could not add that image: ${(e && e.message) ? e.message : 'unknown error'}`);
+    if (typeof displayToastNotification === 'function') displayToastNotification(`ছবিটা যোগ করা যায়নি: ${(e && e.message) ? e.message : 'অজানা ত্রুটি'}`);
   }
 }
 
@@ -5064,7 +5065,7 @@ function renderSlideDeckPreview(deck) {
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
     container.innerHTML = `<div class="slide-empty-state">
       <div class="slide-empty-icon">🖼️</div>
-      <p>No slide deck yet. উপরে স্লাইড বেছে নিয়ে chat-এ topic লেখো।</p>
+      <p>এখনো কোনো Slide ডেক নেই। উপরে স্লাইড বেছে নিয়ে চ্যাটে টপিক লেখো।</p>
     </div>`;
     return;
   }
@@ -5078,37 +5079,37 @@ function renderSlideDeckPreview(deck) {
         <span class="slide-thumb-index">${i + 1}</span>
         <span class="slide-thumb-title">${_escSlideHtml(s.title) || '&nbsp;'}</span>
       </button>
-      <button type="button" class="slide-thumb-pencil" title="Edit only Slide ${i + 1} with AI" aria-label="Edit only Slide ${i + 1} with AI" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); startSlideAIEditCommand(${i})">${typeof getUIIcon === 'function' ? getUIIcon('pencilSlide') : '✏️'}</button>
+      <button type="button" class="slide-thumb-pencil" title="AI দিয়ে শুধু Slide ${i + 1} এডিট করো" aria-label="AI দিয়ে শুধু Slide ${i + 1} এডিট করো" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); startSlideAIEditCommand(${i})">${typeof getUIIcon === 'function' ? getUIIcon('pencilSlide') : '✏️'}</button>
     </div>`).join('');
 
   const autoBgMode = getSlideAutoBackgroundMode();
-  const autoBgLabel = SLIDE_AUTO_BG_MODE_LABELS[autoBgMode] || 'Off';
+  const autoBgLabel = SLIDE_AUTO_BG_MODE_LABELS[autoBgMode] || 'বন্ধ';
 
   container.innerHTML = `
-    <div class="slide-edit-toolbar" role="toolbar" aria-label="Slide editor">
+    <div class="slide-edit-toolbar" role="toolbar" aria-label="Slide এডিটর">
       <div class="slide-edit-group slide-nav-group">
-        <button type="button" class="slide-nav-btn" onclick="navigateSlide(-1)" aria-label="Previous slide">⬅</button>
+        <button type="button" class="slide-nav-btn" onclick="navigateSlide(-1)" aria-label="আগের Slide">⬅</button>
         <span class="slide-counter">${_slideDeckCurrentIndex + 1} / ${deck.slides.length}</span>
-        <button type="button" class="slide-nav-btn" onclick="navigateSlide(1)" aria-label="Next slide">➡</button>
+        <button type="button" class="slide-nav-btn" onclick="navigateSlide(1)" aria-label="পরের Slide">➡</button>
       </div>
       <div class="slide-edit-divider" aria-hidden="true"></div>
       <div class="slide-edit-group">
-        <button type="button" class="slide-edit-btn" onclick="addSlideAfterCurrent()" title="Add a new slide after this one">+ Slide</button>
-        <button type="button" class="slide-edit-btn" onclick="deleteCurrentSlide()" title="Delete this slide">🗑 Slide</button>
+        <button type="button" class="slide-edit-btn" onclick="addSlideAfterCurrent()" title="এর পরে নতুন Slide যোগ করো">+ Slide</button>
+        <button type="button" class="slide-edit-btn" onclick="deleteCurrentSlide()" title="এই Slide-টা মুছে দাও">🗑 Slide</button>
       </div>
       <div class="slide-edit-group">
-        <button type="button" class="slide-edit-btn" onclick="addBulletToCurrentSlide()" title="Add a bullet point">+ Point</button>
-        <button type="button" class="slide-edit-btn" onclick="triggerSlideImageUpload()" title="Add a photo, PNG/JPG image, or SVG image to this slide">${typeof getUIIcon === 'function' ? getUIIcon('canvas') : '🖼'} + Image</button>
+        <button type="button" class="slide-edit-btn" onclick="addBulletToCurrentSlide()" title="বুলেট পয়েন্ট যোগ করো">+ পয়েন্ট</button>
+        <button type="button" class="slide-edit-btn" onclick="triggerSlideImageUpload()" title="এই Slide-এ ছবি, PNG/JPG বা SVG ছবি যোগ করো">${typeof getUIIcon === 'function' ? getUIIcon('canvas') : '🖼'} + ছবি</button>
         <input type="file" id="slide-image-file-input" accept="image/*,.svg,image/svg+xml" style="display:none" onchange="handleSlideImageFileSelected(event)">
       </div>
-      <div class="slide-edit-group" role="group" aria-label="Text alignment">
-        <button type="button" class="slide-edit-btn" onclick="setCurrentSlideAlign('left')" title="Align left">⫷</button>
-        <button type="button" class="slide-edit-btn" onclick="setCurrentSlideAlign('center')" title="Align center">≡</button>
-        <button type="button" class="slide-edit-btn" onclick="setCurrentSlideAlign('right')" title="Align right">⫸</button>
+      <div class="slide-edit-group" role="group" aria-label="লেখার অ্যালাইনমেন্ট">
+        <button type="button" class="slide-edit-btn" onclick="setCurrentSlideAlign('left')" title="বামে সাজাও">⫷</button>
+        <button type="button" class="slide-edit-btn" onclick="setCurrentSlideAlign('center')" title="মাঝখানে সাজাও">≡</button>
+        <button type="button" class="slide-edit-btn" onclick="setCurrentSlideAlign('right')" title="ডানে সাজাও">⫸</button>
       </div>
       <div class="slide-edit-group slide-edit-group-bg">
-        <button type="button" class="slide-edit-btn${autoBgMode !== 'off' ? ' active' : ''}" id="slide-auto-bg-toggle-btn" onclick="cycleSlideAutoBackgroundMode()" title="Cycles through Off / Single / Varied. Varied = AI designs a SET of different backgrounds assigned per slide for real visual variety." aria-pressed="${autoBgMode !== 'off' ? 'true' : 'false'}">${typeof getUIIcon === 'function' ? getUIIcon('background') : '🎨'} Auto BG: ${autoBgLabel}</button>
-        <button type="button" class="slide-edit-btn" id="slide-bg-toggle-btn" onclick="toggleSlideBackgroundPicker()" title="Choose a slide background" aria-haspopup="true" aria-expanded="${_slideBackgroundPickerOpen ? 'true' : 'false'}">${typeof getUIIcon === 'function' ? getUIIcon('background') : '🎨'} Background</button>
+        <button type="button" class="slide-edit-btn${autoBgMode !== 'off' ? ' active' : ''}" id="slide-auto-bg-toggle-btn" onclick="cycleSlideAutoBackgroundMode()" title="বন্ধ / একটি / বিভিন্ন — এই তিনটার মধ্যে ঘোরে। বিভিন্ন = AI আলাদা আলাদা ব্যাকগ্রাউন্ডের একটা সেট ডিজাইন করে প্রতিটি Slide-এ বসায়, যাতে সত্যিই বৈচিত্র্য আসে।" aria-pressed="${autoBgMode !== 'off' ? 'true' : 'false'}">${typeof getUIIcon === 'function' ? getUIIcon('background') : '🎨'} অটো ব্যাকগ্রাউন্ড: ${autoBgLabel}</button>
+        <button type="button" class="slide-edit-btn" id="slide-bg-toggle-btn" onclick="toggleSlideBackgroundPicker()" title="Slide-এর ব্যাকগ্রাউন্ড বেছে নাও" aria-haspopup="true" aria-expanded="${_slideBackgroundPickerOpen ? 'true' : 'false'}">${typeof getUIIcon === 'function' ? getUIIcon('background') : '🎨'} ব্যাকগ্রাউন্ড</button>
       </div>
       <div class="slide-edit-group">${typeof slideThemeToolbarButtonHTML === 'function' ? slideThemeToolbarButtonHTML() : ''}</div>
     </div>
@@ -5156,8 +5157,8 @@ function _renderBackgroundPickerSwatches(deck) {
   const current = _currentSlide();
   const currentBg = current ? current.bg : null;
   const noneSwatch = `
-    <button type="button" class="slide-bg-swatch slide-bg-swatch-none${!currentBg && !(current && current.bgIndex != null) ? ' active' : ''}" title="No background (plain white)" onclick="setCurrentSlideBackground(null)">
-      <span class="slide-bg-swatch-label">None</span>
+    <button type="button" class="slide-bg-swatch slide-bg-swatch-none${!currentBg && !(current && current.bgIndex != null) ? ' active' : ''}" title="কোনো ব্যাকগ্রাউন্ড নয় (সাদামাটা সাদা)" onclick="setCurrentSlideBackground(null)">
+      <span class="slide-bg-swatch-label">নেই</span>
     </button>`;
   const swatches = SLIDE_BACKGROUNDS.map(b => `
     <button type="button" class="slide-bg-swatch${currentBg === b.id ? ' active' : ''}" style="background:${b.css};" title="${_escSlideHtml(b.label)}" onclick="setCurrentSlideBackground('${b.id}')">
@@ -5168,28 +5169,28 @@ function _renderBackgroundPickerSwatches(deck) {
   // extra row so the user can preview and pick from the AI-designed set.
   let deckRowHTML = '';
   if (deck && Array.isArray(deck.backgrounds) && deck.backgrounds.length) {
-    deckRowHTML = `<div class="slide-bg-picker-head" style="margin-top:0.6em;"><span>AI-generated palette (this deck)</span></div><div class="slide-bg-swatch-grid">${
-      deck.backgrounds.map((b, bi) => `<button type="button" class="slide-bg-swatch${current && current.bgIndex === bi && !currentBg ? ' active' : ''}" style="background:${b.css};" title="${_escSlideHtml(b.label || ('Background ' + (bi + 1)))} — click to use on this slide" onclick="useDeckBackground(${bi})"><span class="slide-bg-swatch-label${b.dark ? ' light-text' : ''}">${_escSlideHtml(b.label || ('BG ' + (bi + 1)))}</span></button>`).join('')
+    deckRowHTML = `<div class="slide-bg-picker-head" style="margin-top:0.6em;"><span>AI-র তৈরি প্যালেট (এই ডেকের)</span></div><div class="slide-bg-swatch-grid">${
+      deck.backgrounds.map((b, bi) => `<button type="button" class="slide-bg-swatch${current && current.bgIndex === bi && !currentBg ? ' active' : ''}" style="background:${b.css};" title="${_escSlideHtml(b.label || ('ব্যাকগ্রাউন্ড ' + (bi + 1)))} — এই Slide-এ ব্যবহার করতে ক্লিক করো" onclick="useDeckBackground(${bi})"><span class="slide-bg-swatch-label${b.dark ? ' light-text' : ''}">${_escSlideHtml(b.label || ('ব্যাকগ্রাউন্ড ' + (bi + 1)))}</span></button>`).join('')
     }</div>`;
   }
 
   const isCustomActive = currentBg === 'custom' && current && current.customBg;
   const customSwatchStyle = isCustomActive ? ` style="background:${current.customBg.css};"` : '';
   const customSwatch = `
-    <button type="button" class="slide-bg-swatch slide-bg-swatch-custom${isCustomActive ? ' active' : ''}"${customSwatchStyle} title="Describe a background in your own words — AI designs it" onclick="startCustomSlideBackgroundCommand()">
-      <span class="slide-bg-swatch-label${isCustomActive && current.customBg.dark ? ' light-text' : ''}">✨ ${isCustomActive ? _escSlideHtml(current.customBg.label) : 'Custom…'}</span>
+    <button type="button" class="slide-bg-swatch slide-bg-swatch-custom${isCustomActive ? ' active' : ''}"${customSwatchStyle} title="নিজের ভাষায় ব্যাকগ্রাউন্ডের বর্ণনা দাও — AI ডিজাইন করে দেবে" onclick="startCustomSlideBackgroundCommand()">
+      <span class="slide-bg-swatch-label${isCustomActive && current.customBg.dark ? ' light-text' : ''}">✨ ${isCustomActive ? _escSlideHtml(current.customBg.label) : 'কাস্টম…'}</span>
     </button>`;
   return `
     <div class="slide-bg-picker-head">
-      <span>Choose a background for this slide</span>
-      <button type="button" class="slide-bg-apply-all" onclick="applyCurrentBackgroundToAllSlides()" title="Apply this background to every slide in the deck">Apply to all slides</button>
+      <span>এই Slide-এর জন্য ব্যাকগ্রাউন্ড বেছে নাও</span>
+      <button type="button" class="slide-bg-apply-all" onclick="applyCurrentBackgroundToAllSlides()" title="ডেকের প্রতিটি Slide-এ এই ব্যাকগ্রাউন্ডটা বসাও">সব Slide-এ বসাও</button>
     </div>
     <div class="slide-bg-swatch-grid">${noneSwatch}${swatches}${customSwatch}</div>
     ${deckRowHTML}
-    <div class="slide-bg-custom-scope" role="group" aria-label="Scope for the next Custom Background description">
-      <span class="slide-bg-custom-scope-label">✨ Custom applies to:</span>
-      <button type="button" class="slide-bg-scope-btn${_customBgScopeAll ? '' : ' active'}" onclick="setCustomBgScope(false)">Just this slide</button>
-      <button type="button" class="slide-bg-scope-btn${_customBgScopeAll ? ' active' : ''}" onclick="setCustomBgScope(true)">Same on all slides</button>
+    <div class="slide-bg-custom-scope" role="group" aria-label="পরের কাস্টম ব্যাকগ্রাউন্ডের বর্ণনা কোথায় প্রযোজ্য হবে">
+      <span class="slide-bg-custom-scope-label">✨ কাস্টম প্রযোজ্য হবে:</span>
+      <button type="button" class="slide-bg-scope-btn${_customBgScopeAll ? '' : ' active'}" onclick="setCustomBgScope(false)">শুধু এই Slide-এ</button>
+      <button type="button" class="slide-bg-scope-btn${_customBgScopeAll ? ' active' : ''}" onclick="setCustomBgScope(true)">সব Slide-এ একই</button>
     </div>`;
 }
 
@@ -5258,7 +5259,7 @@ function applyCurrentBackgroundToAllSlides() {
     s.bgIndex = currentIdx;
   });
   if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(deck);
-  if (typeof displayToastNotification === 'function') displayToastNotification(bg ? 'Background applied to every slide.' : 'Background cleared from every slide.');
+  if (typeof displayToastNotification === 'function') displayToastNotification(bg ? 'ব্যাকগ্রাউন্ড প্রতিটি Slide-এ বসানো হয়েছে।' : 'প্রতিটি Slide থেকে ব্যাকগ্রাউন্ড সরানো হয়েছে।');
   _slideBackgroundPickerOpen = true;
   renderSlideDeckPreview(deck);
 }
@@ -5396,7 +5397,7 @@ function _bulletsHTML(bullets, editable) {
     ? `<ul class="slide-canvas-bullets">${bullets.map((b, i) => editable ? `
       <li class="slide-bullet-row">
         <span class="slide-bullet-text" contenteditable="true" spellcheck="false" oninput="onSlideBulletInput(${i}, this)" onblur="onSlideBulletBlur(${i}, this)">${_escSlideHtml(b)}</span>
-        <button type="button" class="slide-bullet-del" title="Delete this point" onmousedown="event.preventDefault()" onclick="deleteBulletFromCurrentSlide(${i})">×</button>
+        <button type="button" class="slide-bullet-del" title="এই পয়েন্টটা মুছে দাও" onmousedown="event.preventDefault()" onclick="deleteBulletFromCurrentSlide(${i})">×</button>
       </li>` : `
       <li class="slide-bullet-row slide-bullet-row-readonly">
         <span class="slide-bullet-text">${_escSlideHtml(b)}</span>
@@ -5549,7 +5550,7 @@ function _ensureSlideLayoutStyles() {
     .ss-imgph-inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:9cqh 7cqw 8cqh;box-sizing:border-box;text-align:center;}
     .ss-imgph-circle .ss-imgph-inner{inset:13%;padding:0;}
     .ss-imgph-center{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5cqh;min-height:0;}
-    .ss-imgph-label{font-size:10px;font-size:min(2.4cqw,4.6cqh);letter-spacing:0.22em;font-weight:700;color:var(--ss-muted,#94a3b8);background:rgba(127,127,127,0.14);padding:0.6cqh 2.4cqw;border-radius:999px;}
+    .ss-imgph-label{font-size:10px;font-size:min(2.4cqw,4.6cqh);font-weight:700;color:var(--ss-muted,#94a3b8);background:rgba(127,127,127,0.14);padding:0.6cqh 2.4cqw;border-radius:999px;}
     .ss-imgph-plus{width:14cqh;height:14cqh;min-width:26px;min-height:26px;max-width:14cqw;max-height:14cqw;padding:0;border:0;border-radius:50%;background:var(--ss-accent,#4f7df3);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(15,23,42,0.25);flex:0 0 auto;}
     .ss-imgph-plus:hover{filter:brightness(1.1);}
     .ss-imgph-plus svg{width:62%;height:62%;}
@@ -5626,7 +5627,7 @@ function _slideVisualFrameHTML(slide, editable, boxW, boxH) {
       const circle = ph.shape === 'circle';
       const aspect = circle ? 1 : boxW / boxH;
       const wPct = circle ? Math.round(Math.min(boxW, boxH) / boxW * 1000) / 10 : 100;
-      const removeBtn = `<button type="button" class="ss-img-remove" title="Remove this placeholder" aria-label="Remove this placeholder" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); clearCurrentSlideVisual()"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/></svg></button>`;
+      const removeBtn = `<button type="button" class="ss-img-remove" title="এই ছবির জায়গাটা সরাও" aria-label="এই ছবির জায়গাটা সরাও" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); clearCurrentSlideVisual()"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/></svg></button>`;
       return `<div class="ss-fit-svg" style="width:100%;">${_imagePlaceholderEditorHTML(slide, ph, aspect, circle ? wPct : 100)}${removeBtn}</div>`;
     }
   }
@@ -5945,7 +5946,7 @@ function addSlideAfterCurrent() {
   const deck = APP_STATE.slideDeck;
   if (!deck || !Array.isArray(deck.slides)) return;
   if (deck.slides.length >= SLIDE_DECK_MAX_SLIDES) {
-    if (typeof displayToastNotification === 'function') displayToastNotification(`A deck can have at most ${SLIDE_DECK_MAX_SLIDES} slides.`);
+    if (typeof displayToastNotification === 'function') displayToastNotification(`একটা ডেকে সর্বোচ্চ ${SLIDE_DECK_MAX_SLIDES}টা Slide থাকতে পারে।`);
     return;
   }
   const current = _currentSlide();
@@ -5953,7 +5954,7 @@ function addSlideAfterCurrent() {
   const inheritedCustomBg = current ? (current.customBg || null) : null;
   const inheritedBgIndex = (current && current.bgIndex != null && !inheritedBg) ? current.bgIndex : null;
   deck.slides.splice(_slideDeckCurrentIndex + 1, 0, {
-    title: 'New Slide', bullets: [], visual: null, visualSVG: null, visualChartData: null,
+    title: 'নতুন Slide', bullets: [], visual: null, visualSVG: null, visualChartData: null,
     align: null, bg: inheritedBg, customBg: inheritedCustomBg, bgIndex: inheritedBgIndex, layout: 'content',
     columns: null, stat: null, quote: null, steps: null, subtitle: null,
     cards: null, stats: null, table: null, agenda: null, caption: null,
@@ -5968,7 +5969,7 @@ function deleteCurrentSlide() {
   const deck = APP_STATE.slideDeck;
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) return;
   if (deck.slides.length <= 1) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('A deck needs at least one slide.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('ডেকে অন্তত একটা Slide থাকতেই হবে।');
     return;
   }
   deck.slides.splice(_slideDeckCurrentIndex, 1);
@@ -5981,15 +5982,15 @@ function addBulletToCurrentSlide() {
   const slide = _currentSlide();
   if (!slide) return;
   if (SLIDE_BULLET_LAYOUTS.indexOf(slide.layout || 'content') === -1) {
-    if (typeof displayToastNotification === 'function') displayToastNotification("This slide's layout doesn't show bullet points — switch it to Content first.");
+    if (typeof displayToastNotification === 'function') displayToastNotification("এই Slide-এর লেআউটে বুলেট পয়েন্ট দেখায় না — আগে কনটেন্ট লেআউটে বদলে নাও।");
     return;
   }
   if (!Array.isArray(slide.bullets)) slide.bullets = [];
   if (slide.bullets.length >= SLIDE_DECK_MAX_BULLETS_PER_SLIDE) {
-    if (typeof displayToastNotification === 'function') displayToastNotification(`A slide can have at most ${SLIDE_DECK_MAX_BULLETS_PER_SLIDE} points.`);
+    if (typeof displayToastNotification === 'function') displayToastNotification(`একটা Slide-এ সর্বোচ্চ ${SLIDE_DECK_MAX_BULLETS_PER_SLIDE}টা পয়েন্ট থাকতে পারে।`);
     return;
   }
-  slide.bullets.push('New point');
+  slide.bullets.push('নতুন পয়েন্ট');
   if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(APP_STATE.slideDeck);
   renderSlideDeckPreview(APP_STATE.slideDeck);
 }
@@ -6006,7 +6007,7 @@ function setCurrentSlideAlign(align) {
   const slide = _currentSlide();
   if (!slide) return;
   if (slide.layout === 'quote') {
-    if (typeof displayToastNotification === 'function') displayToastNotification('Quote slides are always centered.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('উদ্ধৃতির Slide সবসময় মাঝখানেই থাকে।');
     return;
   }
   slide.align = (align === 'left' || align === 'center' || align === 'right') ? align : null;
@@ -6070,7 +6071,7 @@ function navigateSlide(direction) {
 
 function viewSlideDeck() {
   if (!APP_STATE.slideDeck) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('No slide deck yet — স্লাইড বেছে নিয়ে topic লেখো.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('এখনো কোনো Slide ডেক নেই — উপরে স্লাইড বেছে নিয়ে চ্যাটে টপিক লেখো।');
     return;
   }
   renderSlideDeckPreview(APP_STATE.slideDeck);
@@ -6090,7 +6091,7 @@ function openSlidePresentationMode() {
   const deck = APP_STATE.slideDeck;
   _ensureDeckVisuals(deck);
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('No slide deck yet — স্লাইড বেছে নিয়ে topic লেখো.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('এখনো কোনো Slide ডেক নেই — উপরে স্লাইড বেছে নিয়ে চ্যাটে টপিক লেখো।');
     return;
   }
   _presentModeIndex = Number.isInteger(_slideDeckCurrentIndex) ? _slideDeckCurrentIndex : 0;
@@ -6103,10 +6104,10 @@ function openSlidePresentationMode() {
   }
   overlay.innerHTML = `
     <div class="slide-present-stage" id="slide-present-stage">
-      <button type="button" class="slide-present-close" id="slide-present-close" title="Exit presentation (Esc)" aria-label="Exit presentation">✕</button>
-      <button type="button" class="slide-present-arrow slide-present-arrow-left" id="slide-present-arrow-prev" title="Previous slide" aria-label="Previous slide">‹</button>
+      <button type="button" class="slide-present-close" id="slide-present-close" title="প্রেজেন্টেশন থেকে বের হও (Esc)" aria-label="প্রেজেন্টেশন থেকে বের হও">✕</button>
+      <button type="button" class="slide-present-arrow slide-present-arrow-left" id="slide-present-arrow-prev" title="আগের Slide" aria-label="আগের Slide">‹</button>
       <div class="slide-present-canvas-wrap" id="slide-present-canvas-wrap"></div>
-      <button type="button" class="slide-present-arrow slide-present-arrow-right" id="slide-present-arrow-next" title="Next slide" aria-label="Next slide">›</button>
+      <button type="button" class="slide-present-arrow slide-present-arrow-right" id="slide-present-arrow-next" title="পরের Slide" aria-label="পরের Slide">›</button>
       <div class="slide-present-counter" id="slide-present-counter"></div>
     </div>`;
   overlay.style.display = 'flex';
@@ -6482,7 +6483,7 @@ function buildSlideDeckPDFDocument(deck) {
   const slidesHTMLWithMath = _prerenderSlideMathForPdfExport(slidesHTML);
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
-  <title>${_escSlideHtml(deck.title || 'Slides')}</title>
+  <title>${_escSlideHtml(deck.title || 'Slide ডেক')}</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
   ${_themeHead}
   <style>
@@ -6628,11 +6629,11 @@ async function exportSlideDeckToPdf(btn) {
   _ensureDeckVisuals(deck);
   try { recordSlideDeckAccepted(deck, 2); } catch (_) {}
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('No slide deck to export yet — স্লাইড বেছে নিয়ে topic লেখো.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('Export করার মতো এখনো কোনো Slide ডেক নেই — উপরে স্লাইড বেছে নিয়ে চ্যাটে টপিক লেখো।');
     return;
   }
   if (typeof window.print !== 'function') {
-    if (typeof displayToastNotification === 'function') displayToastNotification('⚠️ True PDF requires the browser Print / Save as PDF engine.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('⚠️ True PDF-এর জন্য ব্রাউজারের Print / Save as PDF ইঞ্জিন লাগবে।');
     return;
   }
 
@@ -6662,7 +6663,7 @@ async function exportSlideDeckToPdf(btn) {
       iframe.contentWindow.print();
     } catch (e) {
       console.error('[Slide Studio] slide PDF print failed:', e);
-      if (typeof displayToastNotification === 'function') displayToastNotification('True PDF export failed: ' + (e.message || e));
+      if (typeof displayToastNotification === 'function') displayToastNotification('True PDF export ব্যর্থ হয়েছে: ' + (e.message || e));
       cleanup();
       return;
     }
@@ -6682,7 +6683,7 @@ async function exportSlideDeckToPdf(btn) {
     iframe.srcdoc = buildSlideDeckPDFDocument(deck);
   } catch (e) {
     console.error('[Slide Studio] slide PDF build failed:', e);
-    if (typeof displayToastNotification === 'function') displayToastNotification('True PDF export failed: ' + (e.message || e));
+    if (typeof displayToastNotification === 'function') displayToastNotification('True PDF export ব্যর্থ হয়েছে: ' + (e.message || e));
     cleanup();
   }
 }
@@ -6812,7 +6813,7 @@ function _addNativePptxChart(pptx, slide, chartData, box, bgPreset) {
     const labelColor = dark ? 'F1F5F9' : '374151';
     const gridColor = dark ? '475569' : 'E2E6EE';
     const isSliceType = chartData.type === 'pie' || chartData.type === 'donut';
-    const seriesName = p.title || (isSliceType ? 'Share' : 'Value');
+    const seriesName = p.title || (isSliceType ? 'অংশ' : 'মান');
     const chartColors = (p.colors && p.colors.length ? p.colors : _pptxChartColors()).map(c => String(c).replace('#', ''));
 
     const options = {
@@ -7671,11 +7672,11 @@ async function exportSlideDeckToPptx(btn) {
   _ensureDeckVisuals(deck);
   try { recordSlideDeckAccepted(deck, 2); } catch (_) {}
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
-    if (typeof displayToastNotification === 'function') displayToastNotification('No slide deck to export yet — স্লাইড বেছে নিয়ে topic লেখো.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('Export করার মতো এখনো কোনো Slide ডেক নেই — উপরে স্লাইড বেছে নিয়ে চ্যাটে টপিক লেখো।');
     return;
   }
   if (typeof window.PptxGenJS === 'undefined') {
-    if (typeof displayToastNotification === 'function') displayToastNotification('PowerPoint export library failed to load. Check your connection and try again.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('PowerPoint export-এর লাইব্রেরি লোড হয়নি। তোমার সংযোগটা দেখে আবার চেষ্টা করো।');
     return;
   }
 
@@ -7692,7 +7693,7 @@ async function exportSlideDeckToPptx(btn) {
     else { btn.disabled = false; }
   };
 
-  if (typeof displayToastNotification === 'function') displayToastNotification('Building PowerPoint file…');
+  if (typeof displayToastNotification === 'function') displayToastNotification('PowerPoint ফাইল বানানো হচ্ছে…');
 
   try {
     const pptx = new window.PptxGenJS();
@@ -8027,10 +8028,10 @@ async function exportSlideDeckToPptx(btn) {
     } else {
       await pptx.writeFile({ fileName: `${safeName}.pptx` });
     }
-    if (typeof displayToastNotification === 'function') displayToastNotification('✅ PowerPoint file downloaded.');
+    if (typeof displayToastNotification === 'function') displayToastNotification('✅ PowerPoint ফাইল Download হয়েছে।');
   } catch (e) {
     console.error('[Slide Studio] pptx export failed:', e);
-    if (typeof displayToastNotification === 'function') displayToastNotification(`PowerPoint export failed: ${e.message || e}`);
+    if (typeof displayToastNotification === 'function') displayToastNotification(`PowerPoint export ব্যর্থ হয়েছে: ${e.message || e}`);
   } finally {
     releaseBtn();
   }
