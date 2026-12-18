@@ -93,6 +93,7 @@ function _resetTransientChatState() {
     }
     const sendBtn = document.getElementById('send-message-btn');
     if (sendBtn) sendBtn.disabled = false;
+    if (typeof window.paperlyClearAllPasteChips === 'function') window.paperlyClearAllPasteChips();
   } catch (e) {
     console.warn('[TabManager] _resetTransientChatState failed:', e);
   }

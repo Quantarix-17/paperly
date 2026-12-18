@@ -795,6 +795,7 @@ function retrySentChatMessage(messageDiv) {
   input.value = messageDiv?.dataset.prompt || '';
   if (typeof autoResizeTextarea === 'function') autoResizeTextarea(input);
   if (typeof displayToastNotification === 'function') displayToastNotification('ডকুমেন্ট reset হয়েছে — অনুরোধটা আবার পাঠানো হচ্ছে');
+  if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
   triggerChatSend();
 }
 
@@ -806,6 +807,7 @@ function handleChatMessageAction(action, messageDiv) {
 
 function handleChatFormSubmit(event) {
   event.preventDefault();
+  if (typeof paperlyReleasePasteChipHold === 'function') paperlyReleasePasteChipHold();
   triggerChatSend();
 }
 
@@ -4865,6 +4867,7 @@ async function handleCopyStyleCommand(inputField, opts = {}) {
 
   inputField.value = '';
   inputField.style.height = 'auto';
+  if (typeof paperlyClearPasteChipsForSend === 'function') opts._clearedPasteChips = paperlyClearPasteChipsForSend();
   if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('user', opts.userMessage || (fromTypedText ? 'copy' : 'copy'));
   APP_STATE.selectedCommands = APP_STATE.selectedCommands.filter(c => c.id === 'chat');
   if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
@@ -5045,6 +5048,7 @@ async function handleCopyStyleCommand(inputField, opts = {}) {
   } catch (err) {
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
     console.error('Copy-style command failed:', err);
+    if (opts._clearedPasteChips && typeof paperlyRestorePasteChips === 'function') paperlyRestorePasteChips(opts._clearedPasteChips);
     if (opts.restoreText && !inputField.value) { inputField.value = opts.restoreText; if (typeof autoResizeTextarea === 'function') autoResizeTextarea(inputField); }
     if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Copy ব্যর্থ হয়েছে: ${err.message || err}`);
     if (typeof displayToastNotification === 'function') displayToastNotification(`ত্রুটি: Copy ব্যর্থ হয়েছে: ${err.message || err}`);
@@ -5066,7 +5070,11 @@ function isCopyTextCommandSelected() {
 }
 
 async function handleCopyTextCommand(inputField) {
-  const text = String(inputField.value || '').trim();
+  const typedText = String(inputField.value || '');
+  let text = (typeof paperlyComposeChatText === 'function' ? paperlyComposeChatText(typedText) : typedText).trim();
+  if (/^copy( & refine)?$/i.test(typedText.trim()) && typeof paperlyPasteChipsText === 'function' && paperlyPasteChipsText()) {
+    text = paperlyPasteChipsText().trim();
+  }
   const refine = (APP_STATE.selectedCommands || []).some(c => c.id === 'copy_refine');
   const hasAttachedFiles = typeof hasAttachedCopyRefineFile === 'function' && hasAttachedCopyRefineFile();
   if (refine && hasAttachedFiles) {
@@ -5074,7 +5082,7 @@ async function handleCopyTextCommand(inputField) {
     await handleCopyStyleCommand(inputField, {
       userMessage: instruction,
       instruction,
-      restoreText: instruction,
+      restoreText: typedText,
       refine: true
     });
     return;
@@ -5105,7 +5113,7 @@ async function handleCopyTextCommand(inputField) {
   await handleCopyStyleCommand(inputField, {
     entries: [['typed-text', { name: 'Typed text', content: text, order: 0, raw: true }]],
     userMessage: text,
-    restoreText: text,
+    restoreText: typedText,
     refine
   });
 }
@@ -5231,6 +5239,7 @@ function appendAddPlacementClarifyToUI(question, lastPage, bn) {
     _unlockChatInput();
     const inputField = document.getElementById('chat-input-textarea');
     if (inputField) inputField.value = answer;
+    if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
     if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
   };
   opts.forEach(o => {
@@ -5363,6 +5372,7 @@ function appendClarifyMessageToUI(question, options) {
       _unlockChatInput();
       const inputField = document.getElementById('chat-input-textarea');
       if (inputField) inputField.value = optText;
+      if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
       if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
     });
     wrap.appendChild(btn);
@@ -5446,6 +5456,7 @@ function appendSlideOutlineToUI(result) {
     _rePinIntentCommandForClarify('create_slides');
     const inputField = document.getElementById('chat-input-textarea');
     if (inputField) inputField.value = 'ডেক বানাও';
+    if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
     if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
   });
   wrap.appendChild(btn);
@@ -5848,6 +5859,7 @@ function appendSuggestionMessageToUI(message, suggestions) {
       if (typeof removeSelectedAtCommand === 'function') removeSelectedAtCommand('chat');
       const inputField = document.getElementById('chat-input-textarea');
       if (inputField) inputField.value = String(sg.prompt || sg.label);
+      if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
       if (typeof sendChatPromptToAI === 'function') sendChatPromptToAI();
     });
     wrap.appendChild(btn);
@@ -5884,7 +5896,8 @@ async function sendChatPromptToAI() {
         : 'উপরের একটি অপশন বেছে নাও, অথবা “নিজের উত্তর লেখো” চাপো।');
       return;
     }
-    let rawInputValue = inputField.value;
+    const typedInputValue = inputField.value;
+    let rawInputValue = typeof paperlyComposeChatText === 'function' ? paperlyComposeChatText(typedInputValue) : typedInputValue;
     const _selCopyCmd = (APP_STATE.selectedCommands || []).find(c => c.id === 'copy_refine' || c.id === 'copy_text');
     const fileCopyRefineSelected = !!_selCopyCmd &&
       typeof hasAttachedCopyRefineFile === 'function' && hasAttachedCopyRefineFile();
@@ -5899,6 +5912,17 @@ async function sendChatPromptToAI() {
     // @Copy menu option: the typed text itself is the source to copy + restyle.
     if (isCopyTextCommandSelected()) {
       await handleCopyTextCommand(inputField);
+      return;
+    }
+
+    if (isCopyStyleCommand(typedInputValue) && typeof paperlyPasteChipsText === 'function' && paperlyPasteChipsText()) {
+      // Box-এ শুধু "copy" লিখে বড় লেখা chip-এ থাকলে chip-এর লেখাটাই copy হবে
+      await handleCopyStyleCommand(inputField, {
+        entries: [['typed-text', { name: 'Typed text', content: paperlyPasteChipsText(), order: 0, raw: true }]],
+        userMessage: rawInputValue,
+        restoreText: typedInputValue,
+        refine: false
+      });
       return;
     }
 
@@ -5995,6 +6019,7 @@ async function sendChatPromptToAI() {
     }
     inputField.value = '';
     inputField.style.height = 'auto';
+    if (typeof paperlyClearPasteChipsForSend === 'function') paperlyClearPasteChipsForSend();
     if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('user', promptText);
 
     // ===== CLARIFYING QUESTION CONTINUATION (Create PDF / Create Slides) =====
@@ -7585,6 +7610,7 @@ window.onload = function() {
 document.addEventListener('keydown', function(e) {
   if (e.key === 'Enter' && e.ctrlKey && document.activeElement && document.activeElement.id === 'chat-input-textarea') {
     e.preventDefault();
+    if (typeof paperlyReleasePasteChipHold === 'function') paperlyReleasePasteChipHold();
     if (typeof triggerChatSend === 'function') triggerChatSend();
   }
 });
@@ -7601,6 +7627,7 @@ function handleChatKeyPress(event) {
     if (typeof isTouchOnlyDevice === 'function' && isTouchOnlyDevice()) return;
     event.preventDefault();
     event.stopPropagation();
+    if (typeof paperlyReleasePasteChipHold === 'function') paperlyReleasePasteChipHold();
     if (typeof triggerChatSend === 'function') triggerChatSend();
   }
 }

@@ -1838,3 +1838,338 @@ window.paperlyShareFile = async function (btn) {
     toast('শেয়ার করা গেল না, Download করে পাঠাও');
   }
 };
+
+// ============================================================
+// বড় paste -> ছোট chip (modern chat apps-এর মতো)
+// ------------------------------------------------------------
+// Chat box-এ 800 অক্ষরের বেশি অথবা 10 লাইনের বেশি paste করলে পুরো
+// লেখাটা textarea-তে ঢোকে না; input-এর উপরে একটা ছোট chip হয়ে থাকে
+// ("পেস্ট করা লেখা · N অক্ষর" + প্রথম লাইনের preview)। Chip-এ চাপ দিলে
+// পুরো লেখা দেখা ও বদলানো যায়, × দিলে সরানো যায়। পাঠানোর সময় typed
+// লেখার পরে chip-এর পুরো লেখা যোগ হয়ে একবারই যায়, তারপর chip মুছে যায়।
+// একাধিক বড় paste = একাধিক chip, paste-এর ক্রমেই পাঠানো হয়।
+// ছোট paste আগের মতোই সরাসরি box-এ বসে।
+// ============================================================
+(function () {
+  var PASTE_CHIP_MAX_CHARS = 800;
+  var PASTE_CHIP_MAX_LINES = 10;
+  var chips = [];        // [{ id, text }]
+  var nextId = 1;
+  var holdNextSend = false; // programmatic send (clarify option / retry): chip এই send-এ যাবে না, পরের manual send-এর জন্য থাকবে
+
+  function charCount(text) { return Array.from(String(text || '')).length; }
+  function lineCount(text) {
+    var t = String(text || '');
+    if (!t) return 0;
+    var lines = t.split(/\r\n|\r|\n/);
+    if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop(); // শেষের newline আলাদা লাইন না
+    return lines.length;
+  }
+  function isLargePaste(text) {
+    return charCount(text) > PASTE_CHIP_MAX_CHARS || lineCount(text) > PASTE_CHIP_MAX_LINES;
+  }
+  function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function firstPreviewLine(text) {
+    var lines = String(text || '').split(/\r\n|\r|\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var s = lines[i].trim();
+      if (s) return s;
+    }
+    return '';
+  }
+  function toast(msg) {
+    if (typeof displayToastNotification === 'function') displayToastNotification(msg);
+  }
+  function syncCopyReady() {
+    if (typeof window._syncCopyReadyState === 'function') {
+      try { window._syncCopyReadyState(); } catch (_) {}
+    }
+  }
+
+  function ensureBar() {
+    var bar = document.getElementById('paste-chip-bar');
+    if (bar) return bar;
+    bar = document.createElement('div');
+    bar.id = 'paste-chip-bar';
+    var form = document.getElementById('chat-form');
+    if (form && form.parentNode) form.parentNode.insertBefore(bar, form);
+    else document.body.appendChild(bar);
+    return bar;
+  }
+
+  function render() {
+    var bar = ensureBar();
+    bar.textContent = '';
+    chips.forEach(function (chip) {
+      var el = document.createElement('div');
+      el.className = 'paste-chip';
+      el.setAttribute('role', 'button');
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('aria-label', 'পেস্ট করা লেখা, ' + fmtNum(charCount(chip.text)) + ' অক্ষর। দেখতে বা বদলাতে চাপ দাও');
+      el.title = 'চাপ দিলে পুরো লেখা দেখতে ও বদলাতে পারবে';
+
+      var icon = document.createElement('span');
+      icon.className = 'paste-chip-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 13.5h6M9 17h4"/></svg>';
+      el.appendChild(icon);
+
+      var body = document.createElement('span');
+      body.className = 'paste-chip-body';
+      var title = document.createElement('span');
+      title.className = 'paste-chip-title';
+      title.textContent = 'পেস্ট করা লেখা · ' + fmtNum(charCount(chip.text)) + ' অক্ষর · ' + fmtNum(lineCount(chip.text)) + ' লাইন';
+      body.appendChild(title);
+      var preview = document.createElement('span');
+      preview.className = 'paste-chip-preview';
+      preview.textContent = firstPreviewLine(chip.text);
+      body.appendChild(preview);
+      el.appendChild(body);
+
+      var removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'paste-chip-remove';
+      removeBtn.textContent = '×';
+      removeBtn.setAttribute('aria-label', 'পেস্ট করা লেখাটা সরাও');
+      removeBtn.title = 'সরাও';
+      removeBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        removeChip(chip.id);
+        toast('পেস্ট করা লেখাটা সরানো হলো');
+        var ta = document.getElementById('chat-input-textarea');
+        if (ta) ta.focus();
+      });
+      el.appendChild(removeBtn);
+
+      el.addEventListener('click', function () { openEditor(chip.id); });
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEditor(chip.id); }
+      });
+      bar.appendChild(el);
+    });
+    syncCopyReady();
+  }
+
+  function addChip(text) {
+    var chip = { id: nextId++, text: String(text || '') };
+    chips.push(chip);
+    render();
+    return chip;
+  }
+  function removeChip(id) {
+    chips = chips.filter(function (c) { return c.id !== id; });
+    render();
+  }
+  function findChip(id) {
+    for (var i = 0; i < chips.length; i++) if (chips[i].id === id) return chips[i];
+    return null;
+  }
+
+  // ---- পুরো লেখা দেখা + বদলানো (modal) ----
+  function openEditor(id) {
+    var chip = findChip(id);
+    if (!chip) return;
+    closeEditor();
+
+    var overlay = document.createElement('div');
+    overlay.id = 'paste-chip-modal';
+    overlay.className = 'paste-chip-modal-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', 'পেস্ট করা লেখা');
+
+    var card = document.createElement('div');
+    card.className = 'paste-chip-modal-card';
+
+    var head = document.createElement('div');
+    head.className = 'paste-chip-modal-head';
+    var headTitle = document.createElement('div');
+    headTitle.className = 'paste-chip-modal-title';
+    headTitle.textContent = 'পেস্ট করা লেখা';
+    var headMeta = document.createElement('div');
+    headMeta.className = 'paste-chip-modal-meta';
+    head.appendChild(headTitle);
+    head.appendChild(headMeta);
+
+    var area = document.createElement('textarea');
+    area.className = 'paste-chip-modal-textarea';
+    area.value = chip.text;
+    area.setAttribute('aria-label', 'পেস্ট করা পুরো লেখা — এখানে বদলাতে পারো');
+    area.spellcheck = false;
+
+    var foot = document.createElement('div');
+    foot.className = 'paste-chip-modal-foot';
+    var deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'topbar-btn paste-chip-modal-delete';
+    deleteBtn.textContent = 'মুছে ফেলো';
+    var spacer = document.createElement('span');
+    spacer.className = 'paste-chip-modal-spacer';
+    var cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'topbar-btn';
+    cancelBtn.textContent = 'বাতিল';
+    var saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'topbar-btn btn-primary';
+    saveBtn.textContent = 'সেভ করো';
+    foot.appendChild(deleteBtn);
+    foot.appendChild(spacer);
+    foot.appendChild(cancelBtn);
+    foot.appendChild(saveBtn);
+
+    card.appendChild(head);
+    card.appendChild(area);
+    card.appendChild(foot);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    document.body.classList.add('paste-chip-modal-open');
+
+    function syncMeta() {
+      headMeta.textContent = fmtNum(charCount(area.value)) + ' অক্ষর · ' + fmtNum(lineCount(area.value)) + ' লাইন — পাঠালে পুরোটাই যাবে';
+    }
+    syncMeta();
+    area.addEventListener('input', syncMeta);
+    // Modal-এর ভেতরে বড় paste আবার chip হবে না, সরাসরি বসবে (এটাই edit-এর জায়গা)
+
+    function done(focusChat) {
+      closeEditor();
+      if (focusChat !== false) {
+        var ta = document.getElementById('chat-input-textarea');
+        if (ta) ta.focus();
+      }
+    }
+    cancelBtn.addEventListener('click', function () { done(); });
+    deleteBtn.addEventListener('click', function () {
+      removeChip(id);
+      toast('পেস্ট করা লেখাটা সরানো হলো');
+      done();
+    });
+    saveBtn.addEventListener('click', function () {
+      var value = area.value;
+      if (!value.trim()) {
+        removeChip(id);
+        toast('লেখাটা খালি, তাই chip-টা সরানো হলো');
+      } else {
+        var target = findChip(id);
+        if (target) target.text = value;
+        render();
+        toast('পেস্ট করা লেখা সেভ হলো');
+      }
+      done();
+    });
+    overlay.addEventListener('mousedown', function (e) {
+      if (e.target === overlay) done();
+    });
+    overlay.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); done(); }
+      // Ctrl/Cmd+Enter = সেভ (chat-এর Enter=পাঠাও-এর সাথে গুলিয়ে যাবে না)
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveBtn.click(); }
+    });
+
+    setTimeout(function () { try { area.focus(); area.setSelectionRange(0, 0); area.scrollTop = 0; } catch (_) {} }, 30);
+  }
+  function closeEditor() {
+    var old = document.getElementById('paste-chip-modal');
+    if (old) old.remove();
+    document.body.classList.remove('paste-chip-modal-open');
+  }
+
+  // ---- paste ধরো ----
+  function onPaste(e) {
+    var ta = e.currentTarget;
+    if (!ta || ta.readOnly || ta.disabled) return; // clarify option lock থাকলে paste হবে না
+    if (typeof window._isChatInputLockedForOptions === 'function' && window._isChatInputLockedForOptions()) return;
+    var cd = e.clipboardData || window.clipboardData;
+    if (!cd) return;
+    var text = '';
+    try { text = cd.getData('text/plain') || cd.getData('text') || ''; } catch (_) { text = ''; }
+    if (!text || !isLargePaste(text)) return; // ছোট paste: আগের মতোই
+
+    e.preventDefault();
+    // Box-এ কিছু select করা থাকলে paste সেটার জায়গায় বসে — select করা অংশটা সরিয়ে দাও
+    try {
+      var start = ta.selectionStart, end = ta.selectionEnd;
+      if (typeof start === 'number' && typeof end === 'number' && end > start) {
+        ta.value = ta.value.slice(0, start) + ta.value.slice(end);
+        ta.setSelectionRange(start, start);
+      }
+    } catch (_) {}
+    addChip(text);
+    if (typeof autoResizeTextarea === 'function') autoResizeTextarea(ta);
+    toast('বড় লেখাটা chip-এ রাখা হলো — chip-এ চাপ দিলে দেখতে/বদলাতে পারবে, পাঠালে পুরোটাই যাবে');
+  }
+
+  function init() {
+    var ta = document.getElementById('chat-input-textarea');
+    if (ta && !ta.__pasteChipBound) {
+      ta.__pasteChipBound = true;
+      ta.addEventListener('paste', onPaste);
+    }
+    ensureBar();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  // ---- send flow-এর জন্য API (app.js / command-menu.js / tab-manager.js ব্যবহার করে) ----
+  // Typed লেখা আগে, তারপর chip-গুলো paste-এর ক্রমে। Chip না থাকলে typed লেখা হুবহু ফেরত।
+  window.paperlyComposeChatText = function (typedText) {
+    var typed = String(typedText == null ? '' : typedText);
+    if (holdNextSend || !chips.length) return typed;
+    var parts = [];
+    if (typed.trim()) parts.push(typed.trim());
+    chips.forEach(function (c) { if (c.text.trim()) parts.push(c.text); });
+    return parts.join('\n\n');
+  };
+  // শুধু chip-গুলোর লেখা (typed "copy" + chip = chip-টাই copy হবে)
+  window.paperlyPasteChipsText = function () {
+    if (holdNextSend) return '';
+    return chips.map(function (c) { return c.text; }).filter(function (t) { return t.trim(); }).join('\n\n');
+  };
+  window.paperlyPasteChipCount = function () { return chips.length; };
+  window.paperlyPasteChipTotalChars = function () {
+    return chips.reduce(function (sum, c) { return sum + charCount(c.text.trim()); }, 0);
+  };
+  window.paperlyPasteChipsHeld = function () { return holdNextSend; };
+  // Programmatic send (clarify option, suggestion, outline approve, retry):
+  // chip এই send-এ যাবে না, মুছবেও না — পরের manual send-এ যাবে।
+  window.paperlyHoldPasteChipsForNextSend = function () { if (chips.length) holdNextSend = true; };
+  // Manual send (পাঠাও বাটন / Enter): chip যাবেই।
+  window.paperlyReleasePasteChipHold = function () { holdNextSend = false; };
+  // Send সত্যিই এগিয়ে গেলে (input box খালি করার জায়গায়) ডাকো।
+  // যা মুছলো তার snapshot ফেরত দেয় (Copy fail হলে ফিরিয়ে আনার জন্য);
+  // hold থাকলে কিছু মোছে না, null ফেরত দেয়। Cancel/early-return-এ chip থাকে।
+  window.paperlyClearPasteChipsForSend = function () {
+    if (holdNextSend) { holdNextSend = false; return null; }
+    if (!chips.length) return null;
+    var snapshot = chips.map(function (c) { return c.text; });
+    chips = [];
+    render();
+    return snapshot;
+  };
+  window.paperlyRestorePasteChips = function (texts) {
+    if (!Array.isArray(texts) || !texts.length) return;
+    var restored = texts.filter(function (t) { return typeof t === 'string' && t.trim(); })
+      .map(function (t) { return { id: nextId++, text: t }; });
+    chips = restored.concat(chips);
+    render();
+  };
+  // নতুন chat / reset: সব chip মুছে ফেলো
+  window.paperlyClearAllPasteChips = function () {
+    chips = [];
+    holdNextSend = false;
+    closeEditor();
+    render();
+  };
+
+  // Test / debug-এর জন্য
+  window.PaperlyPasteChips = {
+    isLargePaste: isLargePaste,
+    charCount: charCount,
+    lineCount: lineCount,
+    addChip: addChip,
+    removeChip: removeChip,
+    openEditor: openEditor,
+    _chips: function () { return chips.slice(); }
+  };
+})();

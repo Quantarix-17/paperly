@@ -127,7 +127,8 @@ function getTypedTextLengthForCopy() {
   if (AT_MENU_STATE.mode === 'type' && AT_MENU_STATE.triggerStart > -1) {
     v = v.slice(0, AT_MENU_STATE.triggerStart) + v.slice(ta.selectionStart);
   }
-  return Array.from(v.trim()).length;
+  const chipChars = typeof paperlyPasteChipTotalChars === 'function' ? paperlyPasteChipTotalChars() : 0;
+  return Array.from(v.trim()).length + chipChars;
 }
 window.getTypedTextLengthForCopy = getTypedTextLengthForCopy;
 
