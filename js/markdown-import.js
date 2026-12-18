@@ -29,17 +29,38 @@
     var s = String(text == null ? '' : text);
     s = s.replace(/`([^`\n]+)`/g, function (_, c) { return keep('<code>' + esc(c) + '</code>'); });
     s = s.replace(/\$\$([\s\S]+?)\$\$/g, function (_, m) { return keep('$$' + m + '$$'); });
-    s = s.replace(/\$([^$\n]+?)\$/g, function (_, m) { return keep('$' + m + '$'); });
+    // Inline math, but NOT prices: "$5 and $10" / "$5-$10" stay literal.
+    // A closing $ immediately followed by a digit, content starting or
+    // ending with a space, or pure number+words price text is not math.
+    s = s.replace(/\$([^$\n]+?)\$(\d)?/g, function (whole, m, digitAfter) {
+      if (digitAfter) return whole;
+      if (/^\s|\s$/.test(m)) return whole;
+      if (/^\d[\d,.]*\s+(and|to|-|–|—)\s*$/i.test(m)) return whole;
+      if (/^\d[\d,.]*$/.test(m)) return whole;
+      return keep('$' + m + '$');
+    });
     s = s.replace(/\\\(([\s\S]+?)\\\)/g, function (_, m) { return keep('\\(' + m + '\\)'); });
     s = esc(s);
     // images then links
-    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, function (_, alt, url) {
+    s = s.replace(/!\[([^\]]*)\]\((?:&lt;([^&]+?)&gt;|((?:[^()\s]|\([^()\s]*\))+))(?:\s+&quot;[^&]*&quot;)?\)/g, function (_, alt, angleUrl, url) {
+      url = angleUrl || url;
       var u = safeUrl(url.replace(/&amp;/g, '&'));
       return u ? '<img src="' + esc(u) + '" alt="' + alt + '" style="max-width:100%;height:auto;">' : alt;
     });
-    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, function (_, label, url) {
+    s = s.replace(/\[([^\]]+)\]\((?:&lt;([^&]+?)&gt;|((?:[^()\s]|\([^()\s]*\))+))(?:\s+&quot;[^&]*&quot;)?\)/g, function (_, label, angleUrl, url) {
+      url = angleUrl || url;
       var u = safeUrl(url.replace(/&amp;/g, '&'));
       return u ? '<a href="' + esc(u) + '">' + label + '</a>' : label;
+    });
+    // Bare URLs: stash before emphasis so underscores stay literal and
+    // the URL becomes a real link. Trailing sentence punctuation stays out.
+    s = s.replace(/(^|[\s(>])(https?:\/\/[^\s<>"']+)/g, function (_, pre, u) {
+      var trail = '';
+      var m = u.match(/([.,;:!?]+)$/);
+      if (m) { trail = m[1]; u = u.slice(0, -trail.length); }
+      if (u.endsWith(')') && (u.split(')').length > u.split('(').length)) { trail = ')' + trail; u = u.slice(0, -1); }
+      var safe = safeUrl(u.replace(/&amp;/g, '&'));
+      return pre + (safe ? keep('<a href="' + esc(safe) + '">' + u + '</a>') + trail : u + trail);
     });
     s = s.replace(/\*\*\*([^*]+)\*\*\*/g, '<b><i>$1</i></b>');
     s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
@@ -74,13 +95,14 @@
   }
 
   function markdownToHTML(md) {
-    var src = String(md == null ? '' : md).replace(/\r\n?/g, '\n');
+    var src = String(md == null ? '' : md).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
     var title = '';
-    // YAML front matter: keep title, drop the rest
-    var fm = src.match(/^---\n([\s\S]*?)\n---\n?/);
+    // YAML (---) or TOML (+++) front matter: keep title, drop the rest.
+    var fm = src.match(/^---\n([\s\S]*?)\n(?:---|\.\.\.)\n?/) ||
+             src.match(/^\+\+\+\n([\s\S]*?)\n\+\+\+\n?/);
     if (fm) {
-      var tm = fm[1].match(/^\s*title\s*:\s*["']?(.+?)["']?\s*$/im);
-      if (tm) title = tm[1].trim();
+      var tm = fm[1].match(/^\s*title\s*[:=]\s*(?:"([^"]+)"|'([^']+)'|(.+?))\s*$/im);
+      if (tm) title = (tm[1] || tm[2] || tm[3] || '').trim();
       src = src.slice(fm[0].length);
     }
     var lines = src.split('\n');
@@ -197,6 +219,17 @@
           out.push(part.html);
           li = part.next;
         }
+        continue;
+      }
+      // Indented code block: 4 spaces / tab at block start.
+      if (!para.length && /^(?: {4}|\t)/.test(line) && trimmed) {
+        var cbuf = [];
+        while (i < lines.length && (/^(?: {4}|\t)/.test(lines[i]) || !lines[i].trim())) {
+          cbuf.push(lines[i].replace(/^(?: {4}|\t)/, ''));
+          i++;
+        }
+        while (cbuf.length && !cbuf[cbuf.length - 1].trim()) cbuf.pop();
+        out.push('<pre><code>' + esc(cbuf.join('\n')) + '</code></pre>');
         continue;
       }
       para.push(trimmed);

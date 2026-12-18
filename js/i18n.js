@@ -613,7 +613,54 @@
     'শেয়ার করা গেল না — Download করে পাঠাও।': 'Sharing failed — download it and send it.',
     'PowerPoint তৈরি হচ্ছে…': 'Making PowerPoint…',
     'Word তৈরি হচ্ছে…': 'Making Word file…',
-    'উত্তরমালা আলাদা পেজে': 'Answer key on a separate page'
+    'উত্তরমালা আলাদা পেজে': 'Answer key on a separate page',
+
+    // clarify chrome + exam clarify groups/chips
+    'নিজের উত্তর লেখো': 'Write my own answer',
+    'নিজের উত্তর লিখে নিচে পাঠাও।': 'Write your answer below and send.',
+    'এই উত্তরটাই পাঠাবে?': 'Send this answer?',
+    'হ্যাঁ, পাঠাও': 'Yes, send', 'বদলাও': 'Change',
+    'এগুলো দিয়ে এগোও': 'Continue with these',
+    'বাদ দেওয়া হলো — তোমার লেখা আগের মতোই আছে': 'Cancelled — your text is unchanged',
+    'কোন ক্লাসের জন্য?': 'Which class is it for?',
+    'কয়টা প্রশ্ন?': 'How many questions?',
+    'চাইলে আরো বেছে নাও (না বাছলেও চলবে)': 'Optional extras (fine to skip)',
+    'ক্লাস নির্দিষ্ট নয়': 'No specific class',
+    'ভর্তি পরীক্ষা': 'Admission test', 'বিশ্ববিদ্যালয়': 'University',
+    'নবম-দশম (SSC)': 'Class 9-10 (SSC)', 'একাদশ-দ্বাদশ (HSC)': 'Class 11-12 (HSC)',
+    'OMR sheet-সহ': 'With OMR sheet', 'OMR ছাড়া': 'Without OMR',
+    'OMR grid-সহ': 'With OMR grid', 'OMR compact': 'OMR compact',
+    'কঠিন প্রশ্ন': 'Hard questions', 'সহজ-কঠিন মিশিয়ে': 'Mixed difficulty',
+    'উত্তরপত্র আলাদা পৃষ্ঠায়': 'Answer key on a separate page',
+    'উত্তরসহ': 'With answers', 'উত্তর ছাড়া': 'Without answers',
+    // wizard leftovers
+    'সংক্ষেপে': 'Brief', 'বিস্তারিত': 'Detailed', 'বাংলা': 'Bangla',
+    'আগের পছন্দেই বানাও': 'Use my previous choices',
+    'বাতিল হলো — কিছু বানানো হয়নি': 'Cancelled — nothing was created',
+    'আনুমানিক ২–৩ পৃষ্ঠা': 'About 2–3 pages',
+    'আনুমানিক ৪–৬ পৃষ্ঠা': 'About 4–6 pages',
+    'আনুমানিক ৮–১২ পৃষ্ঠা': 'About 8–12 pages',
+    // avatar key status
+    'key ঠিক আছে': 'key is set',
+    'অন্য model-এ key আছে, এখনকারটায় নেই': 'another model has a key, this one does not',
+    'key নেই — সেটিংসে key বসাও': 'no key — add one in Settings',
+    'অ্যাকাউন্ট ও আগের কাজ — key ঠিক আছে': 'Account & previous work — key is set',
+    // upload / share toasts
+    'লোড হয়েছে': 'Loaded',
+    'ডকুমেন্টের লেখা বের করা হয়েছে': 'document text extracted',
+    'Studio OCR দিয়ে পড়া হয়ে গেছে': 'read with Studio OCR',
+    'এই ধরনের ফাইল চলবে না। PDF, ছবি (PNG/JPG/WebP/BMP), DOCX, TXT বা Markdown দাও।':
+      'This file type is not supported. Use PDF, image (PNG/JPG/WebP/BMP), DOCX, TXT or Markdown.',
+    'অনেক বড়': 'too large', 'সর্বোচ্চ ২৫ MB পর্যন্ত ফাইল চলবে।': 'Files up to 25 MB are allowed.',
+    'ফাঁকা ফাইল — এতে কিছু নেই।': 'empty file — nothing in it.',
+    'থেকে কোনো লেখা পাওয়া যায়নি।': 'contained no readable text.',
+    'শেয়ারের জন্য PDF তৈরি হচ্ছে…': 'Preparing PDF to share…',
+    'পেস্ট করা লেখাটা সরানো হলো': 'Pasted text removed',
+    // plus menu descriptions
+    'PDF, ছবি বা ডকুমেন্ট': 'PDF, image or document',
+    'নিজের নির্দেশনা যোগ করো': 'Add your own instruction',
+    'লেখা হুবহু সাজিয়ে': 'Format text exactly as-is',
+    'file বা লেখা সুন্দর করে': 'Polish a file or text',
 
   };
 
@@ -673,7 +720,9 @@
     '#paperly-gate', '#paperly-drawer', '#paperly-tour', '#paperly-pdf-setup', '#paperly-theme-picker',
     '#paperly-plus-menu', '#paperly-toolbar-more', '#paperly-modal', '#paperly-key-guide',
     '#paperly-instruction', '#skill-modal', '.ai-models-dialog-overlay',
-    '#paste-chip-modal', '#progress-activity', '.pa-wrap'
+    '#paste-chip-modal', '#progress-activity', '.pa-wrap',
+    '.clarify-confirm-bar', '.clarify-option-cancel', '.clarify-option-custom',
+    '.clarify-group-label'
   ].join(',');
   // Attributes only (tab titles are user filenames — never touch their text).
   var ATTR_ONLY_ROOTS = '#tab-bar';
@@ -697,6 +746,9 @@
     if (el.closest && el.closest(EXCLUDE)) {
       // The chat empty state lives inside #chat-history but is chrome.
       if (el.closest('#chat-empty-state') && !el.closest('[contenteditable="true"]')) return false;
+      // Clarify chrome (confirm/cancel/own-answer/group labels) inside
+      // #chat-history is UI, not AI content — option pills stay untouched.
+      if (el.closest('.clarify-confirm-bar, .clarify-option-cancel, .clarify-option-custom, .clarify-group-label')) return false;
       return true;
     }
     return false;

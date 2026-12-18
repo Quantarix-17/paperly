@@ -325,7 +325,7 @@
     el('skill-close').addEventListener('click', closeModal);
     m.addEventListener('click', onModalClick);
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && m.classList.contains('open')) {
+      if (e.key === 'Escape' && !(window.paperlyEscDepth && window.paperlyEscDepth()) && m.classList.contains('open')) {
         e.preventDefault(); e.stopPropagation();
         if (ui.editingId) { ui.editingId = null; render(); } else closeModal();
       }

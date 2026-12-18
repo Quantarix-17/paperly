@@ -896,7 +896,7 @@ function ensureDrawer() {
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !(window.paperlyEscDepth && window.paperlyEscDepth())) closeDrawer(); });
   return d;
 }
 function renderInstructionSub() {

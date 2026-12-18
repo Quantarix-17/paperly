@@ -24,6 +24,10 @@ function loadAIModelsState() {
     }
   } catch (e) { console.error('Failed to load AI models state:', e); }
   _applyDailyModelReset();
+  // Simple-key card may have rendered before models loaded: refresh it.
+  if (typeof window !== 'undefined' && typeof window.paperlyRenderModelCards === 'function') {
+    try { window.paperlyRenderModelCards(); } catch (_) {}
+  }
 }
 
 // ===== DAILY RESET TO FIRST MODEL =====
@@ -69,6 +73,12 @@ function generateModelId() {
 function setActiveAIModel(id) {
   if (id === '__add_new__') {
     if (typeof openAIModelsModal === 'function') openAIModelsModal();
+    if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
+    return;
+  }
+  if (!AI_MODELS_STATE.models.some(m => m.id === id)) {
+    // Invalid/stale id (deleted model, empty select): never point active
+    // at nothing — keep the current model and re-sync the UI.
     if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
     return;
   }
@@ -693,9 +703,15 @@ function _createAIDialog(innerHTML, onClose) {
   });
 
   let closing = false;
+  if (typeof window !== 'undefined' && window.paperlyPushEsc) {
+    overlay._popEsc = window.paperlyPushEsc(function () {
+      if (overlay._confirmDiscard()) overlay._closeFn();
+    });
+  }
   overlay._closeFn = function () {
     if (closing) return;
     closing = true;
+    if (overlay._popEsc) { overlay._popEsc(); overlay._popEsc = null; }
     try { if (typeof onClose === 'function') onClose(); } catch (_) { /* swallow */ }
     if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
   };
@@ -964,7 +980,8 @@ function _syncTestAllButton() {
 // ========================================================================
 function _addFormEl(id) {
   if (_modelAddDialogOverlay && _modelAddDialogOverlay.parentNode) {
-    const el = _modelAddDialogOverlay.querySelector('#' + id);
+    const el = _modelAddDialogOverlay.querySelector('#dlg-' + id) ||
+      _modelAddDialogOverlay.querySelector('#' + id);
     if (el) return el;
   }
   return document.getElementById(id);
@@ -1021,23 +1038,23 @@ function openAIModelAddDialog() {
     </div>
 
     <label style="${_AI_DLG_LABEL}">API URL (দিতেই হবে)</label>
-    <input type="text" id="ai-model-url-input" placeholder="https://api.example.com/v1/chat/completions" style="${_AI_DLG_INPUT}" autocomplete="off">
+    <input type="text" id="dlg-ai-model-url-input" placeholder="https://api.example.com/v1/chat/completions" style="${_AI_DLG_INPUT}" autocomplete="off">
 
     <label style="${_AI_DLG_LABEL}">API key</label>
-    <input type="password" id="ai-model-key-input" placeholder="sk-..." style="${_AI_DLG_INPUT}" autocomplete="off">
+    <input type="password" id="dlg-ai-model-key-input" placeholder="sk-..." style="${_AI_DLG_INPUT}" autocomplete="off">
 
     <label style="${_AI_DLG_LABEL}">Model ID</label>
-    <input type="text" id="ai-model-id-input" list="ai-model-id-list" placeholder="gpt-4o" style="${_AI_DLG_INPUT}" autocomplete="off">
-    <datalist id="ai-model-id-list"></datalist>
+    <input type="text" id="dlg-ai-model-id-input" list="dlg-ai-model-id-list" placeholder="gpt-4o" style="${_AI_DLG_INPUT}" autocomplete="off">
+    <datalist id="dlg-ai-model-id-list"></datalist>
 
     <label style="${_AI_DLG_LABEL}">নাম</label>
-    <input type="text" id="ai-model-name-input" placeholder="আমার model" style="${_AI_DLG_INPUT}" autocomplete="off">
+    <input type="text" id="dlg-ai-model-name-input" placeholder="আমার model" style="${_AI_DLG_INPUT}" autocomplete="off">
 
     <details style="margin-top:16px;border-top:1px solid var(--border-color);padding-top:10px;">
       <summary style="cursor:pointer;font-size:.88rem;font-weight:600;color:var(--text-secondary);padding:4px 0;">আরো option</summary>
 
       <label style="${_AI_DLG_LABEL}">API-এর ধরন</label>
-      <select id="ai-model-api-type-select" style="${_AI_DLG_INPUT}">
+      <select id="dlg-ai-model-api-type-select" style="${_AI_DLG_INPUT}">
         <option value="auto">URL দেখে নিজে বুঝে নেবে</option>
         <option value="openai">OpenAI-compatible</option>
         <option value="gemini">Google Gemini</option>
@@ -1046,7 +1063,7 @@ function openAIModelAddDialog() {
       </select>
 
       <label style="${_AI_DLG_LABEL}">Key পাঠানোর নিয়ম</label>
-      <select id="ai-model-auth-select" style="${_AI_DLG_INPUT}">
+      <select id="dlg-ai-model-auth-select" style="${_AI_DLG_INPUT}">
         <option value="auto">নিজে বুঝে নেবে (Bearer দিয়ে; key না থাকলে কিছু পাঠাবে না)</option>
         <option value="bearer">Authorization: Bearer</option>
         <option value="x-api-key">x-api-key header</option>
@@ -1055,29 +1072,29 @@ function openAIModelAddDialog() {
       </select>
 
       <label style="${_AI_DLG_LABEL}">বাড়তি header (JSON)</label>
-      <textarea id="ai-model-headers-input" rows="2" placeholder='{"X-Custom": "value"}' style="${_AI_DLG_INPUT}font-family:monospace;"></textarea>
+      <textarea id="dlg-ai-model-headers-input" rows="2" placeholder='{"X-Custom": "value"}' style="${_AI_DLG_INPUT}font-family:monospace;"></textarea>
 
       <label style="${_AI_DLG_LABEL}">বাড়তি body field (JSON)</label>
-      <textarea id="ai-model-body-input" rows="2" placeholder='{"max_tokens": 16000}' style="${_AI_DLG_INPUT}font-family:monospace;"></textarea>
+      <textarea id="dlg-ai-model-body-input" rows="2" placeholder='{"max_tokens": 16000}' style="${_AI_DLG_INPUT}font-family:monospace;"></textarea>
 
       <label style="${_AI_DLG_LABEL}">লেখা paste করে ভরো</label>
-      <textarea id="ai-model-paste-input" rows="2" placeholder="curl / JSON / .env লাইন / url key model" style="${_AI_DLG_INPUT}font-family:monospace;"></textarea>
+      <textarea id="dlg-ai-model-paste-input" rows="2" placeholder="curl / JSON / .env লাইন / url key model" style="${_AI_DLG_INPUT}font-family:monospace;"></textarea>
       <button type="button" class="topbar-btn" data-act="paste" style="margin-top:6px;">Paste করা লেখা বসাও</button>
 
       <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:.88rem;">
-        <input type="checkbox" id="ai-model-json-checkbox" checked> JSON উত্তরের format চলবে
+        <input type="checkbox" id="dlg-ai-model-json-checkbox" checked> JSON উত্তরের format চলবে
       </label>
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:.88rem;">
-        <input type="checkbox" id="ai-model-search-checkbox" checked> Google Search দিয়ে যাচাই চালু রাখো (শুধু Gemini-তে)
+        <input type="checkbox" id="dlg-ai-model-search-checkbox" checked> Google Search দিয়ে যাচাই চালু রাখো (শুধু Gemini-তে)
       </label>
     </details>
 
-    <div id="ai-model-add-status" class="ai-model-add-status" style="margin-top:14px;"></div>
+    <div id="dlg-ai-model-add-status" class="ai-model-add-status" style="margin-top:14px;"></div>
 
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap;">
       <button type="button" class="topbar-btn" data-act="cancel">বাদ দাও</button>
       <button type="button" class="topbar-btn" data-act="detect">Model খুঁজে দেখো</button>
-      <button type="button" class="topbar-btn btn-primary" data-act="add" id="ai-model-add-btn">যাচাই করে যোগ করো</button>
+      <button type="button" class="topbar-btn btn-primary" data-act="add" id="dlg-ai-model-add-btn">যাচাই করে যোগ করো</button>
     </div>
   `, () => {
     _modelAddDialogOverlay = null;
@@ -1092,7 +1109,7 @@ function openAIModelAddDialog() {
   _modelAddDialogOverlay.querySelector('[data-act="add"]').onclick = () => handleAddNewAIModel();
 
   setTimeout(() => {
-    const el = document.getElementById('ai-model-url-input');
+    const el = _addFormEl('ai-model-url-input');
     if (el) el.focus();
   }, 60);
 }
@@ -1252,25 +1269,44 @@ function exportAIModels() {
       <button type="button" class="topbar-btn" data-act="cancel" style="min-height:44px;">বাদ দাও</button>
     </div>`);
   const doExport = (stripKeys) => {
-    const stripHeaders = (h) => {
+    const _secretKey = /authorization|api[-_]?key|apikey|token|secret|password|credential|bearer/i;
+    const _scrubValue = (v) => {
+      if (Array.isArray(v)) return v.map(_scrubValue);
+      if (v && typeof v === 'object') {
+        const out = {};
+        Object.keys(v).forEach(k => { if (!_secretKey.test(k)) out[k] = _scrubValue(v[k]); });
+        return out;
+      }
+      if (typeof v === 'string' && /^(bearer\s+|sk-|AIza|gsk_|xai-)/i.test(v.trim())) return '';
+      return v;
+    };
+    const stripJsonSecrets = (h) => {
       if (!stripKeys || !h) return h || '';
       try {
-        const o = JSON.parse(h);
-        Object.keys(o).forEach(k => { if (/authorization|api[-_]?key|token|secret/i.test(k)) delete o[k]; });
-        return Object.keys(o).length ? JSON.stringify(o) : '';
-      } catch (_) { return ''; }
+        const o = _scrubValue(JSON.parse(h));
+        return o && Object.keys(o).length ? JSON.stringify(o) : '';
+      } catch (_) { return ''; } // unparseable: drop rather than leak
+    };
+    const stripUrlSecrets = (u) => {
+      if (!stripKeys || !u) return u || '';
+      try {
+        const url = new URL(u);
+        [...url.searchParams.keys()].forEach(k => { if (_secretKey.test(k) || k === 'key') url.searchParams.delete(k); });
+        if (url.username || url.password) { url.username = ''; url.password = ''; }
+        return url.toString();
+      } catch (_) { return String(u).replace(/([?&](?:key|api[-_]?key|token|secret)=)[^&]*/gi, '$1'); }
     };
     const data = {
       version: AI_MODELS_STATE.version || 1,
       models: AI_MODELS_STATE.models.map(m => ({
-        id: m.id, name: m.name, apiUrl: m.apiUrl,
+        id: m.id, name: m.name, apiUrl: stripUrlSecrets(m.apiUrl),
         apiKey: stripKeys ? '' : (m.apiKey || ''),
         modelId: m.modelId,
         supportsJson: m.supportsJson !== false,
         supportsVision: m.supportsVision !== false,
         enableGoogleSearch: m.enableGoogleSearch !== false,
         apiType: m.apiType || 'auto', authType: m.authType || 'auto',
-        extraHeaders: stripHeaders(m.extraHeaders), extraBody: m.extraBody || '',
+        extraHeaders: stripJsonSecrets(m.extraHeaders), extraBody: stripJsonSecrets(m.extraBody),
         status: m.status || 'idle', statusMessage: m.statusMessage || '',
         lastTestedAt: m.lastTestedAt || Date.now()
       })),
@@ -1322,8 +1358,12 @@ function importAIModels(fileList) {
         if (m.status !== 'ok') { const f = normalizeAIModelApiUrl(m.apiUrl, typeForModel, m.modelId); if (f.changed) m.apiUrl = f.url; }
         const exists = AI_MODELS_STATE.models.some(ex => ex.apiUrl === m.apiUrl && (ex.modelId || '') === (m.modelId || '') && (ex.apiKey || '') === (m.apiKey || ''));
         if (exists) continue;
+        // Imported ids may collide with existing models or repeat inside
+        // the file: regenerate on any collision so cards/active/delete
+        // never target the wrong model.
+        const _idTaken = (id) => AI_MODELS_STATE.models.some(ex => ex.id === id);
         const newModel = {
-          id: m.id || generateModelId(),
+          id: (m.id && !_idTaken(m.id)) ? m.id : generateModelId(),
           name: m.name || autoModelName(m),
           apiUrl: m.apiUrl,
           apiKey: m.apiKey || '',
@@ -1486,6 +1526,12 @@ function aiModelStatusBadgeHTML(m) {
 
 // ===== RENDER MODELS LIST IN MODAL =====
 function renderAIModelsListInModal() {
+  if (typeof window !== 'undefined' && typeof window.paperlyRenderModelCards === 'function' &&
+      !renderAIModelsListInModal._inCardHook) {
+    renderAIModelsListInModal._inCardHook = true;
+    try { window.paperlyRenderModelCards(); } catch (_) {}
+    renderAIModelsListInModal._inCardHook = false;
+  }
   // Card/button sizing lives in css/styles.css ("Settings compact" block).
   // Do NOT force 44x44 here: that made every card huge and wrapped the
   // action buttons into a right-aligned grid.

@@ -126,6 +126,14 @@
         var slideContainer = document.getElementById('slide-view-container');
         var editorBtn = document.getElementById('tab-editor-btn');
         var pdfBtn = document.getElementById('tab-pdf-btn');
+        [editorBtn, pdfBtn, document.getElementById('tab-editor-btn-desktop'),
+         document.getElementById('tab-pdf-btn-desktop')].forEach(function (b) {
+            if (!b) return;
+            b.setAttribute('role', 'tab');
+            b.setAttribute('aria-selected', 'false');
+        });
+        var _selBtn = tab === 'pdf' ? pdfBtn : editorBtn;
+        if (_selBtn) _selBtn.setAttribute('aria-selected', 'true');
         var docToolbar = document.getElementById('editor-toolbar');
 
         if (tab === 'editor') {
@@ -464,14 +472,6 @@
         <span class="pa-face"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="currentColor"/><path d="M4 20c1.2-4 4.2-6 8-6s6.8 2 8 6z" fill="currentColor"/></svg></span><span class="pa-dot"></span>
       </button>
       <span class="logo-text">Paperly</span>
-      <div id="chat-model-bar" style="display:none">
-        <span id="chat-model-bar-icon" class="ui-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 12h8M12 8v8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-        </span>
-        <select id="active-model-select" onchange="setActiveAIModel(this.value)">
-          <option value="">কোনো model যোগ করা হয়নি</option>
-        </select>
-      </div>
       <div id="creation-mode-bar" style="display:none" title="‘নতুন’ চাপলে কী তৈরি হবে, বেছে নাও">
         <span class="ui-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20H6z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14.5 3.5V7H18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
@@ -609,10 +609,10 @@
     <div id="resize-handle" onmousedown="initializeSidebarResize(event)"></div>
 
     <div id="preview-panel">
-      <div id="preview-tabs-desktop">
+      <div id="preview-tabs-desktop" role="tablist" aria-label="প্রিভিউ">
         <button class="tab-btn active" id="tab-editor-btn-desktop" onclick="switchPreviewTabDesktop('editor')">লেখা</button>
       </div>
-      <div id="preview-tabs">
+      <div id="preview-tabs" role="tablist" aria-label="প্রিভিউ">
         <button class="tab-btn active" id="tab-editor-btn" onclick="switchPreviewTab('editor')">লেখা</button>
       </div>
 
@@ -759,7 +759,7 @@
 
   <div id="toast-notification">বিজ্ঞপ্তি</div>
 
-  <input type="file" id="file-upload-input" accept=".pdf,.txt,.md,.markdown,.docx,.png,.jpg,.jpeg,.webp,.bmp" multiple onchange="handleFileUploads(this.files)" class="visually-hidden-input">
+  <input type="file" id="file-upload-input" aria-label="ফাইল যোগ করো" accept=".pdf,.txt,.md,.markdown,.docx,.png,.jpg,.jpeg,.webp,.bmp" multiple onchange="handleFileUploads(this.files)" class="visually-hidden-input">
   <input type="file" id="project-load-input" accept=".aipdf" onchange="loadProjectFromFile(this.files)" style="display:none;">
 
   <!-- ===== PAGE RANGE MODAL ===== -->
@@ -1047,7 +1047,7 @@
         });
       }
       document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('#export-menu-panel')) closeExportMenu(); });
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeExportMenu(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !(window.paperlyEscDepth && window.paperlyEscDepth())) closeExportMenu(); });
       window.addEventListener('resize', closeExportMenu);
       const legacy = document.getElementById('export-legacy-buttons');
       let savedHtml = null;

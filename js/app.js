@@ -3250,9 +3250,6 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
       if (typeof appendChatMessageToUI === 'function') {
         appendChatMessageToUI('error', 'আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।');
       }
-      if (typeof displayToastNotification === 'function') {
-        displayToastNotification('কোনো AI model যোগ করা নেই — সেটিংস (⋮) → API key-তে key বসাও।');
-      }
     } else {
       if (typeof appendChatMessageToUI === 'function') {
         appendChatMessageToUI('error', `PDF তৈরি ব্যর্থ হয়েছে: ${errorMsg}`);
@@ -5720,10 +5717,12 @@ function appendSlideOutlineToUI(result) {
 // already awaiting review is always allowed to finish, even if the switch is turned
 // off meanwhile, so a half-finished flow is never stranded.
 function _isPdfOutlineReviewEnabled() {
-  // Simplified flow: no outline approval gate. The setup wizard already
-  // collects length/language; the document is written directly so a chat
-  // outline can never be mistaken for a created note.
-  return false;
+  // Simplified flow by default: no outline approval gate (the setup
+  // wizard already collects length/language). The settings switch was
+  // removed; only a user who had explicitly turned it on before keeps it.
+  try {
+    return typeof paperlyGetSetting === 'function' && paperlyGetSetting('pdfOutlineReview') === true;
+  } catch (_) { return false; }
 }
 
 // "AI suggestions" switch (Settings > Preference). When OFF the AI must not ask

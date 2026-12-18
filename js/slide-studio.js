@@ -6838,7 +6838,7 @@ function _onPresentWheel(e) {
 }
 
 function _onPresentKeydown(e) {
-  if (e.key === 'Escape') { closeSlidePresentationMode(); return; }
+  if (e.key === 'Escape' && !(window.paperlyEscDepth && window.paperlyEscDepth())) { closeSlidePresentationMode(); return; }
   if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); _presentNavigate(1); return; }
   if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); _presentNavigate(-1); }
 }

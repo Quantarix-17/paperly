@@ -159,7 +159,7 @@ const STUDIO_SETTINGS_DEFAULTS = Object.freeze({
   keepFiguresAsImage: true,
   showQuotes: true,
   showToasts: true,
-  pdfOutlineReview: true,
+  pdfOutlineReview: false,
   showPdfSummary: true,
   aiSuggestions: true,
   darkEditorPage: true,
@@ -197,7 +197,7 @@ function _saveStudioSettings() {
       keepFiguresAsImage: !!s.keepFiguresAsImage,
       showQuotes: s.showQuotes !== false,
       showToasts: s.showToasts !== false,
-      pdfOutlineReview: s.pdfOutlineReview !== false,
+      pdfOutlineReview: s.pdfOutlineReview === true,
       showPdfSummary: s.showPdfSummary !== false,
       aiSuggestions: s.aiSuggestions !== false,
       darkEditorPage: s.darkEditorPage !== false,
@@ -593,14 +593,6 @@ window.renderStudioSwitches = function (containerEl, options) {
     desc: 'স্ক্রিনের ধারে কিছুক্ষণের জন্য ভেসে ওঠা ছোট বার্তা (যেমন নোট তৈরি হলে)।',
     onStatus: 'ছোট বার্তাগুলো দেখানো হবে।',
     offStatus: 'ছোট বার্তা দেখানো হবে না। চ্যাটের লেখায় কোনো বদল হবে না।'
-  }));
-  rows.push(buildSwitch({
-    key: 'pdfOutlineReview',
-    group: 'PDF তৈরি',
-    label: 'PDF বানানোর আগে রূপরেখা দেখাও',
-    desc: 'PDF লেখার আগে চ্যাটে ছোট্ট রূপরেখা দেখাবে, তুমি দেখে নিতে পারবে।',
-    onStatus: 'আগে রূপরেখা দেখে তুমি ঠিক বললে, তারপর সেই অনুযায়ী PDF লেখা হবে।',
-    offStatus: 'রূপরেখার ধাপ বাদ। তোমার কথা অনুযায়ী সরাসরি PDF লেখা হবে।'
   }));
   rows.push(buildSwitch({
     key: 'showPdfSummary',

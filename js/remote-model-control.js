@@ -92,6 +92,12 @@
     return (AI_MODELS_STATE.models || []).filter(isGeminiModel).length;
   }
 
+  var _cardSignature = '';
+  function cardSignature() {
+    var models = (typeof AI_MODELS_STATE !== 'undefined' && AI_MODELS_STATE.models) || [];
+    return [enabled(), controlledModelId(), geminiCount(), models.length,
+      (typeof AI_MODELS_STATE !== 'undefined' && AI_MODELS_STATE.activeModelId) || ''].join('|');
+  }
   function renderCard() {
     var list = document.getElementById('ai-models-list');
     if (!list || !list.parentNode) return;
@@ -103,6 +109,7 @@
       list.parentNode.insertBefore(card, list);
     }
     renderSimpleKeyCard(list);
+    _cardSignature = cardSignature();
     var on = enabled() && !!controlledModelId();
     var n = geminiCount();
     card.innerHTML =
@@ -205,13 +212,20 @@
       displayToastNotification(enabled() ? 'Paperly-র model চালু হয়েছে' : 'এখন নিজের model ব্যবহার হচ্ছে');
     }
   };
-  window.paperlyRemoteModelControl = { apply: apply, refresh: loadRemote, isGeminiModel: isGeminiModel };
+  window.paperlyRemoteModelControl = { apply: apply, refresh: loadRemote, isGeminiModel: isGeminiModel, renderCard: renderCard };
+  // Models may load AFTER the card first renders (cloud restore, import):
+  // ai-models.js calls this after load/render so the simple-key card
+  // never stays stuck on the pre-load "no key" state.
+  window.paperlyRenderModelCards = function () {
+    if (document.getElementById('ai-models-list')) renderCard();
+  };
 
   function boot() {
     loadRemote();
     // Settings list is rendered on demand; keep the card present there.
     var obs = new MutationObserver(function () {
-      if (document.getElementById('ai-models-list') && !document.getElementById('paperly-model-control-card')) renderCard();
+      if (!document.getElementById('ai-models-list')) return;
+      if (!document.getElementById('paperly-model-control-card') || cardSignature() !== _cardSignature) renderCard();
     });
     obs.observe(document.body, { childList: true, subtree: true });
     setInterval(loadRemote, 10 * 60 * 1000); // pick up admin model changes
@@ -257,5 +271,6 @@ window.paperlyShowKeyGuide = function () {
   }
   wrap.addEventListener('click', function (e) { if (e.target === wrap) wrap.remove(); });
   document.body.appendChild(wrap);
+  if (window.paperlyPushEsc) wrap._popEsc = window.paperlyPushEsc(function () { if (wrap._popEsc) wrap._popEsc(); wrap.remove(); });
   render();
 };

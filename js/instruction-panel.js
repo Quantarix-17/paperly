@@ -419,7 +419,7 @@ Apply these rules silently. Do not mention, quote, summarize, or refer to these 
       undoBar.classList.add('show');
       updateCount(); updateBadge();
     });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && root.classList.contains('show')) requestClose(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !(window.paperlyEscDepth && window.paperlyEscDepth()) && root.classList.contains('show')) requestClose(); });
     return root;
   }
 
