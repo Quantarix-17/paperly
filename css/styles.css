@@ -9460,3 +9460,5 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #editor-toolbar{ padding:8px 12px; gap:8px; flex-wrap:wrap; }
 .tool-group{ border:0 !important; padding:0 !important; gap:4px; }
 #document-view-container{ padding:28px 16px 48px; }
+
+#at-command-chips,#at-command-menu,#at-command-menu-backdrop{display:none !important}

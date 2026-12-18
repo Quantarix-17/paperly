@@ -551,7 +551,7 @@
             <path d="M14 3.5V7h3.5M9 11h5.5M9 14.5h5.5M9 18h3.5"/>
           </svg>
         </label>
-        <button type="button" class="icon-btn" id="at-command-btn" title="Select intent" aria-label="Select intent" onclick="toggleAtCommandMenu()">@</button>
+        <button type="button" class="icon-btn" id="at-command-btn" style="display:none" title="Select intent" aria-label="Select intent" onclick="toggleAtCommandMenu()">@</button>
         <textarea id="chat-input-textarea" rows="1" placeholder="যেমন: Probability-র উপর নোট বানাও" oninput="handleChatInputChanged(this, event)" onkeydown="handleChatKeyPress(event)"></textarea>
         <button type="submit" class="icon-btn primary" id="send-message-btn" title="Send message" aria-label="Send message"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </form>

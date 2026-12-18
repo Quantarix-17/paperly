@@ -1691,7 +1691,7 @@ function handleChatInputChanged(ta, event) {
   autoResizeTextarea(ta);
   const cursorPos = ta.selectionStart;
   const textBeforeCursor = ta.value.slice(0, cursorPos);
-  const atMatch = textBeforeCursor.match(/(?:^|\s)@([a-zA-Z_]*)$/);
+  const atMatch = null; // @ commands removed: Decision model routes plain chat
   if (atMatch) {
     const query = atMatch[1];
     const triggerIdx = cursorPos - query.length - 1;

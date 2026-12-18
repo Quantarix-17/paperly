@@ -5899,10 +5899,12 @@ async function sendChatPromptToAI() {
       }
     }
     if (!intentPayload) {
-      if (typeof openAtCommandMenu === 'function') openAtCommandMenu('button');
-      if (typeof showAtCommandToast === 'function') showAtCommandToast('Please select an @ command first (e.g. @Chat, @Edit, @Create PDF)');
-      if (typeof shakeChatInputField === 'function') shakeChatInputField();
-      return;
+      // Decision model could not route it: treat as plain chat, never block.
+      if (typeof attemptAddAtCommand === 'function') {
+        attemptAddAtCommand({ id: 'chat', category: 'intent', label: 'chat', icon: 'chat' });
+      }
+      intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
+      if (!intentPayload) return;
     }
 
     if (intentPayload.intent === 'edit' && (!intentPayload.editPages || intentPayload.editPages.length === 0)) {
