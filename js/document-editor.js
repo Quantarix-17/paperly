@@ -3410,52 +3410,10 @@ function _updateEditorZoomUI() {
   if (docVisible) _showEditorZoomUI(false);
 }
 function _buildEditorZoomUI() {
-  if (_editorZoomUI || !docContainer) return;
-  const host = document.getElementById('preview-content-area') || docContainer.parentElement;
-  if (!host) return;
-  if (!document.getElementById('editor-zoom-styles')) {
-    const st = document.createElement('style');
-    st.id = 'editor-zoom-styles';
-    st.textContent = `
-      #editor-zoom-ui{position:absolute;right:12px;bottom:12px;z-index:40;display:flex;align-items:center;gap:2px;
-        background:rgba(255,255,255,.94);border:1px solid rgba(0,0,0,.12);border-radius:999px;padding:4px;
-        box-shadow:0 4px 16px rgba(0,0,0,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
-        font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;
-        transition:opacity .35s ease}
-      .dark #editor-zoom-ui{background:rgba(30,30,34,.94);border-color:rgba(255,255,255,.16)}
-      #editor-zoom-ui button{border:0;background:transparent;color:inherit;cursor:pointer;border-radius:999px;
-        min-width:44px;height:44px;padding:0 10px;font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center}
-      #editor-zoom-ui button:active{background:rgba(0,0,0,.08)}
-      .dark #editor-zoom-ui button:active{background:rgba(255,255,255,.12)}
-      #editor-zoom-ui .ez-pct{font-size:14px;font-weight:700;min-width:86px}`;
-    document.head.appendChild(st);
-  }
-  const ui = document.createElement('div');
-  ui.id = 'editor-zoom-ui';
-  ui.setAttribute('aria-label', 'ডকুমেন্ট জুম');
-  ui.innerHTML =
-    '<button type="button" class="ez-out" aria-label="জুম কমাও" title="জুম কমাও">−</button>' +
-    '<button type="button" class="ez-pct" aria-label="পর্দায় ফিট করো" title="পর্দায় ফিট করো">পর্দায় ফিট</button>' +
-    '<button type="button" class="ez-in" aria-label="জুম বাড়াও" title="জুম বাড়াও">+</button>';
-  // Keep taps on the pill from placing the caret / stealing editor focus.
-  ui.addEventListener('pointerdown', e => e.preventDefault());
-  ui.querySelector('.ez-out').addEventListener('click', () => setEditorZoom(_editorUserZoom / 1.2));
-  ui.querySelector('.ez-in').addEventListener('click', () => setEditorZoom(_editorUserZoom * 1.2));
-  ui.querySelector('.ez-pct').addEventListener('click', () => setEditorZoom(1));
-  host.appendChild(ui);
-  _editorZoomUI = ui;
-  ui.addEventListener('mouseenter', () => _showEditorZoomUI(true));
-  ui.addEventListener('mouseleave', () => _showEditorZoomUI(false));
-  // Re-show the auto-hidden pill when the reader scrolls / touches the page.
-  let _ezWake = 0;
-  const wake = () => { const n = Date.now(); if (n - _ezWake < 400) return; _ezWake = n; _showEditorZoomUI(false); };
-  docContainer.addEventListener('scroll', wake, { passive: true });
-  docContainer.addEventListener('pointerdown', wake, { passive: true });
-  _updateEditorZoomUI();
-  // PDF/slide views hide the document container: hide the pill with it.
-  if (typeof MutationObserver === 'function') {
-    new MutationObserver(_updateEditorZoomUI).observe(docContainer, { attributes: true, attributeFilter: ['style', 'class'] });
-  }
+  // Zoom pill removed (Tamim, 2026-12-18) — pinch / Ctrl+wheel zoom stays.
+  const old = document.getElementById('editor-zoom-ui');
+  if (old) old.remove();
+  _editorZoomUI = null;
 }
 
 // ---- Pinch (two pointers) + Ctrl/Cmd+wheel zoom ----
@@ -5615,35 +5573,19 @@ window.setPaginateCompactLevelSilently = (n) => _setPaginateCompactLevel(n);
     });
   }
 
-  // ---- Toolbar scroll: fade edge + sticky 'আরও ›' hint ----
+  // ---- Toolbar scroll: clean horizontal scroll, no overlapping hint ----
   function setupToolbarScrollHint() {
-    const bar = toolbar(); if (!bar || bar.dataset.uxScroll) return;
-    bar.dataset.uxScroll = '1';
+    const bar = toolbar(); if (!bar) return;
     bar.style.overflowX = 'auto';
+    bar.style.overflowY = 'hidden';
     bar.style.flexWrap = 'nowrap';
     bar.style.scrollbarWidth = 'none';
     bar.style.webkitOverflowScrolling = 'touch';
-    const hint = document.createElement('button');
-    hint.type = 'button';
-    hint.textContent = 'আরও ›';
-    hint.title = 'টুলবারের বাকি বোতাম দেখো';
-    hint.setAttribute('aria-label', 'টুলবারের বাকি বোতাম দেখো');
-    hint.style.cssText = 'position:sticky;right:0;flex:0 0 auto;margin-left:auto;min-height:40px;' +
-      'padding:0 12px;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:13px;color:inherit;' +
-      'background:linear-gradient(90deg,transparent,var(--surface-strong,#fff) 38%);display:none;z-index:2';
-    hint.addEventListener('mousedown', e => e.preventDefault());
-    hint.addEventListener('click', () => bar.scrollBy({ left: Math.max(180, bar.clientWidth * 0.6), behavior: 'smooth' }));
-    bar.appendChild(hint);
-    const update = () => {
-      const more = bar.scrollWidth - bar.clientWidth - bar.scrollLeft > 8;
-      hint.style.display = more ? 'inline-flex' : 'none';
-      bar.style.webkitMaskImage = more ? 'linear-gradient(90deg,#000 calc(100% - 56px),transparent)' : '';
-      bar.style.maskImage = bar.style.webkitMaskImage;
-    };
-    bar.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update, { passive: true });
-    if (typeof ResizeObserver === 'function') new ResizeObserver(update).observe(bar);
-    update(); setTimeout(update, 400);
+    bar.style.webkitMaskImage = '';
+    bar.style.maskImage = '';
+    bar.querySelectorAll(':scope > button').forEach(b => {
+      if ((b.textContent || '').trim() === 'আরও ›') b.remove();
+    });
   }
 
   // ---- Font select: Kalpurush (Bangla) + Hind Siliguri options ----
@@ -5767,83 +5709,10 @@ window.setPaginateCompactLevelSilently = (n) => _setPaginateCompactLevel(n);
     syncRaf = requestAnimationFrame(() => { syncRaf = 0; syncToolbarState(); });
   });
 
-  // ---- Current-page indicator 'পেজ ৩/৮' + go-to-page jump ----
+  // Page-number pill removed (Tamim, 2026-12-18) — no floating pill.
   function setupPageIndicator() {
-    const host = document.getElementById('preview-content-area');
-    if (!host || !docContainer || document.getElementById('editor-page-indicator')) return;
-    const pill = document.createElement('div');
-    pill.id = 'editor-page-indicator';
-    pill.style.cssText = 'position:absolute;left:12px;bottom:12px;z-index:40;display:flex;align-items:center;gap:4px;' +
-      'background:rgba(255,255,255,.94);border:1px solid rgba(0,0,0,.12);border-radius:999px;padding:4px;' +
-      'box-shadow:0 4px 16px rgba(0,0,0,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);' +
-      'font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none';
-    pill.innerHTML =
-      '<button type="button" id="editor-page-label" title="কোন পেজে যাবে, নম্বর লেখো" ' +
-      'style="border:0;background:transparent;color:inherit;cursor:pointer;border-radius:999px;' +
-      'min-width:44px;height:44px;padding:0 12px;font-size:14px;font-weight:700">পেজ ১/১</button>' +
-      '<span id="editor-page-jump" style="display:none;align-items:center;gap:4px;padding-right:6px">' +
-      '<input id="editor-page-input" type="text" inputmode="numeric" aria-label="পেজ নম্বর" ' +
-      'style="width:52px;height:36px;border:1px solid rgba(0,0,0,.2);border-radius:999px;text-align:center;font:inherit;font-size:14px">' +
-      '<button type="button" id="editor-page-go" style="border:0;border-radius:999px;height:36px;padding:0 14px;' +
-      'cursor:pointer;font:inherit;font-weight:700;background:#4f7df3;color:#fff">যাও</button></span>';
-    if (document.documentElement.classList.contains('dark') || document.body.classList.contains('dark')) {
-      pill.style.background = 'rgba(30,30,34,.94)'; pill.style.color = '#f1f5f9';
-      pill.style.borderColor = 'rgba(255,255,255,.16)';
-    }
-    host.appendChild(pill);
-    const label = pill.querySelector('#editor-page-label');
-    const jump = pill.querySelector('#editor-page-jump');
-    const input = pill.querySelector('#editor-page-input');
-    const pages = () => Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
-    function currentPageIndex() {
-      const list = pages(); if (!list.length) return 0;
-      const cr = docContainer.getBoundingClientRect();
-      const mid = cr.top + cr.height / 2;
-      let best = 0, bestDist = Infinity;
-      list.forEach((pg, i) => {
-        const r = pg.getBoundingClientRect();
-        const d = (r.top <= mid && r.bottom >= mid) ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid));
-        if (d < bestDist) { bestDist = d; best = i; }
-      });
-      return best;
-    }
-    function update() {
-      const visible = getComputedStyle(docContainer).display !== 'none' && pages().length > 0;
-      pill.style.display = visible ? 'flex' : 'none';
-      if (!visible) return;
-      const total = pages().length;
-      label.textContent = 'পেজ ' + bnDigits(currentPageIndex() + 1) + '/' + bnDigits(total);
-    }
-    function go() {
-      const list = pages();
-      const raw = (input.value || '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
-      let n = parseInt(raw, 10);
-      if (!Number.isFinite(n)) { jump.style.display = 'none'; return; }
-      n = Math.max(1, Math.min(list.length, n));
-      const pg = list[n - 1];
-      const cr = docContainer.getBoundingClientRect();
-      const r = pg.getBoundingClientRect();
-      docContainer.scrollTo({ top: docContainer.scrollTop + (r.top - cr.top) - 12, behavior: 'smooth' });
-      jump.style.display = 'none';
-      setTimeout(update, 450);
-    }
-    label.addEventListener('click', () => {
-      const open = jump.style.display !== 'none';
-      jump.style.display = open ? 'none' : 'inline-flex';
-      if (!open) { input.value = ''; input.placeholder = bnDigits(currentPageIndex() + 1); input.focus(); }
-    });
-    pill.querySelector('#editor-page-go').addEventListener('click', go);
-    input.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); go(); }
-      if (e.key === 'Escape') jump.style.display = 'none';
-      e.stopPropagation();
-    });
-    let raf = 0;
-    const queue = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); };
-    docContainer.addEventListener('scroll', queue, { passive: true });
-    new MutationObserver(queue).observe(docContainer, { childList: true, attributes: true, attributeFilter: ['style', 'class'] });
-    update(); setTimeout(update, 600);
-    window.__editorPageIndicatorUpdate = update;
+    const old = document.getElementById('editor-page-indicator');
+    if (old) old.remove();
   }
 
   // ---- Always-visible tabs: লেখা / PDF প্রিভিউ / স্লাইড (+ active state) ----

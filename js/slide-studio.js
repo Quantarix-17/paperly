@@ -5462,11 +5462,6 @@ function renderSlideDeckPreview(deck) {
         <button type="button" class="slide-edit-btn${wheelOn ? ' active' : ''}" id="slide-wheel-toggle-btn" onclick="toggleSlideWheelNav()"
           title="চালু থাকলে মাউস স্ক্রলে Slide বদলাবে; বন্ধ থাকলে পেজ স্বাভাবিক স্ক্রল হবে" aria-pressed="${wheelOn ? 'true' : 'false'}">স্ক্রলে Slide বদল: ${wheelOn ? 'চালু' : 'বন্ধ'}</button>
       </div>
-      <button type="button" id="slide-toolbar-more" aria-label="টুলবারের বাকি বোতাম দেখো" title="টুলবারের বাকি বোতাম দেখো"
-        style="position:sticky;right:0;flex:0 0 auto;margin-left:auto;min-height:40px;padding:0 12px;border:0;cursor:pointer;
-        font:inherit;font-weight:700;font-size:13px;color:inherit;display:none;z-index:2;
-        background:linear-gradient(90deg,transparent,var(--surface-strong,#fff) 38%)"
-        onclick="var b=document.getElementById('slide-edit-toolbar');if(b)b.scrollBy({left:Math.max(180,b.clientWidth*0.6),behavior:'smooth'})">আরও ›</button>
     </div>
     <div id="slide-layout-picker-panel" style="display:${_slideLayoutPickerOpen ? 'block' : 'none'}">${_renderLayoutPickerPanel(deck)}</div>
     <div class="slide-bg-picker-panel${_slideBackgroundPickerOpen ? ' open' : ''}" id="slide-bg-picker-panel">${_renderBackgroundPickerSwatches(deck)}</div>

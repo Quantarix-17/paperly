@@ -9705,18 +9705,6 @@ body.paste-chip-modal-open { overflow: hidden; }
 }
 .clarify-confirm-yes { background:var(--brand,#1d4ed8) !important; color:#fff !important; border-color:var(--brand,#1d4ed8) !important; }
 .clarify-option-cancel { opacity:.75; }
-/* Editor থেকে AI-কে বলো (mobile) */
-#paperly-ask-ai-fab { display:none; }
-@media (max-width:760px){
-  #paperly-ask-ai-fab {
-    display:inline-flex; position:fixed; right:14px;
-    bottom:calc(64px + env(safe-area-inset-bottom,0px)); z-index:120;
-    padding:11px 18px; border:0; border-radius:999px; cursor:pointer;
-    background:var(--brand,#1d4ed8); color:#fff; font-weight:800; font-size:.92rem;
-    box-shadow:0 10px 26px rgba(29,78,216,.35);
-  }
-  #main-container.mobile-view-chat #paperly-ask-ai-fab { display:none; }
-}
 
 /* ===== Header icon-only Share/Download + mobile one-row fit (2026-12-18) =====
    Tamim: Download/Share শুধু icon, text নয় — mobile + desktop।
@@ -9760,3 +9748,11 @@ body.paste-chip-modal-open { overflow: hidden; }
   #topbar #paperly-mode-toggle button{ padding:6px 10px !important; font-size:.88rem !important; }
   #topbar .logo-text{ display:none !important; }
 }
+
+/* ===== Editor cleanup (2026-12-18): no floating pills/FAB, clean toolbar ===== */
+#paperly-ask-ai-fab, #editor-page-indicator, #editor-zoom-ui { display:none !important; }
+#editor-toolbar{ flex-wrap:nowrap !important; overflow-x:auto !important; overflow-y:hidden !important; scrollbar-width:none; -webkit-mask-image:none !important; mask-image:none !important; }
+#editor-toolbar::-webkit-scrollbar{ display:none !important; }
+#editor-toolbar .tool-group{ flex:0 0 auto !important; display:inline-flex; align-items:center; }
+#editor-toolbar .tool-btn, #editor-toolbar .tool-select{ flex:0 0 auto !important; white-space:nowrap !important; }
+#slide-toolbar-more{ display:none !important; }
