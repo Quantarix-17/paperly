@@ -1438,3 +1438,48 @@ window.paperlyStarter = paperlyStarter;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+// ===== First-run tour: 3 steps, once =====
+(function () {
+  var KEY = 'paperly_tour_done_v1';
+  var steps = [
+    { icon: '👋', title: 'Paperly-তে স্বাগতম!', text: 'নোট, স্লাইড আর প্রশ্নপত্র বানানো এখন খুব সহজ। মাত্র ৩ ধাপ।' },
+    { icon: '🔑', title: 'ধাপ ১: API key বসাও', text: 'Settings (⋮) → AI Models-এ গিয়ে free Gemini key-টা বসিয়ে Save করো। একবারই লাগবে।' },
+    { icon: '✍️', title: 'ধাপ ২: লিখো কী চাও', text: 'নিচের box-এ সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"। @ command লাগবে না।' },
+    { icon: '⬇️', title: 'ধাপ ৩: Download করো', text: 'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস!' }
+  ];
+  function show(i) {
+    var old = document.getElementById('paperly-tour');
+    if (old) old.remove();
+    if (i >= steps.length) { try { localStorage.setItem(KEY, '1'); } catch (e) {} return; }
+    var s = steps[i];
+    var wrap = document.createElement('div');
+    wrap.id = 'paperly-tour';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:200000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px';
+    var dots = steps.map(function (_, j) {
+      return '<span style="width:8px;height:8px;border-radius:50%;display:inline-block;margin:0 3px;background:' +
+        (j === i ? 'var(--primary-color,#2563eb)' : 'rgba(128,128,128,.4)') + '"></span>';
+    }).join('');
+    wrap.innerHTML =
+      '<div style="background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);border-radius:20px;padding:26px 24px;max-width:360px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)">' +
+      '<div style="font-size:2.6rem;line-height:1">' + s.icon + '</div>' +
+      '<div style="font-weight:800;font-size:1.15rem;margin:12px 0 6px">' + s.title + '</div>' +
+      '<div style="font-size:.94rem;line-height:1.6;opacity:.85">' + s.text + '</div>' +
+      '<div style="margin:16px 0 4px">' + dots + '</div>' +
+      '<div style="display:flex;gap:8px;justify-content:center;margin-top:14px">' +
+      '<button type="button" class="topbar-btn" id="paperly-tour-skip">বাদ দাও</button>' +
+      '<button type="button" class="topbar-btn btn-primary" id="paperly-tour-next">' +
+      (i === steps.length - 1 ? 'শুরু করি 🎉' : 'পরের ধাপ →') + '</button></div></div>';
+    document.body.appendChild(wrap);
+    wrap.querySelector('#paperly-tour-next').onclick = function () { show(i + 1); };
+    wrap.querySelector('#paperly-tour-skip').onclick = function () { show(steps.length); };
+  }
+  window.paperlyShowTour = function () { show(0); };
+  function init() {
+    var done = false;
+    try { done = !!localStorage.getItem(KEY); } catch (e) {}
+    if (!done) setTimeout(function () { show(0); }, 800);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
