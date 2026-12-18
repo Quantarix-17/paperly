@@ -734,7 +734,7 @@ function ensureSlideThemeAssets(deck) {
       .sth-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;}
       .sth-row select,.sth-row input[type=text]{padding:5px 8px;border-radius:8px;border:1px solid rgba(100,116,139,0.45);font-size:12px;background:#fff;color:#1f2937;min-width:0;}
       .sth-row input[type=text]{flex:1 1 220px;}
-      .sth-btn{padding:5px 10px;border-radius:8px;border:1px solid rgba(100,116,139,0.45);background:#fff;color:#1f2937;font-size:12px;font-weight:600;cursor:pointer;}
+      .sth-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;border:1px solid rgba(100,116,139,0.45);background:#fff;color:#1f2937;font-size:12px;font-weight:600;cursor:pointer;}
       .sth-btn.active{background:#4f7df3;border-color:#4f7df3;color:#fff;}
       .sth-btn:disabled{opacity:0.5;cursor:wait;}
       .sth-note{font-size:11px;opacity:0.7;margin:4px 0 0;}`;
@@ -1051,11 +1051,18 @@ async function submitSlideThemePrompt() {
 let _slideThemePickerOpen = false;
 
 function toggleSlideThemePicker() {
+  // One studio section at a time: slide-studio.js owns the accordion state
+  // (opening Theme closes Layout/Background). Fallback keeps this file
+  // working standalone if slide-studio.js failed to load.
+  if (typeof window !== 'undefined' && typeof window.setSlideStudioPanel === 'function') {
+    window.setSlideStudioPanel(_slideThemePickerOpen ? null : 'theme');
+    return;
+  }
   _slideThemePickerOpen = !_slideThemePickerOpen;
   const panel = document.getElementById('slide-theme-picker-panel');
   const btn = document.getElementById('slide-theme-toggle-btn');
   if (panel) { panel.classList.toggle('open', _slideThemePickerOpen); if (_slideThemePickerOpen) panel.innerHTML = renderSlideThemePanelHTML(); }
-  if (btn) btn.setAttribute('aria-expanded', _slideThemePickerOpen ? 'true' : 'false');
+  if (btn) { btn.setAttribute('aria-expanded', _slideThemePickerOpen ? 'true' : 'false'); btn.classList.toggle('active', _slideThemePickerOpen); }
 }
 
 function renderSlideThemePanelHTML(deck) {
@@ -1087,12 +1094,12 @@ function renderSlideThemePanelHTML(deck) {
     <div class="sth-sec">থিম — শুধু লুকটাই বদলায়, তোমার কনটেন্ট কখনোই নয়</div>
     ${cards}
     <div class="sth-row">
-      <button type="button" class="sth-btn${isDark ? '' : ' active'}" onclick="setSlideThemeMode('light')">☀ হালকা</button>
-      <button type="button" class="sth-btn${isDark ? ' active' : ''}" onclick="setSlideThemeMode('dark')">🌙 ডার্ক</button>
+      <button type="button" class="sth-btn${isDark ? '' : ' active'}" onclick="setSlideThemeMode('light')">${typeof getUIIcon === 'function' ? getUIIcon('sun') : ''} হালকা</button>
+      <button type="button" class="sth-btn${isDark ? ' active' : ''}" onclick="setSlideThemeMode('dark')">${typeof getUIIcon === 'function' ? getUIIcon('moon') : ''} ডার্ক</button>
       <label>বাংলা ফন্ট <select onchange="setSlideThemeFont('bengali', this.value)">${opts('bengali', cur.fonts.bengaliBody)}</select></label>
       <label>ইংরেজি ফন্ট <select onchange="setSlideThemeFont('latin', this.value)">${opts('latin', cur.fonts.latinBody)}</select></label>
       <label>ফন্ট পেয়ার <select onchange="if(this.value)setSlideThemePair(this.value)">${pairOpts}</select></label>
-      <button type="button" class="sth-btn" onclick="undoSlideThemeChange()">↶ Undo</button>
+      <button type="button" class="sth-btn" onclick="undoSlideThemeChange()">Undo</button>
     </div>
     <div class="sth-row">
       <input type="text" id="slide-theme-prompt-input" placeholder="যেমন: আরও গাঢ় করো, বাংলা ফন্ট কালপুরুষ রাখো" onkeydown="if(event.key==='Enter'){event.preventDefault();submitSlideThemePrompt();}">
@@ -1102,11 +1109,11 @@ function renderSlideThemePanelHTML(deck) {
 }
 
 function slideThemeToolbarButtonHTML() {
-  return `<button type="button" class="slide-edit-btn" id="slide-theme-toggle-btn" onclick="toggleSlideThemePicker()" title="ডেকের থিম বদলাও: রং, ফন্ট, ব্যাকগ্রাউন্ড" aria-haspopup="true" aria-expanded="${_slideThemePickerOpen ? 'true' : 'false'}">🎭 থিম</button>`;
+  return `<button type="button" class="slide-edit-btn${_slideThemePickerOpen ? ' active' : ''}" id="slide-theme-toggle-btn" onclick="toggleSlideThemePicker()" title="ডেকের থিম বদলাও: রং, ফন্ট, ব্যাকগ্রাউন্ড" aria-haspopup="true" aria-controls="slide-theme-picker-panel" aria-expanded="${_slideThemePickerOpen ? 'true' : 'false'}">${typeof getUIIcon === 'function' ? getUIIcon('theme') : ''} থিম</button>`;
 }
 
 function slideThemePanelHTML(deck) {
-  return `<div class="slide-bg-picker-panel${_slideThemePickerOpen ? ' open' : ''}" id="slide-theme-picker-panel">${renderSlideThemePanelHTML(deck)}</div>`;
+  return `<div class="slide-studio-panel slide-bg-picker-panel${_slideThemePickerOpen ? ' open' : ''}" id="slide-theme-picker-panel" data-panel="theme">${renderSlideThemePanelHTML(deck)}</div>`;
 }
 
 // ------------------------------------------------------------------------

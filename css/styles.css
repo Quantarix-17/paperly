@@ -9952,3 +9952,120 @@ body.paste-chip-modal-open { overflow: hidden; }
   #ai-models-modal .ai-model-card-actions .topbar-btn[data-move]{ flex:0 0 38px; }
   #ai-models-modal .ai-models-toolbar .topbar-btn{ flex:1 1 auto; }
 }
+
+/* ===== Slide studio: accordion sheet + prominent preview (2026-12-18) =====
+   Screenshot bug: Background and Theme panels could both be open above the
+   slide, taking the whole screen and leaving a tiny preview at the bottom;
+   the toolbar's left edge was cut and its icons were emoji.
+   Fix: (1) Layout/Background/Theme are one accordion — JS keeps exactly one
+   open (see _setSlideStudioPanel in slide-studio.js); (2) the panels live in
+   a single capped sheet BELOW the preview (bottom sheet on mobile), so the
+   slide stays large at the top and the sheet scrolls internally; (3) the
+   toolbar is a clean single scrollable row anchored to the left edge —
+   no auto-margin group pushing content out of view, nothing clipped;
+   (4) toolbar/panel icons are inline SVG (UI_ICONS), not emoji. */
+#slide-view-container{ position:relative; min-width:0; min-height:0; overflow:hidden; }
+#slide-view-container .slide-empty-icon .ui-icon>svg{ width:40px !important; height:40px !important; max-width:40px !important; max-height:40px !important; }
+
+/* --- toolbar: one row, starts at the left edge, scrolls sideways --- */
+#slide-view-container .slide-edit-toolbar{
+  box-sizing:border-box;
+  width:auto; max-width:calc(100% - 16px);
+  margin:8px; padding:6px 8px;
+  display:flex; align-items:center; justify-content:flex-start;
+  flex-wrap:nowrap; gap:8px; flex:0 0 auto;
+  overflow-x:auto; overflow-y:hidden;
+  scroll-padding-inline:8px;
+  scrollbar-width:none; -webkit-overflow-scrolling:touch;
+}
+#slide-view-container .slide-edit-toolbar::-webkit-scrollbar{ display:none; }
+#slide-view-container .slide-edit-group{ display:flex; align-items:center; gap:4px; flex:0 0 auto; margin-left:0; }
+#slide-view-container .slide-edit-btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:38px; min-width:38px; padding:0 11px;
+  white-space:nowrap; flex:0 0 auto;
+}
+#slide-view-container .slide-align-btn{ padding:0 9px; }
+#slide-view-container .slide-nav-btn{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:38px; height:38px; min-width:38px; flex:0 0 auto; padding:0;
+}
+#slide-view-container .slide-present-btn{
+  background:#4f7df3; border-color:#4f7df3; color:#fff; font-weight:800; padding:0 16px;
+}
+#slide-view-container .slide-present-btn:hover{ background:#3b6ae0; }
+#slide-view-container .slide-edit-btn:focus-visible,
+#slide-view-container .slide-nav-btn:focus-visible,
+#slide-view-container .slide-studio-sheet-close:focus-visible{
+  outline:2px solid var(--primary-color,#4f7df3); outline-offset:2px;
+}
+
+/* --- preview: always the big area at the top --- */
+#slide-view-container .slide-studio-body{ flex:1 1 auto; min-height:0; min-width:0; }
+#slide-view-container .slide-main-view{ flex:1 1 auto; min-width:0; min-height:0; }
+
+/* --- one sheet below the preview; only the open section shows --- */
+#slide-view-container .slide-studio-sheet{ display:none; }
+#slide-view-container .slide-studio-sheet.open{
+  display:flex; flex-direction:column;
+  flex:0 1 auto; min-height:0;
+  max-height:min(36dvh,340px);
+  margin:0 8px 8px; padding:0 14px 12px;
+  overflow-y:auto; overscroll-behavior:contain;
+  border:1px solid var(--border-color,rgba(100,116,139,.3));
+  border-radius:16px;
+  background:var(--surface-strong,#fff);
+  color:var(--text-primary,#111827);
+  box-shadow:0 -8px 30px -18px rgba(15,23,42,.35);
+  scrollbar-width:thin;
+}
+#slide-view-container .slide-studio-sheet-head{
+  position:sticky; top:0; z-index:2;
+  display:flex; align-items:center; gap:10px;
+  padding:10px 0 8px;
+  background:var(--surface-strong,#fff);
+  border-bottom:1px solid var(--border-color,rgba(100,116,139,.25));
+}
+#slide-view-container .slide-studio-sheet-head strong{ flex:1 1 auto; font-size:.92rem; }
+#slide-view-container .slide-studio-sheet-grab{ display:none; }
+#slide-view-container .slide-studio-sheet-close{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:34px; height:34px; min-width:34px; padding:0;
+  border:1px solid var(--border-color,rgba(100,116,139,.3));
+  border-radius:50%; background:transparent; color:inherit; cursor:pointer;
+}
+#slide-view-container .slide-studio-panel{ display:none; }
+#slide-view-container .slide-studio-panel.open{
+  display:flex; flex-direction:column; gap:8px;
+  padding:10px 0 2px; border-bottom:0; background:transparent;
+}
+/* The sheet scrolls as one piece — no nested scroll boxes inside it. */
+#slide-view-container .slide-studio-sheet .slide-bg-swatch-grid{ max-height:none; overflow:visible; }
+#slide-view-container .slide-bg-swatch-label{ display:inline-flex; align-items:center; gap:5px; }
+#slide-view-container .sth-btn{ display:inline-flex; align-items:center; gap:6px; min-height:34px; }
+
+/* --- mobile: bottom sheet, preview keeps the top --- */
+@media (max-width:760px){
+  #slide-view-container .slide-edit-toolbar{ margin:8px; max-width:calc(100% - 16px); }
+  #slide-view-container .slide-studio-sheet.open{
+    max-height:52dvh;
+    margin:0; padding:0 14px max(12px,env(safe-area-inset-bottom,12px));
+    border-left:0; border-right:0; border-bottom:0;
+    border-radius:20px 20px 0 0;
+    box-shadow:0 -14px 40px -18px rgba(15,23,42,.45);
+  }
+  #slide-view-container .slide-studio-sheet-head{
+    flex-wrap:wrap; justify-content:center; padding-top:8px;
+  }
+  #slide-view-container .slide-studio-sheet-grab{
+    display:block; flex:0 0 100%;
+    width:44px; height:4px; margin:0 auto 4px;
+    border-radius:999px; background:var(--border-color,rgba(100,116,139,.45));
+  }
+  #slide-view-container .slide-studio-sheet-head strong{ flex:1 1 auto; }
+  /* While a section is open the thumbnail strip yields its height to the
+     preview + sheet; it returns as soon as the sheet closes. */
+  #slide-view-container[data-open-panel]:not([data-open-panel=""]) .slide-thumbnail-rail{ display:none !important; }
+  #slide-view-container .slide-main-view{ padding:8px !important; }
+  #slide-view-container .slide-bg-swatch-grid{ grid-template-columns:repeat(auto-fill,minmax(84px,1fr)); }
+}

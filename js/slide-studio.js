@@ -252,7 +252,7 @@ function _updateAutoBgButtonLabel() {
   const label = SLIDE_AUTO_BG_MODE_LABELS[mode] || 'বন্ধ';
   btn.classList.toggle('active', mode !== 'off');
   btn.setAttribute('aria-pressed', mode !== 'off' ? 'true' : 'false');
-  btn.innerHTML = `${typeof getUIIcon === 'function' ? getUIIcon('background') : '🎨'} অটো ব্যাকগ্রাউন্ড: ${label}`;
+  btn.innerHTML = `${typeof getUIIcon === 'function' ? getUIIcon('background') : ''} অটো ব্যাকগ্রাউন্ড: ${label}`;
 }
 
 function cycleSlideAutoBackgroundMode() {
@@ -263,9 +263,9 @@ function cycleSlideAutoBackgroundMode() {
   _updateAutoBgButtonLabel();
   if (typeof displayToastNotification === 'function') {
     const msgs = {
-      off: '🎨 অটো ব্যাকগ্রাউন্ড: বন্ধ — নতুন ডেকে সাদামাটা সাদা ক্যানভাস থাকবে।',
-      single: '🎨 অটো ব্যাকগ্রাউন্ড: একটি — পরের তৈরি ডেকে একটা ডিজাইন করা ব্যাকগ্রাউন্ড সব Slide-এ বসবে।',
-      varied: '🎨 অটো ব্যাকগ্রাউন্ড: বিভিন্ন — পরের তৈরি ডেকে একটা মিলিয়ে-সাজানো ব্যাকগ্রাউন্ড পরিবার (হিরো, সেকশন, কনটেন্টের ভিন্ন রূপ) প্রতিটি Slide-এ তার ভূমিকা অনুযায়ী বসবে।'
+      off: 'অটো ব্যাকগ্রাউন্ড: বন্ধ — নতুন ডেকে সাদামাটা সাদা ক্যানভাস থাকবে।',
+      single: 'অটো ব্যাকগ্রাউন্ড: একটি — পরের তৈরি ডেকে একটা ডিজাইন করা ব্যাকগ্রাউন্ড সব Slide-এ বসবে।',
+      varied: 'অটো ব্যাকগ্রাউন্ড: বিভিন্ন — পরের তৈরি ডেকে একটা মিলিয়ে-সাজানো ব্যাকগ্রাউন্ড পরিবার (হিরো, সেকশন, কনটেন্টের ভিন্ন রূপ) প্রতিটি Slide-এ তার ভূমিকা অনুযায়ী বসবে।'
     };
     displayToastNotification(msgs[next]);
   }
@@ -319,7 +319,7 @@ function openSlideAutoBgMenu(ev) {
     _updateAutoBgButtonLabel();
     closeSlideAutoBgMenu();
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification('🎨 অটো ব্যাকগ্রাউন্ড: ' + (SLIDE_AUTO_BG_MODE_LABELS[mode] || mode) +
+      displayToastNotification('অটো ব্যাকগ্রাউন্ড: ' + (SLIDE_AUTO_BG_MODE_LABELS[mode] || mode) +
         ' — পরের তৈরি ডেকে কাজ করবে।');
     }
   }));
@@ -395,12 +395,69 @@ const SLIDE_LAYOUT_LABELS_BN = {
   icon_row: 'আইকনের সারি', profiles: 'পরিচিতি কার্ড', free: 'মুক্ত সাজানো'
 };
 let _slideLayoutPickerOpen = false;
+
+// ---- Slide studio panels: ONE section open at a time (accordion) ----
+// Layout / Background / Theme used to have independent booleans, so two
+// panels could stack open and squeeze the slide preview to a strip at the
+// bottom. Every open/close now goes through _setSlideStudioPanel(), which
+// closes the other two, syncs the sheet + toolbar buttons, and is the only
+// place the three booleans are written (renderSlideDeckPreview normalizes
+// any legacy multi-open state as a backstop). The panels live in one sheet
+// BELOW the preview (bottom sheet on mobile), never above it.
+const SLIDE_STUDIO_PANEL_TITLES = { layout: 'লেআউট', background: 'ব্যাকগ্রাউন্ড', theme: 'থিম' };
+let _slideStudioLastPanel = null;
+function _slideStudioOpenPanelName() {
+  if (_slideLayoutPickerOpen) return 'layout';
+  if (_slideBackgroundPickerOpen) return 'background';
+  if (typeof _slideThemePickerOpen !== 'undefined' && _slideThemePickerOpen) return 'theme';
+  return null;
+}
+function _setSlideStudioPanel(name) {
+  if (name !== 'layout' && name !== 'background' && name !== 'theme') name = null;
+  _slideLayoutPickerOpen = name === 'layout';
+  _slideBackgroundPickerOpen = name === 'background';
+  if (typeof _slideThemePickerOpen !== 'undefined') _slideThemePickerOpen = name === 'theme';
+  if (name) _slideStudioLastPanel = name;
+  const panels = { layout: 'slide-layout-picker-panel', background: 'slide-bg-picker-panel', theme: 'slide-theme-picker-panel' };
+  const buttons = { layout: 'slide-layout-picker-btn', background: 'slide-bg-toggle-btn', theme: 'slide-theme-toggle-btn' };
+  Object.keys(panels).forEach(key => {
+    const panel = document.getElementById(panels[key]);
+    if (panel) {
+      panel.classList.toggle('open', key === name);
+      panel.style.display = '';
+      if (key === name && key === 'background') panel.innerHTML = _renderBackgroundPickerSwatches(APP_STATE.slideDeck);
+      if (key === name && key === 'theme' && typeof renderSlideThemePanelHTML === 'function') panel.innerHTML = renderSlideThemePanelHTML(APP_STATE.slideDeck);
+    }
+    const btn = document.getElementById(buttons[key]);
+    if (btn) {
+      btn.setAttribute('aria-expanded', key === name ? 'true' : 'false');
+      btn.classList.toggle('active', key === name);
+    }
+  });
+  const sheet = document.getElementById('slide-studio-sheet');
+  if (sheet) {
+    sheet.classList.toggle('open', !!name);
+    sheet.setAttribute('data-open-panel', name || '');
+    const title = document.getElementById('slide-studio-sheet-title');
+    if (title) title.textContent = name ? SLIDE_STUDIO_PANEL_TITLES[name] : '';
+  }
+  const container = document.getElementById('slide-view-container');
+  if (container) container.setAttribute('data-open-panel', name || '');
+  return name;
+}
+function closeSlideStudioPanels() { _setSlideStudioPanel(null); }
+function _normalizeSlideStudioPanels() {
+  const open = [_slideLayoutPickerOpen && 'layout', _slideBackgroundPickerOpen && 'background',
+    (typeof _slideThemePickerOpen !== 'undefined' && _slideThemePickerOpen) && 'theme'].filter(Boolean);
+  if (open.length <= 1) return open[0] || null;
+  const keep = open.indexOf(_slideStudioLastPanel) !== -1 ? _slideStudioLastPanel : open[0];
+  _slideLayoutPickerOpen = keep === 'layout';
+  _slideBackgroundPickerOpen = keep === 'background';
+  if (typeof _slideThemePickerOpen !== 'undefined') _slideThemePickerOpen = keep === 'theme';
+  return keep;
+}
 function toggleSlideLayoutPicker() {
-  _slideLayoutPickerOpen = !_slideLayoutPickerOpen;
-  const panel = document.getElementById('slide-layout-picker-panel');
-  if (panel) panel.style.display = _slideLayoutPickerOpen ? 'block' : 'none';
-  const btn = document.getElementById('slide-layout-picker-btn');
-  if (btn) btn.setAttribute('aria-expanded', _slideLayoutPickerOpen ? 'true' : 'false');
+  _setSlideStudioPanel(_slideLayoutPickerOpen ? null : 'layout');
 }
 function _slideTextLines(slide) {
   if (!slide) return [];
@@ -539,7 +596,7 @@ function applySlideLayout(layout) {
     default: break; // title
   }
   slide.layout = layout;
-  _slideLayoutPickerOpen = false;
+  _setSlideStudioPanel(null);
   if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(APP_STATE.slideDeck);
   renderSlideDeckPreview(APP_STATE.slideDeck);
   if (typeof displayToastNotification === 'function') {
@@ -5074,11 +5131,7 @@ function startCustomSlideBackgroundCommand() {
     if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
   }
 
-  _slideBackgroundPickerOpen = false;
-  const panel = document.getElementById('slide-bg-picker-panel');
-  if (panel) panel.classList.remove('open');
-  const btn = document.getElementById('slide-bg-toggle-btn');
-  if (btn) btn.setAttribute('aria-expanded', 'false');
+  _setSlideStudioPanel(null);
 
   const ta = document.getElementById('chat-input-textarea');
   if (ta) { try { ta.focus(); } catch (_) { /* noop */ } }
@@ -5377,7 +5430,7 @@ function renderSlideDeckPreview(deck) {
   deck = deck || APP_STATE.slideDeck;
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
     container.innerHTML = `<div class="slide-empty-state">
-      <div class="slide-empty-icon">🖼️</div>
+      <div class="slide-empty-icon" aria-hidden="true">${typeof getUIIcon === 'function' ? getUIIcon('slides') : ''}</div>
       <p>এখনো কোনো Slide ডেক নেই। উপরে স্লাইড বেছে নিয়ে চ্যাটে টপিক লেখো।</p>
     </div>`;
     return;
@@ -5411,7 +5464,7 @@ function renderSlideDeckPreview(deck) {
       <button type="button" class="slide-thumb-pencil" title="AI দিয়ে শুধু Slide ${i + 1} এডিট করো" aria-label="AI দিয়ে শুধু Slide ${i + 1} এডিট করো"
         style="width:40px;height:40px;min-width:40px;opacity:1;font-size:17px;display:inline-flex;align-items:center;justify-content:center;
         border-radius:12px;background:rgba(79,125,243,.16);color:#4f7df3;border:1.5px solid rgba(79,125,243,.5);cursor:pointer"
-        onmousedown="event.preventDefault()" onclick="event.stopPropagation(); startSlideAIEditCommand(${i})">${typeof getUIIcon === 'function' ? getUIIcon('pencilSlide') : '✏️'}</button>
+        onmousedown="event.preventDefault()" onclick="event.stopPropagation(); startSlideAIEditCommand(${i})">${typeof getUIIcon === 'function' ? getUIIcon('pencilSlide') : ''}</button>
     </div>`;
   }).join('');
 
@@ -5419,65 +5472,64 @@ function renderSlideDeckPreview(deck) {
   const autoBgLabel = SLIDE_AUTO_BG_MODE_LABELS[autoBgMode] || 'বন্ধ';
 
   const wheelOn = getSlideWheelNavEnabled();
+  // Accordion backstop: never render two sections open at once.
+  const openPanel = _normalizeSlideStudioPanels();
+  container.setAttribute('data-open-panel', openPanel || '');
+  const icon = name => (typeof getUIIcon === 'function' ? getUIIcon(name) : '');
   container.innerHTML = `
-    <style>
-      .slide-edit-toolbar{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-      .slide-edit-toolbar .slide-edit-btn,.slide-edit-toolbar .slide-nav-btn{min-height:40px;min-width:40px}
-      .slide-edit-toolbar .slide-edit-group{flex:0 0 auto}
-    </style>
-    <div class="slide-edit-toolbar" role="toolbar" aria-label="Slide এডিটর" id="slide-edit-toolbar"
-      onscroll="var h=document.getElementById('slide-toolbar-more');if(h)h.style.display=(this.scrollWidth-this.clientWidth-this.scrollLeft>8)?'inline-flex':'none'">
+    <div class="slide-edit-toolbar" role="toolbar" aria-label="Slide এডিটর" id="slide-edit-toolbar">
       <div class="slide-edit-group slide-nav-group">
-        <button type="button" class="slide-nav-btn" onclick="navigateSlide(-1)" aria-label="আগের Slide">⬅</button>
+        <button type="button" class="slide-nav-btn" onclick="navigateSlide(-1)" aria-label="আগের Slide">${icon('chevronLeft')}</button>
         <span class="slide-counter">${_slideDeckCurrentIndex + 1} / ${deck.slides.length}</span>
-        <button type="button" class="slide-nav-btn" onclick="navigateSlide(1)" aria-label="পরের Slide">➡</button>
+        <button type="button" class="slide-nav-btn" onclick="navigateSlide(1)" aria-label="পরের Slide">${icon('chevronRight')}</button>
       </div>
       <div class="slide-edit-divider" aria-hidden="true"></div>
       <div class="slide-edit-group">
-        <button type="button" class="slide-edit-btn" onclick="openSlidePresentationMode()" title="পুরো পর্দায় প্রেজেন্টেশন চালাও (Esc দিয়ে বের হও)"
-          style="background:#4f7df3;color:#fff;font-weight:800;padding:0 16px">▶ প্রেজেন্ট করো</button>
-        <button type="button" class="slide-edit-btn" id="slide-layout-picker-btn" onclick="toggleSlideLayoutPicker()"
-          title="এই Slide-এর লেআউট বেছে নাও" aria-haspopup="true" aria-expanded="${_slideLayoutPickerOpen ? 'true' : 'false'}">▦ লেআউট</button>
+        <button type="button" class="slide-edit-btn slide-present-btn" onclick="openSlidePresentationMode()" title="পুরো পর্দায় প্রেজেন্টেশন চালাও (Esc দিয়ে বের হও)">${icon('play')} প্রেজেন্ট করো</button>
+        <button type="button" class="slide-edit-btn${openPanel === 'layout' ? ' active' : ''}" id="slide-layout-picker-btn" onclick="toggleSlideLayoutPicker()"
+          title="এই Slide-এর লেআউট বেছে নাও" aria-haspopup="true" aria-controls="slide-layout-picker-panel" aria-expanded="${openPanel === 'layout' ? 'true' : 'false'}">${icon('layout')} লেআউট</button>
       </div>
       <div class="slide-edit-group">
         <button type="button" class="slide-edit-btn" onclick="addSlideAfterCurrent()" title="এর পরে নতুন Slide যোগ করো">+ Slide</button>
-        <button type="button" class="slide-edit-btn" onclick="deleteCurrentSlide()" title="এই Slide-টা মুছে দাও (মুছলে ফিরিয়ে আনার সুযোগ পাবে)">🗑 Slide</button>
+        <button type="button" class="slide-edit-btn" onclick="deleteCurrentSlide()" title="এই Slide-টা মুছে দাও (মুছলে ফিরিয়ে আনার সুযোগ পাবে)">${icon('trash')} Slide</button>
       </div>
       <div class="slide-edit-group">
         <button type="button" class="slide-edit-btn" onclick="addBulletToCurrentSlide()" title="বুলেট পয়েন্ট যোগ করো">+ পয়েন্ট</button>
-        <button type="button" class="slide-edit-btn" onclick="triggerSlideImageUpload()" title="এই Slide-এ ছবি, PNG/JPG বা SVG ছবি যোগ করো">${typeof getUIIcon === 'function' ? getUIIcon('canvas') : '🖼'} + ছবি</button>
+        <button type="button" class="slide-edit-btn" onclick="triggerSlideImageUpload()" title="এই Slide-এ ছবি, PNG/JPG বা SVG ছবি যোগ করো">${icon('canvas')} + ছবি</button>
         <input type="file" id="slide-image-file-input" accept="image/*,.svg,image/svg+xml" style="display:none" onchange="handleSlideImageFileSelected(event)">
       </div>
       <div class="slide-edit-group" role="group" aria-label="লেখার অ্যালাইনমেন্ট">
-        <button type="button" class="slide-edit-btn" onclick="setCurrentSlideAlign('left')" title="বামে সাজাও">⫷</button>
-        <button type="button" class="slide-edit-btn" onclick="setCurrentSlideAlign('center')" title="মাঝখানে সাজাও">≡</button>
-        <button type="button" class="slide-edit-btn" onclick="setCurrentSlideAlign('right')" title="ডানে সাজাও">⫸</button>
+        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('left')" title="বামে সাজাও" aria-label="বামে সাজাও">${icon('alignLeft')}</button>
+        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('center')" title="মাঝখানে সাজাও" aria-label="মাঝখানে সাজাও">${icon('alignCenter')}</button>
+        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('right')" title="ডানে সাজাও" aria-label="ডানে সাজাও">${icon('alignRight')}</button>
       </div>
-      <div class="slide-edit-group slide-edit-group-bg">
-        <button type="button" class="slide-edit-btn${autoBgMode !== 'off' ? ' active' : ''}" id="slide-auto-bg-toggle-btn" onclick="openSlideAutoBgMenu(event)" title="অটো ব্যাকগ্রাউন্ড বেছে নাও: বন্ধ / একটি / বিভিন্ন (পরের তৈরি ডেকের জন্য)" aria-haspopup="menu" aria-pressed="${autoBgMode !== 'off' ? 'true' : 'false'}">${typeof getUIIcon === 'function' ? getUIIcon('background') : '🎨'} অটো ব্যাকগ্রাউন্ড: ${autoBgLabel}</button>
-        <button type="button" class="slide-edit-btn" id="slide-bg-toggle-btn" onclick="toggleSlideBackgroundPicker()" title="Slide-এর ব্যাকগ্রাউন্ড বেছে নাও" aria-haspopup="true" aria-expanded="${_slideBackgroundPickerOpen ? 'true' : 'false'}">${typeof getUIIcon === 'function' ? getUIIcon('background') : '🎨'} ব্যাকগ্রাউন্ড</button>
+      <div class="slide-edit-group slide-edit-group-visual">
+        <button type="button" class="slide-edit-btn${openPanel === 'background' ? ' active' : ''}" id="slide-bg-toggle-btn" onclick="toggleSlideBackgroundPicker()" title="Slide-এর ব্যাকগ্রাউন্ড বেছে নাও" aria-haspopup="true" aria-controls="slide-bg-picker-panel" aria-expanded="${openPanel === 'background' ? 'true' : 'false'}">${icon('background')} ব্যাকগ্রাউন্ড</button>
+        ${typeof slideThemeToolbarButtonHTML === 'function' ? slideThemeToolbarButtonHTML() : ''}
+        <button type="button" class="slide-edit-btn${autoBgMode !== 'off' ? ' active' : ''}" id="slide-auto-bg-toggle-btn" onclick="openSlideAutoBgMenu(event)" title="অটো ব্যাকগ্রাউন্ড বেছে নাও: বন্ধ / একটি / বিভিন্ন (পরের তৈরি ডেকের জন্য)" aria-haspopup="menu" aria-pressed="${autoBgMode !== 'off' ? 'true' : 'false'}">${icon('background')} অটো ব্যাকগ্রাউন্ড: ${autoBgLabel}</button>
       </div>
-      <div class="slide-edit-group">${typeof slideThemeToolbarButtonHTML === 'function' ? slideThemeToolbarButtonHTML() : ''}</div>
       <div class="slide-edit-group">
         <button type="button" class="slide-edit-btn${wheelOn ? ' active' : ''}" id="slide-wheel-toggle-btn" onclick="toggleSlideWheelNav()"
           title="চালু থাকলে মাউস স্ক্রলে Slide বদলাবে; বন্ধ থাকলে পেজ স্বাভাবিক স্ক্রল হবে" aria-pressed="${wheelOn ? 'true' : 'false'}">স্ক্রলে Slide বদল: ${wheelOn ? 'চালু' : 'বন্ধ'}</button>
       </div>
     </div>
-    <div id="slide-layout-picker-panel" style="display:${_slideLayoutPickerOpen ? 'block' : 'none'}">${_renderLayoutPickerPanel(deck)}</div>
-    <div class="slide-bg-picker-panel${_slideBackgroundPickerOpen ? ' open' : ''}" id="slide-bg-picker-panel">${_renderBackgroundPickerSwatches(deck)}</div>
-    ${typeof slideThemePanelHTML === 'function' ? slideThemePanelHTML(deck) : ''}
     <div class="slide-studio-body">
       <div class="slide-thumbnail-rail" id="slide-thumbnail-rail">${thumbs}</div>
       <div class="slide-main-view" id="slide-main-view"></div>
+    </div>
+    <div class="slide-studio-sheet${openPanel ? ' open' : ''}" id="slide-studio-sheet" data-open-panel="${openPanel || ''}">
+      <div class="slide-studio-sheet-head">
+        <span class="slide-studio-sheet-grab" aria-hidden="true"></span>
+        <strong id="slide-studio-sheet-title">${openPanel ? SLIDE_STUDIO_PANEL_TITLES[openPanel] : ''}</strong>
+        <button type="button" class="slide-studio-sheet-close" onclick="closeSlideStudioPanels()" aria-label="প্যানেল বন্ধ করো" title="বন্ধ করো">${icon('close')}</button>
+      </div>
+      <div class="slide-studio-panel${openPanel === 'layout' ? ' open' : ''}" id="slide-layout-picker-panel" data-panel="layout">${_renderLayoutPickerPanel(deck)}</div>
+      <div class="slide-studio-panel slide-bg-picker-panel${openPanel === 'background' ? ' open' : ''}" id="slide-bg-picker-panel" data-panel="background">${_renderBackgroundPickerSwatches(deck)}</div>
+      ${typeof slideThemePanelHTML === 'function' ? slideThemePanelHTML(deck) : ''}
     </div>`;
 
   _renderCurrentSlideCanvas(deck);
   _attachEditorSlideWheelNav();
-  requestAnimationFrame(() => {
-    const bar = document.getElementById('slide-edit-toolbar');
-    const hint = document.getElementById('slide-toolbar-more');
-    if (bar && hint) hint.style.display = (bar.scrollWidth - bar.clientWidth - bar.scrollLeft > 8) ? 'inline-flex' : 'none';
-  });
 }
 
 let _editorWheelLocked = false;
@@ -5535,7 +5587,7 @@ function _renderBackgroundPickerSwatches(deck) {
   const customSwatchStyle = isCustomActive ? ` style="background:${current.customBg.css};"` : '';
   const customSwatch = `
     <button type="button" class="slide-bg-swatch slide-bg-swatch-custom${isCustomActive ? ' active' : ''}"${customSwatchStyle} title="নিজের ভাষায় ব্যাকগ্রাউন্ডের বর্ণনা দাও — AI ডিজাইন করে দেবে" onclick="startCustomSlideBackgroundCommand()">
-      <span class="slide-bg-swatch-label${isCustomActive && current.customBg.dark ? ' light-text' : ''}">✨ ${isCustomActive ? _escSlideHtml(current.customBg.label) : 'কাস্টম…'}</span>
+      <span class="slide-bg-swatch-label${isCustomActive && current.customBg.dark ? ' light-text' : ''}">${typeof getUIIcon === 'function' ? getUIIcon('beautify') : ''}${isCustomActive ? _escSlideHtml(current.customBg.label) : 'কাস্টম…'}</span>
     </button>`;
   return `
     <div class="slide-bg-picker-head">
@@ -5545,7 +5597,7 @@ function _renderBackgroundPickerSwatches(deck) {
     <div class="slide-bg-swatch-grid">${noneSwatch}${swatches}${customSwatch}</div>
     ${deckRowHTML}
     <div class="slide-bg-custom-scope" role="group" aria-label="পরের কাস্টম ব্যাকগ্রাউন্ডের বর্ণনা কোথায় প্রযোজ্য হবে">
-      <span class="slide-bg-custom-scope-label">✨ কাস্টম প্রযোজ্য হবে:</span>
+      <span class="slide-bg-custom-scope-label">কাস্টম প্রযোজ্য হবে:</span>
       <button type="button" class="slide-bg-scope-btn${_customBgScopeAll ? '' : ' active'}" onclick="setCustomBgScope(false)">শুধু এই Slide-এ</button>
       <button type="button" class="slide-bg-scope-btn${_customBgScopeAll ? ' active' : ''}" onclick="setCustomBgScope(true)">সব Slide-এ একই</button>
     </div>`;
@@ -5561,21 +5613,12 @@ function useDeckBackground(bgIndex) {
   slide.customBg = null;
   slide.bgIndex = bgIndex;
   if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(deck);
+  _setSlideStudioPanel('background');
   renderSlideDeckPreview(deck);
-  _slideBackgroundPickerOpen = true;
-  const panel = document.getElementById('slide-bg-picker-panel');
-  if (panel) { panel.classList.add('open'); panel.innerHTML = _renderBackgroundPickerSwatches(deck); }
-  const btn = document.getElementById('slide-bg-toggle-btn');
-  if (btn) btn.setAttribute('aria-expanded', 'true');
 }
 
 function toggleSlideBackgroundPicker() {
-  _slideBackgroundPickerOpen = !_slideBackgroundPickerOpen;
-  const panel = document.getElementById('slide-bg-picker-panel');
-  const btn = document.getElementById('slide-bg-toggle-btn');
-  if (panel) panel.classList.toggle('open', _slideBackgroundPickerOpen);
-  if (btn) btn.setAttribute('aria-expanded', _slideBackgroundPickerOpen ? 'true' : 'false');
-  if (_slideBackgroundPickerOpen && panel) panel.innerHTML = _renderBackgroundPickerSwatches(APP_STATE.slideDeck);
+  _setSlideStudioPanel(_slideBackgroundPickerOpen ? null : 'background');
 }
 
 function setCurrentSlideBackground(bgId) {
@@ -5587,12 +5630,8 @@ function setCurrentSlideBackground(bgId) {
   if (slide.bg !== 'custom') slide.customBg = null;
   if (slide.bg) slide.bgIndex = null;
   if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(APP_STATE.slideDeck);
+  _setSlideStudioPanel('background');
   renderSlideDeckPreview(APP_STATE.slideDeck);
-  _slideBackgroundPickerOpen = true;
-  const panel = document.getElementById('slide-bg-picker-panel');
-  if (panel) { panel.classList.add('open'); panel.innerHTML = _renderBackgroundPickerSwatches(APP_STATE.slideDeck); }
-  const btn = document.getElementById('slide-bg-toggle-btn');
-  if (btn) btn.setAttribute('aria-expanded', 'true');
 }
 
 function applyCurrentBackgroundToAllSlides() {
@@ -5617,7 +5656,7 @@ function applyCurrentBackgroundToAllSlides() {
   });
   if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(deck);
   if (typeof displayToastNotification === 'function') displayToastNotification(bg ? 'ব্যাকগ্রাউন্ড প্রতিটি Slide-এ বসানো হয়েছে।' : 'প্রতিটি Slide থেকে ব্যাকগ্রাউন্ড সরানো হয়েছে।');
-  _slideBackgroundPickerOpen = true;
+  _setSlideStudioPanel('background');
   renderSlideDeckPreview(deck);
 }
 
@@ -8451,6 +8490,8 @@ window.onSlideFieldBlur = onSlideFieldBlur;
 window.openSlideAutoBgMenu = openSlideAutoBgMenu;
 window.closeSlideAutoBgMenu = closeSlideAutoBgMenu;
 window.toggleSlideLayoutPicker = toggleSlideLayoutPicker;
+window.closeSlideStudioPanels = closeSlideStudioPanels;
+window.setSlideStudioPanel = _setSlideStudioPanel;
 window.applySlideLayout = applySlideLayout;
 window.toggleSlideWheelNav = toggleSlideWheelNav;
 window.getSlideWheelNavEnabled = getSlideWheelNavEnabled;
