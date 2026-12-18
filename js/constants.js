@@ -69,7 +69,7 @@ const AT_COMMANDS = [
   // "Long PDF" doesn't mean anything for a slide deck, so these replace
   // long_pdf/short_pdf whenever the header's creation-mode dropdown is set
   // to Slides (see getModeFilteredAtCommands() in command-menu.js, which
-  // reads the `modes` field on every @ command).
+  // reads the `modes` field on every command).
   { id: 'long_slides', label: 'বিস্তারিত স্লাইড', icon: 'long', category: 'length', modes: ['slides'],
     description: 'প্রতি বিষয়ে আরো গভীর ছোট point, উদাহরণ আর সহায়ক বিস্তারিতসহ বেশি Slide — এক Slide-এ একটাই ধারণা, কিছু ঠেসে ভরা না। শুধু @স্লাইড তৈরি করোর সাথে ব্যবহার করো',
     autoParent: 'create_pdf', requiresParent: 'create_pdf' },

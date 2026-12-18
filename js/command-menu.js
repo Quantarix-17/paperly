@@ -1,9 +1,9 @@
 // ========================================================================
-// COMMAND MENU - @ command system for intent selection and chips
+// COMMAND MENU - command system for intent selection and chips
 // ========================================================================
 
 // ===== MODE-AWARE COMMAND FILTERING =====
-// Some @ commands only make sense for one of the two creation modes the
+// Some commands only make sense for one of the two creation modes the
 // header dropdown offers (PDF/Word document vs. Slide deck) — e.g. "Long
 // PDF"/"Short PDF" describe a page count, which is meaningless for a slide
 // deck, and "Detailed Deck"/"Compact Deck" (their slide-mode counterparts)
@@ -468,8 +468,8 @@ function isDocumentOperationIntent(id) {
 }
 
 // ===== CHAT COMPANION =====
-// @Chat used to be strictly standalone. Now, while Add / Edit / Refine /
-// Refine Equation / Redesign Figure is selected, @Chat can stay ON next to
+// Chat used to be strictly standalone. Now, while Add / Edit / Refine /
+// Refine Equation / Redesign Figure is selected, Chat can stay ON next to
 // it: the message is answered with AI SUGGESTIONS (nothing in the document
 // is changed), the Add/Edit chip and its page selection stay pinned, and a
 // tap on a suggestion turns Chat off and applies it to the selected page(s).
@@ -486,7 +486,7 @@ function _isChatCompatibleCommand(cmd) {
 function _selectionAllowsChat(sel) {
   return (sel || []).filter(c => c.id !== 'chat').every(_isChatCompatibleCommand);
 }
-const AT_CHAT_INCOMPATIBLE_MSG = '@চ্যাট শুধু যোগ করো / ঠিক করো / সাজিয়ে দাও-এর সাথেই চলবে। আগে অন্য কাজটা সরাও।';
+const AT_CHAT_INCOMPATIBLE_MSG = 'চ্যাট শুধু যোগ করো / ঠিক করো / সাজিয়ে দাও-এর সাথেই চলবে। আগে অন্য কাজটা সরাও।';
 
 // ===== DEPENDENCY MANAGEMENT (no exam/MCQ logic) =====
 function ensureCommandDependencies(cmd, { silent = false } = {}) {
@@ -556,7 +556,7 @@ function getAtCommandDisabledReason(cmd) {
     }
   }
 
-  if (hasChat && cmd.id !== 'chat' && !_isChatCompatibleCommand(cmd)) return 'আগে @চ্যাট সরাও — চ্যাট শুধু যোগ করো / ঠিক করো / সাজিয়ে দাও-এর সাথেই চলে';
+  if (hasChat && cmd.id !== 'chat' && !_isChatCompatibleCommand(cmd)) return 'আগে চ্যাট সরাও — চ্যাট শুধু যোগ করো / ঠিক করো / সাজিয়ে দাও-এর সাথেই চলে';
   if (cmd.id === 'chat' && sel.length > 0 && !_selectionAllowsChat(sel)) return 'চ্যাট শুধু যোগ করো / ঠিক করো / সাজিয়ে দাও-এর সাথেই চলে — আগে এখনকার কাজটা সরাও';
 
   // Defensive net for mode-restricted commands (see getModeFilteredAtCommands):
@@ -625,7 +625,7 @@ function chooseAtCommandFromMenu(cmd) {
     return;
   }
 
-  // "New document" (create_pdf) is the one @ command whose actual output —
+  // "New document" (create_pdf) is the one command whose actual output —
   // a PDF/Word document or a slide deck — is decided by the header's
   // creation-mode dropdown (APP_STATE.creationMode), not by which literal
   // command object was clicked; buildIntentPayload() already converts it
@@ -641,7 +641,7 @@ function chooseAtCommandFromMenu(cmd) {
     cmd = Object.assign({}, cmd, { label: 'স্লাইড তৈরি করো', icon: 'slides' });
   }
 
-  // Tapping @Chat again while it rides along with Add/Edit turns it OFF.
+  // Tapping Chat again while it rides along with Add/Edit turns it OFF.
   if (cmd.id === 'chat' && hasSelectedCommand('chat') && window.APP_STATE.selectedCommands.some(c => c.id !== 'chat')) {
     removeSelectedAtCommand('chat');
     if (AT_MENU_STATE.open) renderAtCommandMenuList();
@@ -690,7 +690,7 @@ function chooseAtCommandFromMenu(cmd) {
     return;
   }
 
-  // Every page-number command (@Page, and @Refine Pagination) now uses the SAME
+  // Every page-number command (Page, and Refine Pagination) now uses the SAME
   // page-picker modal as Edit -> Everything, instead of inserting "@page:" /
   // "@refine_pagination:" into the typing field. Typing the token by hand
   // still works as a fallback (parseAndStripInlineCommandTokens).
@@ -877,7 +877,7 @@ function pruneDependentAtCommandSelections() {
     sel = sel.filter(c => !wrongModeLength.includes(c));
   }
 
-  // @Page (target) chips are no longer dropped automatically either.
+  // Page (target) chips are no longer dropped automatically either.
 
   window.APP_STATE.selectedCommands = sel;
   if (removed.length) {
@@ -1290,7 +1290,7 @@ function _buildAtSubscopePanel() {
   return panel;
 }
 
-function _buildAtChatCompanionRow() {
+function _buildChatCompanionRow() {
   const sel = window.APP_STATE ? window.APP_STATE.selectedCommands : [];
   const primary = getPrimaryIntent(sel);
   if (!primary || !_isChatCompanionIntent(primary.id)) return null;
@@ -1424,7 +1424,7 @@ function renderAtCommandMenuList() {
     commandSection.appendChild(empty);
   }
 
-  const chatCompanionRow = _buildAtChatCompanionRow();
+  const chatCompanionRow = _buildChatCompanionRow();
   if (chatCompanionRow) commandSection.appendChild(chatCompanionRow);
 
   const modifierRow = _buildAtModifierRow();
@@ -1744,7 +1744,7 @@ function handleChatInputChanged(ta, event) {
   autoResizeTextarea(ta);
   const cursorPos = ta.selectionStart;
   const textBeforeCursor = ta.value.slice(0, cursorPos);
-  const atMatch = null; // @ commands removed: Decision model routes plain chat
+  const atMatch = null; // commands removed: Decision model routes plain chat
   if (atMatch) {
     const query = atMatch[1];
     const triggerIdx = cursorPos - query.length - 1;
@@ -1787,7 +1787,7 @@ function buildIntentPayload() {
   const sel = window.APP_STATE.selectedCommands;
   const findCat = cat => sel.find(c => c.category === cat);
   // Chat can now ride along with Add/Edit/..., so prefer the real (non-chat)
-  // intent; plain @Chat is only the intent when nothing else is selected.
+  // intent; plain Chat is only the intent when nothing else is selected.
   const chatSelected = sel.some(c => c.id === 'chat');
   const intentCmd = getPrimaryIntent(sel) || sel.find(c => c.id === 'chat') || null;
   if (!intentCmd) return null;
@@ -1796,9 +1796,9 @@ function buildIntentPayload() {
   const languageCmd = findCat('language');
   const visualCmd = findCat('visual');
 
-  // Page numbers come from BOTH the intent chip (the @Edit:3 style param) and
-  // the @Page target chip. The old code dropped the first page of the
-  // @Edit param (only nums.slice(1) was kept), so a single selected page
+  // Page numbers come from BOTH the intent chip (the Edit:3 style param) and
+  // the Page target chip. The old code dropped the first page of the
+  // Edit param (only nums.slice(1) was kept), so a single selected page
   // produced an empty page list and the page picker re-opened on send.
   const parsePages = str => (str || '').split(/[\s,]+/).map(n => parseInt(n, 10)).filter(n => Number.isInteger(n) && n > 0);
   const PAGE_PARAM_INTENTS = ['edit', 'refine', 'refine_equation', 'redesign_diagram', 'add'];
@@ -1828,15 +1828,15 @@ function buildIntentPayload() {
     refinePaginationPage: (intentCmd.id === 'refine_pagination' && intentCmd.param) ? parseInt(intentCmd.param, 10) : null,
     pageNumbers: pageNumbers,
     editPages: ['edit', 'refine', 'refine_equation'].includes(intentCmd.id) ? pageNumbers.slice() : null,
-    // true when @Chat is switched on next to Add/Edit/Refine: the AI must
+    // true when Chat is switched on next to Add/Edit/Refine: the AI must
     // only SUGGEST (no document change) and the chips stay pinned.
     chatCompanion: !!(chatSelected && intentCmd.id !== 'chat'),
-    // Set only when the "@Edit Slide N" chip (pinned via the pencil icon in
+    // Set only when the "Edit Slide N" chip (pinned via the pencil icon in
     // the slide thumbnail rail — see slide-studio.js:startSlideAIEditCommand)
     // is the active command. 1-based slide number, or null otherwise. This is
     // the FOCUS slide ("this slide" = N); the operation-based editor in
     // slide-studio.js (editSlideDeckViaAI) may still move/merge/split/re-layout
-    // other slides when the request names them. "@Edit Deck" has intent
+    // other slides when the request names them. "Edit Deck" has intent
     // 'edit_deck' and no focus slide (slideEditTarget stays null).
     slideEditTarget: (intentCmd.id === 'edit_slide' && intentCmd.param) ? parseInt(intentCmd.param, 10) : null,
     // Set only when the "✨ Custom Background" chip (pinned via the swatch
@@ -1976,14 +1976,14 @@ window.isCreateModeAddable = isCreateModeAddable;
 window.isDocumentOperationIntent = isDocumentOperationIntent;
 window.isChatCompatibleCommand = _isChatCompatibleCommand;
 // ===== PINNING: keep Add / Edit / Refine + their page selection after send =====
-// Before, every chip except @Chat / Edit Slide was cleared after one send, so
+// Before, every chip except Chat / Edit Slide was cleared after one send, so
 // the next message had no command (and no page) and the user was asked to
-// pick the page again. A page-scoped Add/Edit/Refine chip, its @Page chip and
-// @Chat (when on) now stay pinned until the user removes them by hand.
+// pick the page again. A page-scoped Add/Edit/Refine chip, its Page chip and
+// Chat (when on) now stay pinned until the user removes them by hand.
 function keepAtCommandAfterSend(c, sel) {
   // Every selected command (intent, Canvas, Page, Detailed/Compact, language,
   // Chat ...) now stays selected after a send until the person removes it by hand.
-  return !!c;
+  return !!c && c.id !== 'chat';
 }
 window.keepAtCommandAfterSend = keepAtCommandAfterSend;
 
@@ -2005,7 +2005,7 @@ window.keepAtCommandAfterSend = keepAtCommandAfterSend;
 const PaperlyMenuPrefs = (function () {
   const KEY = 'paperly_menu_prefs_v1';
   // Chips that only make sense for the current document / slide: never saved.
-  const SESSION_ONLY = ['edit_slide', 'custom_background', 'refine_pagination'];
+  const SESSION_ONLY = ['chat', 'edit_slide', 'custom_background', 'refine_pagination'];
   let ready = false, restoring = false, pushTimer = null, cmdTimer = null;
 
   function normalize(o) {
@@ -2014,7 +2014,7 @@ const PaperlyMenuPrefs = (function () {
     return {
       visual: str(o.visual), text: str(o.text), language: str(o.language),
       commands: Array.isArray(o.commands)
-        ? o.commands.filter(c => c && typeof c.id === 'string').map(c => ({ id: c.id, param: c.param == null ? null : String(c.param) }))
+        ? o.commands.filter(c => c && typeof c.id === 'string' && c.id !== 'chat').map(c => ({ id: c.id, param: c.param == null ? null : String(c.param) }))
         : null,
       recents: Array.isArray(o.recents) ? o.recents.filter(x => typeof x === 'string').slice(0, 5) : null,
       // "Instruction" box text: null = default, '' = turned off, otherwise the person's own text.

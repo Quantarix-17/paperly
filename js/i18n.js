@@ -369,8 +369,8 @@
     'সেটিংস (⋮) → API key-তে গিয়ে ফ্রি Gemini key-টা বসিয়ে সেভ করো। একবারই লাগবে।':
       'Go to Settings (⋮) → API key, paste your free Gemini key and save. Only needed once.',
     'ধাপ ২: লিখো কী চাও': 'Step 2: Write what you want',
-    'নিচের ঘরে সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"। @ command লাগবে না।':
-      'Write in plain words in the box below, e.g. "Make a note on Probability". No @ command needed.',
+    'নিচের ঘরে সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"।':
+      'Write in plain words in the box below, e.g. "Make a note on Probability".',
     'ধাপ ৩: Download করো': 'Step 3: Download',
     'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস!':
       'When it is ready, tap the Download button at the top and the PDF downloads. Done!',

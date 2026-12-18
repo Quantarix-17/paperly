@@ -1,7 +1,7 @@
 // ========================================================================
 // GEMINI DECISION 2 — the decision layer for the whole app.
 // Every "decide, don't write" call (clarify-vs-proceed gates, intent
-// routing when no @ command is chosen) goes through
+// routing when no command is chosen) goes through
 // gemini-decision-2 using the USER's own Gemini API key, exactly like
 // remote model control: the key never leaves the device, only the
 // model name is set by Paperly (remote-models.json > decision.model).

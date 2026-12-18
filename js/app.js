@@ -336,7 +336,7 @@ function setCreationMode(mode) {
   APP_STATE.creationMode = mode;
   try { localStorage.setItem(CREATION_MODE_STORAGE_KEY, mode); } catch (_) { /* best-effort only */ }
   applyCreationModeVisibility();
-  // If "New document" (create_pdf) is already selected as an @ command chip
+  // If "New document" (create_pdf) is already selected as an command chip
   // when the dropdown is flipped, refresh its stored label/icon immediately
   // (e.g. "Create PDF" -> "Create Slides") instead of leaving it stale until
   // the command happens to get re-picked.
@@ -786,7 +786,7 @@ function restoreChatMessageCommandState(messageDiv) {
   try { saved = JSON.parse(messageDiv.dataset.commandState || '[]'); } catch (_) {}
   if (!Array.isArray(saved)) saved = [];
   if (typeof getAtCommandById !== 'function') return;
-  APP_STATE.selectedCommands = saved.map(savedCommand => {
+  APP_STATE.selectedCommands = saved.filter(c => c && c.id !== 'chat').map(savedCommand => {
     const command = getAtCommandById(savedCommand.id);
     return command ? {
       id: command.id,
@@ -5122,8 +5122,8 @@ async function handleCopyTextCommand(inputField) {
 // The AI can ask ONE short clarifying question instead of generating, when
 // a request is genuinely ambiguous (see the CLARIFYING QUESTIONS rule in
 // slide-studio.js's buildSlideDeckRules(), and the "clarify" JSON action in
-// the single-shot PDF prompt below). This never happens for @Chat — only
-// while a "Create PDF" / "Create Slides" @ command is active — and it does
+// the single-shot PDF prompt below). This never happens for Chat — only
+// while a "Create PDF" / "Create Slides" command is active — and it does
 // NOT happen on every message, only when the AI itself decides it needs to.
 //
 // UX: the question renders as a normal AI chat bubble, followed by a row of
@@ -5166,12 +5166,12 @@ function _enforceTumiForm(text) {
 }
 window._enforceTumiForm = _enforceTumiForm;
 
-// Re-selects the given @ command (by id) as the single active chip, so the
+// Re-selects the given command (by id) as the single active chip, so the
 // next message the user sends is still interpreted as that same intent
-// (create_pdf / create_slides) instead of reverting to plain @Chat. Uses
+// (create_pdf / create_slides) instead of reverting to plain Chat. Uses
 // getAtCommandById() when available (the app's own command registry) so
 // the chip's real label/icon are restored; falls back to a minimal object
-// with the same shape used elsewhere (see the "@Edit" re-add above).
+// with the same shape used elsewhere (see the "Edit" re-add above).
 function _rePinIntentCommandForClarify(intentId) {
   if (!intentId) return;
   APP_STATE.selectedCommands = (APP_STATE.selectedCommands || []).filter(c => c.id !== intentId);
@@ -6078,7 +6078,7 @@ async function generatePDFOutlineDirectMode(
   }
 }
 
-// Suggestion bubble for @Chat + Add/Edit/Refine. Tapping a suggestion turns
+// Suggestion bubble for Chat + Add/Edit/Refine. Tapping a suggestion turns
 // Chat off (so it is really applied) while the Add/Edit chip and its page
 // selection stay pinned, then sends the suggestion.
 function appendSuggestionMessageToUI(message, suggestions) {
@@ -6175,13 +6175,15 @@ async function sendChatPromptToAI() {
     }
 
     let promptText = typeof parseAndStripInlineCommandTokens === 'function' ? parseAndStripInlineCommandTokens(rawInputValue).trim() : rawInputValue.trim();
-    if (!promptText) promptText = APP_STATE.selectedCommands.length > 0 ? 'নির্বাচিত @ command-এর সেটিংস প্রয়োগ করো।' : '';
+    if (!promptText) promptText = APP_STATE.selectedCommands.length > 0 ? 'নির্বাচিত সেটিংস প্রয়োগ করো।' : '';
 
     // AI-DECISION ROUTING ONLY (2026-12-18): no keyword heuristics.
     // gemini-decision-2 reads the message + context (toggle, pending
     // clarify, existing content, attachments, manual chip) and decides
     // chat / create_pdf / create_slides / exam / edit / add /
     // convert_markdown. Decision unavailable = safe chat fallback.
+    // Legacy chat-mode chip auto-clear: it must never block creation.
+    APP_STATE.selectedCommands = (APP_STATE.selectedCommands || []).filter(c => c.id !== 'chat');
     const _manualMode = APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf';
     if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
     APP_STATE.pendingClarify = _validatePendingClarify(APP_STATE.pendingClarify);
@@ -6440,8 +6442,8 @@ async function sendChatPromptToAI() {
       intentPayload.skipClarify = true;
     }
 
-    // Every other @ command is one-shot and clears itself after a single
-    // send. "@Edit Slide N" (pinned via the pencil icon in the slide
+    // Every other command is one-shot and clears itself after a single
+    // send. "Edit Slide N" (pinned via the pencil icon in the slide
     // thumbnail rail) and "Custom Background" (pinned via the Custom
     // Background swatch) are deliberately kept — they stay pinned across
     // several follow-up prompts until the user removes the chip by hand,
@@ -6633,20 +6635,6 @@ async function sendChatPromptToAI() {
       }
     }
 
-    const chatRequestsDocument = intentPayload.intent === 'chat' &&
-      /\b(?:create|generate|make|write|build|export|convert|download)\b[\s\S]{0,80}\b(?:pdf|document|notes?|report|book|chapter|slides?|presentation|pptx|powerpoint|deck)\b|\b(?:pdf|document|notes?|report|book|chapter|slides?|presentation|pptx|powerpoint|deck)\b[\s\S]{0,80}\b(?:create|generate|make|write|build|export|convert|download)\b|(?:স্লাইড|pptx|powerpoint|presentation|slide|pdf|পিডিএফ)[\s\S]{0,40}(?:বানাও|বানিয়ে|তৈরি|banaw|baniye|make|create)|(?:বানাও|বানিয়ে দাও|তৈরি করো|banaw|baniye daw)[\s\S]{0,40}(?:স্লাইড|pptx|slide|presentation|pdf|পিডিএফ)/i.test(promptText);
-    if (chatRequestsDocument) {
-      if (loadingElement && loadingElement.isConnected) loadingElement.remove();
-      if (typeof appendChatMessageToUI === 'function') {
-        appendChatMessageToUI('ai', 'হ্যাঁ, Paperly সরাসরি PDF, Word, Slide/PowerPoint (.pptx) আর প্রশ্নপত্র তৈরি করতে পারে। এখন @Chat চালু আছে বলে তৈরি হচ্ছে না — @Chat বন্ধ করে একই অনুরোধ আবার পাঠাও, Slide চাইলে deck Slide tab-এ তৈরি হবে আর সেখান থেকে PPTX/PDF Download করতে পারবে।');
-      }
-      APP_STATE.suppressDocumentAIChat = false;
-      APP_STATE.isAIGenerating = false;
-      document.getElementById('send-message-btn').disabled = false;
-      inputField.focus();
-      return;
-    }
-
     try {
       const canvasIsEmpty = document.getElementById('document-view-container')?.innerText.includes('Start typing here') || false;
       const isEmptyCanvasForStep = canvasIsEmpty;
@@ -6660,7 +6648,7 @@ async function sendChatPromptToAI() {
       const pageContext = _multiScopePages.length > 1 ? (typeof getMultiPageEditContext === 'function' ? getMultiPageEditContext(_multiScopePages) : null) : ((intentPayload.intent !== 'add' || _multiScopePages.length === 1) && requestedPageNumber ? (typeof getPageRangeContext === 'function' ? getPageRangeContext(requestedPageNumber) : null) : null);
 
       // ========== CHAT + ADD/EDIT/REFINE (AI SUGGESTIONS) ==========
-      // @Chat switched on next to Add/Edit/Refine: answer with suggestions
+      // Chat switched on next to Add/Edit/Refine: answer with suggestions
       // only. The document is NOT touched and the chips stay pinned. Tapping
       // a suggestion turns Chat off and sends it to the selected page(s).
       if (intentPayload.chatCompanion) {
@@ -6876,7 +6864,7 @@ async function sendChatPromptToAI() {
             : { ok: false, message: 'Slide Studio module লোড হয়নি।' };
           if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
           if (slideEditResult && slideEditResult.ok) {
-            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `${slideEditResult.slideNumber} নম্বর Slide আপডেট হয়েছে। এই chip-টা pinned থাকবে — এই Slide-টা আরও edit করতে আরেকটা prompt পাঠাও, অথবা সাধারণ chat-এ ফিরতে "@Edit Slide ${slideEditResult.slideNumber}" chip-টা সরিয়ে দাও।`);
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `${slideEditResult.slideNumber} নম্বর Slide আপডেট হয়েছে। এই chip-টা pinned থাকবে — এই Slide-টা আরও edit করতে আরেকটা prompt পাঠাও, অথবা সাধারণ chat-এ ফিরতে "Edit Slide ${slideEditResult.slideNumber}" chip-টা সরিয়ে দাও।`);
             if (typeof switchPreviewTab === 'function') switchPreviewTab('slides');
           } else {
             const reason = (slideEditResult && slideEditResult.message) ? slideEditResult.message : 'অজানা ত্রুটি।';
@@ -7699,7 +7687,7 @@ async function sendChatPromptToAI() {
 
       // ===== CLARIFYING QUESTION (Create PDF only) =====
       // See JSON STRUCTURE OPTIONS #8 above. Only "create_pdf" may use this —
-      // @Chat/@Edit/@Refine etc. always proceed with whatever they get.
+      // Chat/Edit/Refine etc. always proceed with whatever they get.
       if (intentPayload.intent === 'create_pdf' && parsedJson.action === 'clarify' && parsedJson.question) {
         loadingElement && loadingElement.isConnected && loadingElement.remove();
         if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();

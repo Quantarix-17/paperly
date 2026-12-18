@@ -1609,7 +1609,7 @@ window.paperlyUndoToast = function (msg, undoFn) {
   var KEY = 'paperly_tour_done_v1';
   var steps = [
     { icon: '', title: 'স্বাগতম! ধাপ ১: API key বসাও', text: 'সেটিংস (⋮) → API key-তে গিয়ে ফ্রি Gemini key-টা বসিয়ে সেভ করো। একবারই লাগবে।', action: 'key আনো / ছবি দেখো' },
-    { icon: '', title: 'ধাপ ২: লিখো কী চাও', text: 'নিচের ঘরে সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"। @ command লাগবে না।' },
+    { icon: '', title: 'ধাপ ২: লিখো কী চাও', text: 'নিচের ঘরে সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"।' },
     { icon: '↓', title: 'ধাপ ৩: Download করো', text: 'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস — মাত্র এই ৩ ধাপ!' }
   ];
   function finish() { try { localStorage.setItem(KEY, '1'); } catch (e) {} }

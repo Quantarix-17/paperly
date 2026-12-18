@@ -202,7 +202,7 @@
       '#at-command-menu .at-intent-card.skill-card.selected .at-intent-label{color:var(--sk-text)!important;}',
       '.skill-card-count{position:absolute;top:8px;right:8px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;',
       '  font-size:.68rem;font-weight:800;background:var(--sk-accent);color:var(--sk-on-accent);}',
-      /* ONE shared row: running @ command chips + skill chips sit together */
+      /* ONE shared row: running command chips + skill chips sit together */
       '#chips-row{display:none;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 14px 2px;flex:0 0 auto;min-width:0;max-width:100%;}',
       '#chips-row:has(.skill-chip){display:flex;}',
       '#chips-row #skill-chips{display:contents!important;padding:0!important;}',
@@ -488,7 +488,7 @@
     if (host) return host;
     var anchor = el('at-command-chips');
     if (!anchor || !anchor.parentNode) return null;
-    // Shared row that holds BOTH the running @ command chips and the skill chips.
+    // Shared row that holds BOTH the running command chips and the skill chips.
     var row = el('chips-row');
     if (!row) {
       row = document.createElement('div');
