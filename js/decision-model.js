@@ -64,24 +64,80 @@
 
   // Intent routing: user typed without choosing an @ command.
   // Returns 'create_pdf' | 'create_slides' | 'exam' | 'edit' | 'chat' | null
+  // Local heuristics run FIRST and are authoritative for clear cases, so a
+  // plain "স্লাইড বানাও" / "pptx baniye daw" can never fall through to chat
+  // (where the model once wrongly claimed Paperly cannot make PowerPoint
+  // files — it can: slide decks download as .pptx/.pdf from the Slide tab).
+  var _slideNoun = /(slides?|স্লাইড|presentations?|প্রেজেন্টেশন|প্রেসেন্টেশন|pptx|\bppt\b|power\s?point|পাওয়ার\s?পয়েন্ট|পাওয়ার\s?পয়েন্ট|\bdeck\b)/;
+  var _pdfNoun = /(pdf|পিডিএফ|notes?|নোট|assignment|lab report|documents?|ডকুমেন্ট|word|ওয়ার্ড|docx)/;
+  var _createVerb = /(banaw|banao|baniye|banaiya|banate|banano|\bbana\b|\bbanai\b|toiri|tayri|\btori\b|make|create|generate|prepare|build|design|বানাও|বানিয়ে|বানাতে|বানানো|বানান|তৈরি|likho|likhe|লেখো|লিখে|kore\s*(daw|dao|de|den)|করে\s*(দাও|দিন|দে)|daw|dao|দাও|দিন|চাই|\bchai\b|lagbe|লাগবে|dorkar|দরকার|\bkoro\b|করো)/;
+  var _strongCreate = /(banaw|banao|baniye|banaiya|banate|toiri|tayri|make|create|generate|prepare|build|বানাও|বানিয়ে|বানাতে|তৈরি)/;
+  var _editWords = /(edit|পরিবর্তন|বদলাও|বদলে|ঠিক কর|সংশোধন|change|fix)/;
+  // Pure information / capability questions ABOUT slides stay chat:
+  // "স্লাইডে কি আছে?", "স্লাইড কাকে বলে?", "তুমি কি pptx বানাতে পারো?" (no topic).
+  var _infoQuestion = /(কি আছে|কী আছে|কি কি আছে|কী কী আছে|কাকে বলে|কীভাবে কাজ|কিভাবে কাজ|কয়টা|কয়টি|how (does|do|to)|what (is|are)|ki ache|ki ki ache|kake bole)/;
+  var _capability = /(পারো|পারবে|পারবেন|পারবা|\bparo\b|\bparbe\b|\bparba\b|can you|could you|are you able)/;
+
+  // Which format the user explicitly named, if any ('slides'|'pdf'|null).
+  // app.js uses this so an explicit format beats the manual PDF/Slide
+  // toggle, while a generic "বানাও" respects the toggle the user chose.
+  window.paperlyExplicitFormat = function (text) {
+    var t = String(text || '').toLowerCase();
+    if (_slideNoun.test(t)) return 'slides';
+    if (_pdfNoun.test(t)) return 'pdf';
+    return null;
+  };
+
+  // Deterministic local routing; null = let Decision 2 decide.
+  window.paperlyLocalIntent = function (text) {
+    var t = String(text || '').toLowerCase().trim();
+    if (!t) return null;
+    var slide = _slideNoun.test(t), verb = _createVerb.test(t);
+    if (slide) {
+      if (_infoQuestion.test(t) && !_strongCreate.test(t)) return 'chat';
+      if (_editWords.test(t) && !_strongCreate.test(t)) return null; // edit existing deck: Decision 2 / edit flow
+      if (verb) {
+        // Capability question with no topic ("তুমি কি pptx বানাতে পারো?")
+        // is a chat question; with a topic ("probability নিয়ে pptx বানাতে
+        // পারবে?") it is a creation request. A trailing "?" alone must
+        // never block creation ("স্লাইড বানিয়ে দাও তো?").
+        if (_capability.test(t)) {
+          var rest = t.replace(_slideNoun, ' ').replace(_createVerb, ' ')
+            .replace(/(তুমি|তোমার|কি|কী|একটা|একটি|আমাকে|আমার|জন্য|নিয়ে|উপর|সম্পর্কে|please|plz|tumi|ki|ekta|ekti|amake|amar|jonno|niye|upor|file|ফাইল|\?|।|\.|,|!)/g, ' ')
+            .replace(_capability, ' ').trim();
+          if (rest.length < 3) return 'chat';
+        }
+        return 'create_slides';
+      }
+      if (/(একটা|একটি|ekta|ekti|আমার জন্য|amar jonno|for me)/.test(t)) return 'create_slides';
+      if (_infoQuestion.test(t) || /\?/.test(t)) return 'chat';
+      return null;
+    }
+    if (/(mcq|question paper|প্রশ্নপত্র|পরীক্ষার প্রশ্ন|exam paper|prosno\w*\s*potro|proshno\w*\s*potro|porikkhar\s+prosno|\bomr\b|ওএমআর|ওমআর)/.test(t) && !_infoQuestion.test(t)) return 'exam';
+    if (_pdfNoun.test(t) && verb && !_infoQuestion.test(t)) {
+      if (_capability.test(t) && t.replace(_pdfNoun, ' ').replace(_createVerb, ' ').replace(_capability, ' ')
+          .replace(/(তুমি|কি|কী|একটা|একটি|আমাকে|please|tumi|ki|ekta|amake|\?|।|\.|,|!)/g, ' ').trim().length < 3) return 'chat';
+      return 'create_pdf';
+    }
+    if (/(একটা|একটি|ekta|ekti)\s*(pdf|পিডিএফ|নোট|note)/.test(t)) return 'create_pdf';
+    return null;
+  };
+
   window.paperlyDecideIntent = async function (text) {
-    var t=String(text||'').toLowerCase();
-    var _verb=/(banaw|banao|baniye|banaiya|banate|make|create|generate|prepare|বানাও|বানিয়ে|বানাতে|বানান|তৈরি|likho|likhe|লেখো|লিখে|kore\s*daw|kore\s*dao|করে দাও|করে দিন|daw|dao|দাও|দিন|চাই|chai|lagbe|লাগবে)/;
-    var _question=/(\?|কাকে বলে|কি আছে|কী আছে|কিভাবে|কীভাবে|শিখতে|shikhte|edit koro|edit karo|পরিবর্তন|বদলাও)/;
-    if(/(slide|স্লাইড|presentation|প্রেজেন্টেশন)/.test(t) && _verb.test(t) && !_question.test(t)) return 'create_slides';
-    if(/(mcq|question paper|প্রশ্নপত্র|পরীক্ষার প্রশ্ন|exam paper|prosno\w*\s*potro|proshno\w*\s*potro|porikkhar\s+prosno|\bomr\b|ওএমআর|ওমআর)/.test(t) && !_question.test(t)) return 'exam';
-    if(/(note|নোট|pdf|পিডিএফ|assignment|lab report|document|ডকুমেন্ট|file|ফাইল)/.test(t) && _verb.test(t) && !_question.test(t)) return 'create_pdf';
-    if(/(একটা|একটি|ekta|ekti)\s*(pdf|পিডিএফ|নোট|note|স্লাইড|slide)/.test(t)) return /স্লাইড|slide/.test(t)?'create_slides':'create_pdf';
+    var local = window.paperlyLocalIntent(text);
+    if (local) return local;
     var cfg = Date.now()<_failUntil?null:decisionConfig();
     if (!cfg || typeof callAIAPIRaw !== 'function' || !String(text || '').trim()) return null;
     try {
       var messages = [
         { role: 'system', content:
-          'You route requests in Paperly, an app that makes notes/PDFs, slide decks and exam papers. ' +
+          'You route requests in Paperly, an app that CAN directly create PDF notes/documents, Word (.docx) files, slide decks/presentations downloadable as PowerPoint (.pptx) and PDF, and exam/question papers. ' +
           'Decide what the user wants. Reply ONLY as JSON: {"intent":"create_pdf|create_slides|exam|edit|chat","confidence":0.0-1.0}. ' +
-          'create_pdf = make a note/document/PDF/assignment/lab report. create_slides = presentation/slides. ' +
-          'exam = question paper/MCQ/OMR. edit = change/fix/add to the existing document. ' +
-          'chat = question, explanation, or conversation with no document to make.' },
+          'create_pdf = make a note/document/PDF/Word file/assignment/lab report. ' +
+          'create_slides = make slides/a presentation/a PowerPoint/PPTX/deck, in Bangla, English or Roman Bangla (e.g. "স্লাইড বানাও", "pptx তৈরি করো", "presentation baniye daw", "slide banaw", "probability নিয়ে pptx বানাতে পারবে?"). ' +
+          'A creation request ending in "?" is still create_slides/create_pdf, never chat. ' +
+          'exam = question paper/MCQ/OMR. edit = change/fix/add to the existing document or deck. ' +
+          'chat = a question ABOUT something (e.g. "স্লাইডে কি আছে?", "স্লাইড কাকে বলে?"), a capability question with no topic (e.g. "তুমি কি pptx বানাতে পারো?"), explanation, or conversation with nothing to make.' },
         { role: 'user', content: String(text).slice(0, 600) }
       ];
       var timeout = new Promise(function (_, reject) {

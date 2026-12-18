@@ -1651,6 +1651,11 @@ function buildSharedRules(isMonochromeMode, outputLanguage, options) {
     + 'BALANCE — সহজ করা মানে মান নামানো নয়: simplicity must NEVER lower the academic standard. Keep full accuracy, correct standard terminology, proper definitions, formulas, structure, depth and completeness exactly as the topic and level demand. '
     + 'Simplify only the wording and sentence construction, never the content: do not drop conditions, exceptions, steps or precision, do not replace a correct term with a vague everyday word, and do not make an advanced topic sound childish or informal. '
     + 'The target is: a student reads it once and understands, yet a teacher would still call it correct and standard. In Bangla address the reader as তুমি, never আপনি.\n';
+  const _capabilityRule = 'PAPERLY CAPABILITY RULE (MANDATORY, ALWAYS APPLIES — chat, PDF, slides and exam; never overridden): '
+    + 'You are the AI inside Paperly, and Paperly CAN directly create PDF notes/documents, Word (.docx) documents, slide decks/presentations downloadable as PowerPoint (.pptx) and PDF, and exam/question papers (MCQ/OMR). '
+    + 'NEVER claim you cannot create a PowerPoint (.pptx) file, slides, a presentation, a PDF, a Word file or an exam paper, and NEVER offer only the text/content for the user to copy into PowerPoint or another app instead. '
+    + 'When the user asks for slides/PPTX/PowerPoint/a presentation, the deck is created in the Slide tab/view and can be downloaded as PPTX or PDF from there — say so plainly (in Bangla, তুমি form, e.g. "হ্যাঁ, পারি — তোমার Slide deck Slide tab-এ তৈরি হবে, সেখান থেকে PPTX বা PDF Download করতে পারবে।") and ask for the topic only if none was given. '
+    + 'The same applies to PDF/Word/exam requests: Paperly creates the real file; never answer with content-only as a substitute.\n';
   const _tumiRule = 'ADDRESS RULE: In Bangla, ALWAYS address the user as তুমি (তুমি/তোমার/তোমাকে, verb forms চাও/করো/লেখো/দাও). NEVER use আপনি/আপনার or আপনি verb forms (চান/করুন/লিখুন) in chat replies, questions, summaries or document text addressed to the user.\n';
   const _skipStandingInstruction = !!(options && options.skipInstruction);
   // options.needs (from window.PromptNeeds.detect) = load only the modules this call needs.
@@ -2051,7 +2056,7 @@ function buildSharedRules(isMonochromeMode, outputLanguage, options) {
       solution: _modSolution
     });
   }
-  return _simpleLanguageRule + _tumiRule + _finalRules;
+  return _capabilityRule + _simpleLanguageRule + _tumiRule + _finalRules;
 }
 
 // ===== PROMPT NEEDS HELPERS (modular prompts) =====
@@ -5938,34 +5943,82 @@ async function sendChatPromptToAI() {
     // the original creation request — never re-route it as fresh chat.
     if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
     const _pendingIntent = APP_STATE.pendingClarify && APP_STATE.pendingClarify.intent;
+    // A manually picked @ intent chip (e.g. @স্লাইড তৈরি করো, @Chat, the
+    // slide-pencil edit chip) is the user's explicit choice for THIS send:
+    // keep it instead of stripping it and re-routing from the text alone.
+    // Chips the auto-router itself added last send are marked autoRouted
+    // and are NOT kept, so plain typing still re-routes every message.
+    const _manualIntentChips = _pendingIntent ? []
+      : (APP_STATE.selectedCommands || []).filter(c => c.category === 'intent' && !c.autoRouted);
+    const _manualMode = APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf';
     APP_STATE.selectedCommands=(APP_STATE.selectedCommands||[]).filter(c=>c.category!=='intent');
     if (_pendingIntent && typeof attemptAddAtCommand === 'function') {
       attemptAddAtCommand({ id: _pendingIntent==='create_slides'?'create_pdf':_pendingIntent, category:'intent', label:_pendingIntent, icon:_pendingIntent });
       if (_pendingIntent==='create_slides' && typeof setCreationMode==='function') setCreationMode('slides');
+    } else if (_manualIntentChips.length) {
+      _manualIntentChips.forEach(c => { c.autoRouted = true; APP_STATE.selectedCommands.push(c); }); // one-shot: consumed by this send
+      if (_manualIntentChips.some(c => c.id === 'create_slides') && typeof setCreationMode === 'function') setCreationMode('slides');
+      if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
     }
     let intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
     if (!intentPayload && typeof paperlyDecideIntent === 'function') {
-      // No @ command chosen: Gemini Decision 2 routes the request, so
-      // users can just type what they want in plain words.
-      const _autoIntent = await paperlyDecideIntent(promptText);
+      // No @ command chosen: local heuristics + Gemini Decision 2 route the
+      // request, so users can just type what they want in plain words.
+      let _autoIntent = await paperlyDecideIntent(promptText);
+      const _explicitFormat = typeof paperlyExplicitFormat === 'function' ? paperlyExplicitFormat(promptText) : null;
+      if (_autoIntent === 'create_pdf' && _manualMode === 'slides' && !_explicitFormat) _autoIntent = 'create_slides'; // generic "বানাও": respect the manual Slide toggle
+      if (!_autoIntent && _manualMode === 'slides' && !/[?？]\s*$/.test(promptText) && !/^(hi|hello|hey|thanks|thank you|ধন্যবাদ|কেমন আছো|আসসালামু|সালাম|ok|okay|আচ্ছা|ঠিক আছে)\b/i.test(promptText.trim())) _autoIntent = 'create_slides'; // Slide toggle on + topic typed: build the deck, never flip to chat/PDF
       if (_autoIntent) {
         if (_autoIntent === 'create_slides' && typeof setCreationMode === 'function') setCreationMode('slides');
         if ((_autoIntent === 'create_pdf' || _autoIntent === 'exam') && typeof setCreationMode === 'function') setCreationMode('pdf');
         const _cmdId = _autoIntent === 'chat' ? 'chat' : _autoIntent === 'edit' ? 'edit' : 'create_pdf';
         if (typeof attemptAddAtCommand === 'function') {
           attemptAddAtCommand({ id: _cmdId, category: 'intent', label: _cmdId, icon: _cmdId });
+          (APP_STATE.selectedCommands || []).forEach(c => { if (c.category === 'intent') c.autoRouted = true; });
         }
         if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
         intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
+        // setCreationMode() is a no-op on a format-locked tab, so the payload
+        // can still carry the wrong format; the locked-tab switch below
+        // opens a blank tab of the requested type and rebuilds it.
+        if (intentPayload && _autoIntent === 'create_slides') intentPayload.intent = 'create_slides';
       }
     }
     if (!intentPayload) {
       // Decision model could not route it: treat as plain chat, never block.
       if (typeof attemptAddAtCommand === 'function') {
         attemptAddAtCommand({ id: 'chat', category: 'intent', label: 'chat', icon: 'chat' });
+        (APP_STATE.selectedCommands || []).forEach(c => { if (c.category === 'intent') c.autoRouted = true; });
       }
       intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
       if (!intentPayload) return;
+    }
+
+    // Format-locked tab + opposite-format request (e.g. "pptx বানাও" while a
+    // finished PDF tab is open): setCreationMode() cannot flip a locked tab,
+    // which used to silently turn the request into the wrong format (or
+    // chat). Open a blank tab of the requested type instead — the old tab
+    // stays untouched — carrying attachments/pending state over.
+    if ((intentPayload.intent === 'create_slides' || intentPayload.intent === 'create_pdf') &&
+        typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER && typeof _tabHasGeneratedContent === 'function') {
+      const _wantMode = intentPayload.intent === 'create_slides' ? 'slides' : 'pdf';
+      const _activeTab = (TAB_MANAGER.tabs || []).find(t => t.id === TAB_MANAGER.activeId);
+      const _tabInfo = _tabHasGeneratedContent(_activeTab);
+      if (_tabInfo.hasContent && _tabInfo.type && _tabInfo.type !== _wantMode) {
+        const _carry = {
+          attachedFiles: APP_STATE.attachedFiles, fileObjects: APP_STATE.fileObjects,
+          pendingClarify: APP_STATE.pendingClarify, pendingPDFOutline: APP_STATE.pendingPDFOutline,
+          pendingExamOutline: APP_STATE.pendingExamOutline, selectedCommands: APP_STATE.selectedCommands
+        };
+        if (_wantMode === 'slides' && typeof TAB_MANAGER.createBlankSlideTab === 'function') TAB_MANAGER.createBlankSlideTab();
+        else if (typeof TAB_MANAGER.createBlankTab === 'function') TAB_MANAGER.createBlankTab();
+        Object.assign(APP_STATE, _carry);
+        if (typeof setCreationMode === 'function') setCreationMode(_wantMode);
+        if (typeof renderAttachmentBar === 'function') renderAttachmentBar();
+        if (typeof renderSelectedCommandChips === 'function') renderSelectedCommandChips();
+        const _rebuilt = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
+        if (_rebuilt) { _rebuilt.intent = intentPayload.intent; intentPayload = _rebuilt; }
+      }
     }
 
     if (intentPayload.intent === 'edit' && (!intentPayload.editPages || intentPayload.editPages.length === 0)) {
@@ -6296,11 +6349,11 @@ async function sendChatPromptToAI() {
     }
 
     const chatRequestsDocument = intentPayload.intent === 'chat' &&
-      /\b(?:create|generate|make|write|build|export|convert|download)\b[\s\S]{0,80}\b(?:pdf|document|notes?|report|book|chapter)\b|\b(?:pdf|document|notes?|report|book|chapter)\b[\s\S]{0,80}\b(?:create|generate|make|write|build|export|convert|download)\b/i.test(promptText);
+      /\b(?:create|generate|make|write|build|export|convert|download)\b[\s\S]{0,80}\b(?:pdf|document|notes?|report|book|chapter|slides?|presentation|pptx|powerpoint|deck)\b|\b(?:pdf|document|notes?|report|book|chapter|slides?|presentation|pptx|powerpoint|deck)\b[\s\S]{0,80}\b(?:create|generate|make|write|build|export|convert|download)\b|(?:স্লাইড|pptx|powerpoint|presentation|slide|pdf|পিডিএফ)[\s\S]{0,40}(?:বানাও|বানিয়ে|তৈরি|banaw|baniye|make|create)|(?:বানাও|বানিয়ে দাও|তৈরি করো|banaw|baniye daw)[\s\S]{0,40}(?:স্লাইড|pptx|slide|presentation|pdf|পিডিএফ)/i.test(promptText);
     if (chatRequestsDocument) {
       if (loadingElement && loadingElement.isConnected) loadingElement.remove();
       if (typeof appendChatMessageToUI === 'function') {
-        appendChatMessageToUI('ai', 'PDF বা ডকুমেন্ট তৈরি করতে আগে @Create PDF বেছে নাও, তারপর তোমার অনুরোধ পাঠাও। @Chat দিয়ে PDF তৈরি বা edit হবে না।');
+        appendChatMessageToUI('ai', 'হ্যাঁ, Paperly সরাসরি PDF, Word, Slide/PowerPoint (.pptx) আর প্রশ্নপত্র তৈরি করতে পারে। এখন @Chat চালু আছে বলে তৈরি হচ্ছে না — @Chat বন্ধ করে একই অনুরোধ আবার পাঠাও, Slide চাইলে deck Slide tab-এ তৈরি হবে আর সেখান থেকে PPTX/PDF Download করতে পারবে।');
       }
       APP_STATE.suppressDocumentAIChat = false;
       APP_STATE.isAIGenerating = false;
@@ -6336,8 +6389,8 @@ async function sendChatPromptToAI() {
           // just a short plain reply.
           const _sugOn = !(typeof window.getStudioSetting === 'function' && window.getStudioSetting('aiSuggestions') === false);
           const sugSystem = !_sugOn
-            ? `You are a document co-pilot. The user selected the action "${intentPayload.intent.toUpperCase()}"${scopePages.length ? ` for page(s) ${scopePages.join(', ')}` : ''} and turned Chat on, so DO NOT change the document. Reply ONLY with JSON: {"action":"reply","message":"a short, helpful plain answer (1-4 sentences)"}. Do NOT include a suggestions list or options. Write in ${askBn ? 'Bengali' : 'the same language as the user'}.`
-            : `You are a document co-pilot. The user selected the action "${intentPayload.intent.toUpperCase()}"${scopePages.length ? ` for page(s) ${scopePages.join(', ')}` : ''} and turned Chat on, so DO NOT change the document. Reply ONLY with JSON: {"action":"suggest","message":"1-3 short sentences","suggestions":[{"label":"short button text","prompt":"complete instruction that could be sent as the ${intentPayload.intent} request"}]}. Give 3 to 5 concrete, different suggestions grounded in the page content. Write in ${askBn ? 'Bengali' : 'the same language as the user'}.`;
+            ? `You are a document co-pilot. The user selected the action "${intentPayload.intent.toUpperCase()}"${scopePages.length ? ` for page(s) ${scopePages.join(', ')}` : ''} and turned Chat on, so DO NOT change the document. Reply ONLY with JSON: {"action":"reply","message":"a short, helpful plain answer (1-4 sentences)"}. Do NOT include a suggestions list or options. Write in ${askBn ? 'Bengali' : 'the same language as the user'}. Paperly CAN directly create PDF, Word (.docx), slide decks downloadable as PowerPoint (.pptx)/PDF, and exam papers — never claim it cannot, and never offer content-only instead; in Bangla address the user as তুমি, never আপনি.`
+            : `You are a document co-pilot. The user selected the action "${intentPayload.intent.toUpperCase()}"${scopePages.length ? ` for page(s) ${scopePages.join(', ')}` : ''} and turned Chat on, so DO NOT change the document. Reply ONLY with JSON: {"action":"suggest","message":"1-3 short sentences","suggestions":[{"label":"short button text","prompt":"complete instruction that could be sent as the ${intentPayload.intent} request"}]}. Give 3 to 5 concrete, different suggestions grounded in the page content. Write in ${askBn ? 'Bengali' : 'the same language as the user'}. Paperly CAN directly create PDF, Word (.docx), slide decks downloadable as PowerPoint (.pptx)/PDF, and exam papers — never claim it cannot, and never offer content-only instead; in Bangla address the user as তুমি, never আপনি.`;
           const sugResult = await callAIAPI([{ role: 'system', content: sugSystem }, { role: 'user', content: `USER MESSAGE:\n${promptText}\n\nCURRENT CONTENT:\n${ctxText}` }], { forceJson: true, modelsUsedSet: modelsUsed, maxTokens: undefined });
           const sug = safeParseAIJson(sugResult.content, null);
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();

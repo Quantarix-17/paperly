@@ -785,9 +785,9 @@ function attemptAddAtCommand(cmd, param, options = {}) {
       showAtCommandToast(AT_CHAT_INCOMPATIBLE_MSG);
       return false;
     }
-    if (!sel.some(c => c.id === 'chat')) {
-      sel.push({ id: cmd.id, category: cmd.category, label: cmd.label, icon: cmd.icon, param: null, implicit: false });
-    }
+    const _existingChat = sel.find(c => c.id === 'chat');
+    if (_existingChat) _existingChat.autoRouted = false;
+    else sel.push({ id: cmd.id, category: cmd.category, label: cmd.label, icon: cmd.icon, param: null, implicit: false });
     renderSelectedCommandChips();
     return true;
   }
@@ -823,6 +823,7 @@ function attemptAddAtCommand(cmd, param, options = {}) {
   if (already) {
     if (param != null) already.param = normalizedParam;
     already.implicit = already.implicit && param == null ? true : false;
+    already.autoRouted = false; // explicit (re-)pick: send routing must respect it
     // Keep an already-selected "New document" chip's label/icon in sync if
     // the header's creation-mode dropdown was flipped after it was picked
     // (e.g. chip added as "Create PDF", then Slides mode turned on), so a
