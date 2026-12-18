@@ -1707,7 +1707,8 @@ window.paperlySyncModeToggle = function () {
   function hasFile() {
     try {
       if (window.APP_STATE && APP_STATE.slideDeck &&
-          Array.isArray(APP_STATE.slideDeck.slides) && APP_STATE.slideDeck.slides.length) return true;
+          Array.isArray(APP_STATE.slideDeck.slides) && APP_STATE.slideDeck.slides.length &&
+          !(typeof _isBlankSlideDeck === 'function' && _isBlankSlideDeck(APP_STATE.slideDeck))) return true;
       var pages = document.querySelectorAll('.doc-page-canvas');
       for (var i = 0; i < pages.length; i++) {
         var t = (pages[i].innerText || '').replace(/Created by Tamim Hossen Emon|Department of Statistics and Data Science|Session:2025-2026|Islamic University,Kushtia|Page \d+ of \d+/g, '').trim();
