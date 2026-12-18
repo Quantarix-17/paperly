@@ -1502,8 +1502,24 @@ function paperlyStarter(kind) {
   if (draft.indexOf(t.text) === -1) {
     input.value = draft.trim() ? draft.replace(/\s+$/, '') + '\n' + t.text : t.text;
   }
+  // Prefill only — never leave the topic text selected (typing would wipe
+  // it). Some browsers select-all on programmatic focus AFTER this handler
+  // returns, so collapse the caret to the end now and again on the next
+  // frame/tick, but only while the whole prefilled text is still selected
+  // (a caret/selection the user made themselves is left alone).
+  var prefilled = input.value;
+  function caretToEnd() {
+    try {
+      if (document.activeElement === input &&
+          input.selectionStart === 0 && input.selectionEnd === prefilled.length) {
+        input.setSelectionRange(prefilled.length, prefilled.length);
+      }
+    } catch (_) {}
+  }
   input.focus();
-  try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
+  try { input.setSelectionRange(prefilled.length, prefilled.length); } catch (_) {}
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(caretToEnd);
+  setTimeout(caretToEnd, 60);
   if (typeof handleChatInputChanged === 'function') handleChatInputChanged(input, null);
   else input.dispatchEvent(new Event('input', { bubbles: true }));
   if (typeof displayToastNotification === 'function') {
