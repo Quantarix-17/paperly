@@ -1570,3 +1570,66 @@ window.paperlyPdfSetup = function () {
     render();
   });
 };
+
+
+// ===== Header theme icon: shows selected theme, tap to change =====
+(function () {
+  var THEMES = [
+    ['default','Default'],['aurora','Aurora Flow'],['editorial','Editorial'],
+    ['midnight','Midnight Canvas'],['blueprint','Blueprint Grid'],['sage','Sage Minimal'],
+    ['minimal','Minimal Paper'],['rose','Rose Studio'],['ocean','Ocean Depth'],
+    ['highcontrast','High Contrast']
+  ];
+  function current() {
+    try { return (typeof getActivePDFVisualFormat === 'function' ? getActivePDFVisualFormat() : 'default') || 'default'; }
+    catch (e) { return 'default'; }
+  }
+  window.paperlySyncThemeIcon = function () {
+    var id = current();
+    var sw = document.getElementById('paperly-theme-swatch');
+    var nm = document.getElementById('paperly-theme-name');
+    if (sw) sw.className = 'at-format-swatch ' + id;
+    if (nm) {
+      var t = THEMES.filter(function (x) { return x[0] === id; })[0];
+      nm.textContent = t ? t[1] : id;
+    }
+  };
+  window.paperlyThemePicker = function () {
+    var old = document.getElementById('paperly-theme-picker');
+    if (old) { old.remove(); return; }
+    var cur = current();
+    var box = document.createElement('div');
+    box.id = 'paperly-theme-picker';
+    box.style.cssText = 'position:fixed;top:58px;left:12px;z-index:100002;min-width:230px;padding:6px;' +
+      'background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);border:1px solid var(--line,#e5e7eb);' +
+      'border-radius:14px;box-shadow:0 12px 32px rgba(17,24,39,.16)';
+    box.innerHTML = THEMES.map(function (t) {
+      return '<button type="button" data-theme="' + t[0] + '" style="display:flex;align-items:center;gap:10px;width:100%;' +
+        'text-align:left;padding:9px 11px;border:0;border-radius:9px;background:' +
+        (t[0] === cur ? 'rgba(29,78,216,.08)' : 'transparent') + ';color:inherit;cursor:pointer;font-weight:' +
+        (t[0] === cur ? '700' : '500') + '">' +
+        '<span class="at-format-swatch ' + t[0] + '" style="width:22px;height:22px;border-radius:6px;display:inline-block;border:1px solid var(--line,#e5e7eb)"></span>' +
+        t[1] + (t[0] === cur ? ' ✓' : '') + '</button>';
+    }).join('');
+    document.body.appendChild(box);
+    box.querySelectorAll('[data-theme]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.dataset.theme;
+        if (typeof choosePDFVisualFormat === 'function') choosePDFVisualFormat(id);
+        else if (typeof applyPDFVisualFormat === 'function') applyPDFVisualFormat(id);
+        if (window.PaperlyMenuPrefs) window.PaperlyMenuPrefs.save({ visual: id });
+        box.remove();
+        window.paperlySyncThemeIcon();
+      };
+    });
+    setTimeout(function () {
+      document.addEventListener('click', function h(e) {
+        if (!box.contains(e.target) && e.target.id !== 'paperly-theme-btn' &&
+            !e.target.closest('#paperly-theme-btn')) { box.remove(); document.removeEventListener('click', h); }
+      });
+    }, 0);
+  };
+  function init() { window.paperlySyncThemeIcon(); setInterval(window.paperlySyncThemeIcon, 3000); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
