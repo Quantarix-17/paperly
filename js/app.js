@@ -6155,7 +6155,8 @@ async function _sendChatPromptInner() {
       return;
     }
 
-    if (isCopyStyleRequest(typedInputValue) && typeof paperlyPasteChipsText === 'function' && paperlyPasteChipsText()) {
+    const _hasPendingRoute = !!(APP_STATE.pendingClarify || APP_STATE.pendingPDFOutline || APP_STATE.pendingExamOutline || APP_STATE.pendingOutline);
+    if (!_hasPendingRoute && isCopyStyleRequest(typedInputValue) && typeof paperlyPasteChipsText === 'function' && paperlyPasteChipsText()) {
       // Box-এ শুধু "copy" লিখে বড় লেখা chip-এ থাকলে chip-এর লেখাটাই copy হবে
       await handleCopyStyleFlow(inputField, {
         entries: [['typed-text', { name: 'Typed text', content: paperlyPasteChipsText(), order: 0, raw: true }]],
@@ -6166,7 +6167,7 @@ async function _sendChatPromptInner() {
       return;
     }
 
-    if (isCopyStyleRequest(rawInputValue)) {
+    if (!_hasPendingRoute && isCopyStyleRequest(rawInputValue)) {
       await handleCopyStyleFlow(inputField);
       return;
     }
@@ -6247,8 +6248,10 @@ async function _sendChatPromptInner() {
     // MANUAL TOGGLE IS FINAL: routing never overrides the selected format.
     // Only the user explicitly naming the other format (decision reports
     // explicitFormat) may flip it.
+    if (!_continuesClarify && _decision.explicitFormat === 'slides' && _autoIntent === 'create_pdf') _autoIntent = 'create_slides';
+    if (!_continuesClarify && _decision.explicitFormat === 'pdf' && _autoIntent === 'create_slides') _autoIntent = 'create_pdf';
     if (_autoIntent === 'create_slides' && _manualMode === 'pdf' && _decision.explicitFormat !== 'slides') _autoIntent = 'create_pdf';
-    if (_autoIntent === 'create_pdf' && _manualMode === 'slides' && _decision.explicitFormat !== 'pdf') _autoIntent = 'create_slides';
+    if (_autoIntent === 'create_pdf' && _manualMode === 'slides' && _decision.explicitFormat !== 'pdf' && _autoIntent !== 'exam') _autoIntent = 'create_slides';
     if (_autoIntent === 'create_slides' && _decision.explicitFormat === 'slides' && typeof setCreationMode === 'function') setCreationMode('slides');
     if (_autoIntent === 'create_pdf' && _decision.explicitFormat === 'pdf' && typeof setCreationMode === 'function') setCreationMode('pdf');
     if (_pendingIntent === 'create_slides' && typeof setCreationMode === 'function') setCreationMode('slides');
@@ -6445,6 +6448,11 @@ async function _sendChatPromptInner() {
     }
     // Decision says this is a fresh request, not an outline continuation:
     // stale pending outlines must not turn it into a revision.
+    if (_decision.intent === 'chat' || (_decision.source === 'fallback')) {
+      if (APP_STATE.pendingPDFOutline) APP_STATE.pendingPDFOutline.approveNow = false;
+      if (APP_STATE.pendingExamOutline) APP_STATE.pendingExamOutline.approveNow = false;
+      if (APP_STATE.pendingOutline) APP_STATE.pendingOutline.approveNow = false;
+    }
     if (_decision.source === 'decision' && !_decision.continuesOutline &&
         ['create_pdf', 'create_slides', 'exam'].includes(_decision.intent) && !_continuesClarify) {
       const _freshSameOutline = _decision.intent === 'create_pdf' && APP_STATE.pendingPDFOutline && _decision.needsOutline;
