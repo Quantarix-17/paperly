@@ -2017,8 +2017,8 @@ try {
       '  body.settings-sheet-dragging #ai-models-modal .ai-models-modal-card{will-change:transform;}',
       /* taller sheet + sticky header/tab bar while scrolling */
       '  #ai-models-modal .ai-models-modal-card{height:min(92dvh,92vh) !important;max-height:min(92dvh,92vh) !important;overflow-y:auto !important;}',
-      '  #ai-models-modal .ai-models-modal-header{position:sticky !important;top:0;z-index:5;background:var(--surface-color,var(--bg-color,#fff));}',
-      '  #ai-models-modal .settings-tab-bar{position:sticky !important;top:var(--paperly-settings-header-h,64px);z-index:5;background:var(--surface-color,var(--bg-color,#fff));}',
+      '  #ai-models-modal .ai-models-modal-header{position:sticky !important;top:0;z-index:6;background:var(--surface-strong,var(--bg-color,#fff)) !important;}',
+      '  #ai-models-modal .settings-tab-bar{position:sticky !important;top:var(--paperly-settings-header-h,69px);z-index:5;background:var(--bg-color,#fff) !important;}',
       '}',
       /* ---------- desktop: centred dialog ---------- */
       '@media (min-width:769px){',
@@ -2062,6 +2062,20 @@ window.initSettingsSheet = function () {
     card.insertBefore(handle, card.firstChild);
   }
   const header = card.querySelector('.ai-models-modal-header');
+  // Keep the sticky tab bar directly below the real header. The modal is
+  // display:none at init, so offsetHeight is 0 there — never write 0px
+  // (that pinned the tab bar at top:0, over the subtitle). Re-measure on
+  // open, on resize, and whenever the header's own size changes.
+  const syncHeaderH = () => {
+    if (!header) return;
+    const h = header.offsetHeight;
+    if (h > 0) card.style.setProperty('--paperly-settings-header-h', h + 'px');
+  };
+  syncHeaderH();
+  window.addEventListener('resize', syncHeaderH);
+  if (header && typeof ResizeObserver !== 'undefined') {
+    try { new ResizeObserver(syncHeaderH).observe(header); } catch (_) {}
+  }
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-modal', 'true');
   card.setAttribute('aria-label', 'সেটিংস');
@@ -2076,12 +2090,6 @@ window.initSettingsSheet = function () {
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     });
-    // keep sticky tab bar below the real header height
-    const syncHeaderH = () => {
-      if (header) card.style.setProperty('--paperly-settings-header-h', header.offsetHeight + 'px');
-    };
-    syncHeaderH();
-    window.addEventListener('resize', syncHeaderH);
   }
 
   // ---- slide-up on open ------------------------------------------------
@@ -2092,6 +2100,7 @@ window.initSettingsSheet = function () {
   let openTimer = null;
   let lastShownAt = 0;
   function onShown() {
+    syncHeaderH();   // modal is visible now: header height is measurable
     // Play the open animation once per open: a second "shown" signal within
     // 700ms (double-fired click/touch, two open functions) must not replay it.
     const t0 = Date.now();

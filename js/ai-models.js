@@ -1486,13 +1486,9 @@ function aiModelStatusBadgeHTML(m) {
 
 // ===== RENDER MODELS LIST IN MODAL =====
 function renderAIModelsListInModal() {
-  if (!document.getElementById('paperly-model-card-44')) {
-    const st = document.createElement('style');
-    st.id = 'paperly-model-card-44';
-    st.textContent = '.ai-model-card-actions .topbar-btn,.ai-model-drag-handle,.ai-model-info-btn{min-height:44px;min-width:44px;}' +
-      '.ai-models-toolbar .topbar-btn{min-height:44px;}';
-    document.head.appendChild(st);
-  }
+  // Card/button sizing lives in css/styles.css ("Settings compact" block).
+  // Do NOT force 44x44 here: that made every card huge and wrapped the
+  // action buttons into a right-aligned grid.
   const listEl = document.getElementById('ai-models-list');
   if (!listEl) return;
   if (AI_MODELS_STATE.models.length === 0) { _removeMode.active = false; _removeMode.selected.clear(); }
@@ -1539,6 +1535,7 @@ function renderAIModelsListInModal() {
   }
 
   const editIcon = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14 7 3 3"/></svg>`;
+  const keyIcon = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3"/><path d="m16 7 3 3"/></svg>`;
   listEl.innerHTML = _testAllBar + AI_MODELS_STATE.models.map((m, idx) => `
     <div class="ai-model-card ${m.id === AI_MODELS_STATE.activeModelId ? 'active' : ''}"
       draggable="true"
@@ -1566,9 +1563,9 @@ function renderAIModelsListInModal() {
         </div>
       </div>
       <div class="ai-model-card-actions">
-        <button type="button" class="topbar-btn" data-move="-1" style="min-width:44px;min-height:44px;" ${idx === 0 ? 'disabled' : ''} onclick="moveAIModel('${m.id}',-1)" title="আগে নাও (আগে চেষ্টা হবে)" aria-label="আগে নাও">↑</button>
-        <button type="button" class="topbar-btn" data-move="1" style="min-width:44px;min-height:44px;" ${idx === AI_MODELS_STATE.models.length - 1 ? 'disabled' : ''} onclick="moveAIModel('${m.id}',1)" title="পরে নাও" aria-label="পরে নাও">↓</button>
-        <button type="button" class="topbar-btn" style="min-height:44px;" onclick="openAIModelEditDialog('${m.id}')" title="API key বদলাও"><span class="label-desktop">key বদলাও</span></button>
+        <button type="button" class="topbar-btn" data-move="-1" ${idx === 0 ? 'disabled' : ''} onclick="moveAIModel('${m.id}',-1)" title="আগে নাও (আগে চেষ্টা হবে)" aria-label="আগে নাও">↑</button>
+        <button type="button" class="topbar-btn" data-move="1" ${idx === AI_MODELS_STATE.models.length - 1 ? 'disabled' : ''} onclick="moveAIModel('${m.id}',1)" title="পরে নাও" aria-label="পরে নাও">↓</button>
+        <button type="button" class="topbar-btn" onclick="openAIModelEditDialog('${m.id}')" title="API key বদলাও">${keyIcon}<span class="label-desktop">key বদলাও</span></button>
         ${m.id !== AI_MODELS_STATE.activeModelId ?
           `<button type="button" class="topbar-btn" onclick="setActiveAIModel('${m.id}')">${checkIcon}<span class="label-desktop">ব্যবহার করো</span></button>` :
           `<span class="topbar-btn" style="opacity:.65;cursor:default;">${checkIcon}<span class="label-desktop">চলছে</span></span>`}

@@ -9756,3 +9756,199 @@ body.paste-chip-modal-open { overflow: hidden; }
 #editor-toolbar .tool-group{ flex:0 0 auto !important; display:inline-flex; align-items:center; }
 #editor-toolbar .tool-btn, #editor-toolbar .tool-select{ flex:0 0 auto !important; white-space:nowrap !important; }
 #slide-toolbar-more{ display:none !important; }
+
+/* ===== Settings compact: model cards, one-row actions, no tab overlap (2026-12-18) =====
+   Bug (dark + light, API key tab): model cards had huge empty space, the
+   action buttons wrapped into a right-aligned grid, and the sticky tab bar
+   slid over the header subtitle. Causes: every card button was forced to
+   44x44 (js/ai-models.js injected style + inline styles), the actions lived
+   in a narrow auto/grid column, the list/toolbar carried their own padding
+   and borders inside the already-padded panel, and the sticky tab bar's
+   top offset was measured while the modal was display:none (= 0px).
+   Fix: identity row + one full-width action row per card, compact buttons
+   with visible labels, flush list/toolbar, opaque sticky header/tab bar
+   stacked below the real header height. Colours come from theme variables
+   only, so dark and light both work. */
+
+/* --- sheet structure: nothing may be squeezed into overlap --- */
+#ai-models-modal .ai-models-modal-card > *{ flex:0 0 auto; }
+#ai-models-modal .ai-models-modal-header{
+  align-items:flex-start;
+  padding:14px 16px 14px;
+  border-bottom:0;
+  background:var(--surface-strong);
+}
+#ai-models-modal .ai-models-modal-title-wrap{ flex:1 1 auto; min-width:0; }
+#ai-models-modal .ai-models-modal-header h3{ line-height:1.25; }
+#ai-models-modal .ai-models-modal-subtitle{ line-height:1.4; overflow-wrap:break-word; }
+#ai-models-modal .ai-model-head-btn{ width:34px; height:34px; margin-top:1px; }
+
+/* --- tab bar: aligned with the panel gutter, opaque track --- */
+#ai-models-modal .ai-models-modal-card .settings-tab-bar{
+  margin:0 16px 12px;
+  padding:4px;
+  background:var(--bg-color);
+  border:1px solid var(--border-color);
+  border-radius:12px;
+  overflow-x:auto;
+}
+#ai-models-modal .settings-tab{
+  flex:1 1 0;
+  min-width:0;
+  min-height:38px;
+  padding:8px 10px;
+  text-align:center;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+@media (min-width:769px){
+  #ai-models-modal .ai-models-modal-header{ padding:18px 26px 14px; }
+  #ai-models-modal .ai-models-modal-card .settings-tab-bar{ margin:0 26px 14px; }
+}
+/* Mobile sticky: header pinned at the top, tab bar pinned directly below it
+   (never over the subtitle). --paperly-settings-header-h is synced in
+   tab-manager.js once the sheet is actually visible; 69px is the fallback
+   for the header's natural height. Opaque backgrounds stop scrolled
+   content bleeding through either bar. */
+@media (max-width:768px){
+  #ai-models-modal .ai-models-modal-card .ai-models-modal-header{
+    position:sticky !important;
+    top:0;
+    z-index:6;
+    background:var(--surface-strong) !important;
+  }
+  #ai-models-modal .ai-models-modal-card .settings-tab-bar{
+    position:sticky !important;
+    top:var(--paperly-settings-header-h,69px);
+    z-index:5;
+    background:var(--bg-color) !important;
+    box-shadow:0 10px 14px -12px rgba(0,0,0,.35);
+  }
+}
+
+/* --- API key tab: toolbar + list flush inside the padded panel --- */
+#ai-models-modal .settings-tab-panel .ai-models-toolbar{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-start;
+  gap:6px;
+  padding:0;
+  margin:0 0 10px;
+  border:0;
+  background:transparent;
+}
+#ai-models-modal .ai-models-toolbar-spacer{ display:none; }
+#ai-models-modal .ai-models-toolbar .topbar-btn{
+  flex:0 1 auto;
+  min-height:38px;
+  min-width:0;
+  padding:7px 11px;
+  font-size:.74rem;
+  justify-content:center;
+}
+#ai-models-modal #ai-models-list{
+  padding:0;
+  margin:0;
+  overflow:visible;
+  min-height:0;
+}
+#ai-models-modal .ai-model-empty{ padding:16px 10px; }
+
+/* --- model card: identity row, then one action row --- */
+#ai-models-modal .ai-model-card{
+  display:grid;
+  grid-template-columns:26px 24px minmax(0,1fr);
+  grid-template-areas:"drag badge main" "actions actions actions";
+  align-items:center;
+  column-gap:8px;
+  row-gap:8px;
+  padding:10px 12px;
+  border-radius:14px;
+}
+#ai-models-modal .ai-model-card + .ai-model-card{ margin-top:8px; }
+#ai-models-modal .ai-model-drag-handle{
+  grid-area:drag;
+  width:26px;
+  height:34px;
+  min-width:0;
+  min-height:0;
+  padding:0;
+}
+#ai-models-modal .ai-model-card > input[type="checkbox"]{
+  grid-area:drag;
+  justify-self:center;
+  margin:0 !important;
+}
+#ai-models-modal .ai-model-order-badge{ grid-area:badge; }
+#ai-models-modal .ai-model-card-main{ grid-area:main; min-width:0; }
+#ai-models-modal .ai-model-card-title{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  min-width:0;
+  flex-wrap:nowrap;
+}
+#ai-models-modal .ai-model-card-title strong{
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#ai-models-modal .ai-model-badge{ flex:0 0 auto; }
+#ai-models-modal .ai-model-info-btn{
+  flex:0 0 auto;
+  width:28px;
+  height:28px;
+  min-width:0;
+  min-height:0;
+  padding:0;
+}
+#ai-models-modal .ai-model-card-sub{
+  margin-top:1px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+/* Actions: one row across the full card width, left-aligned; on narrow
+   screens they wrap onto a second neat row instead of a right-aligned
+   grid. Labels stay visible at every width (no empty icon-only buttons). */
+#ai-models-modal .ai-model-card-actions{
+  grid-area:actions;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-start;
+  gap:6px;
+  margin:0;
+  padding-top:8px;
+  border-top:1px solid var(--border-color);
+}
+#ai-models-modal .ai-model-card-actions .topbar-btn{
+  flex:0 1 auto;
+  min-width:0;
+  min-height:38px;
+  padding:7px 11px;
+  font-size:.74rem;
+  gap:5px;
+  justify-content:center;
+  white-space:nowrap;
+}
+#ai-models-modal .ai-model-card-actions .topbar-btn[data-move]{
+  flex:0 0 auto;
+  width:38px;
+  padding:7px 0;
+}
+#ai-models-modal .ai-model-card-actions .label-desktop{ display:inline; }
+#ai-models-modal .ai-model-card-actions .topbar-btn:disabled{ opacity:.4; }
+@media (max-width:480px){
+  #ai-models-modal .ai-model-card{ padding:10px; column-gap:6px; }
+  #ai-models-modal .ai-model-card-actions .topbar-btn{
+    flex:1 1 auto;
+    padding:7px 8px;
+    font-size:.72rem;
+  }
+  #ai-models-modal .ai-model-card-actions .topbar-btn[data-move]{ flex:0 0 38px; }
+  #ai-models-modal .ai-models-toolbar .topbar-btn{ flex:1 1 auto; }
+}
