@@ -454,6 +454,24 @@ function _tabHasGeneratedContent(tab) {
   return { hasContent, type: hasContent ? 'pdf' : null };
 }
 
+// Generation success gate: cover-only / placeholder is NOT a created
+// document. Real content = enough non-cover text (or visual + text).
+function _documentHasRealContent(minChars) {
+  const html = (typeof getAllCanvasHTML === 'function') ? getAllCanvasHTML() : '';
+  if (!html) return false;
+  const noCover = html.replace(/<div[^>]*data-blank-cover[^>]*>[\s\S]*?<\/div>/gi, ' ');
+  let text = noCover.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ')
+    .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ')
+    .replace(/Start typing here[^\n]*|এখানে লেখা শুরু করো[^\n]*/g,' ')
+    .replace(/Page \d+ of \d+/g,' ').replace(/\s+/g,' ').trim();
+  const coverLines=(typeof _getCoverLines==='function')?_getCoverLines():['Created by Tamim Hossen Emon','Department of Statistics and Data Science','Session:2025-2026','Islamic University,Kushtia'];
+  coverLines.forEach(l=>{ text=text.split(l).join(' '); });
+  text=text.replace(/\s+/g,' ').trim();
+  const hasVisual=/<(img|table|svg|canvas)[\s>]/i.test(noCover);
+  return text.length >= (minChars||120) || (hasVisual && text.length >= 30);
+}
+window._documentHasRealContent = _documentHasRealContent;
+
 function updateCreationModeLockUI() {
   const select = document.getElementById('creation-mode-select');
   if (!select) return;
@@ -7469,7 +7487,7 @@ async function sendChatPromptToAI() {
           inputField.focus();
           return;
         }
-        if (directResult && directResult.ok && typeof getAllCanvasHTML==='function' && getAllCanvasHTML().replace(/<[^>]+>/g,'').trim().length>20 && !getAllCanvasHTML().includes('Start typing here')) {
+        if (directResult && directResult.ok && typeof getAllCanvasHTML==='function' && _documentHasRealContent()) {
           _clearPendingClarify();
           if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', 'PDF সফলভাবে তৈরি হয়েছে।');
@@ -7507,7 +7525,7 @@ async function sendChatPromptToAI() {
           inputField.focus();
           return;
         }
-        if (directSuccess === true && typeof getAllCanvasHTML==='function' && getAllCanvasHTML().replace(/<[^>]+>/g,'').trim().length>20 && !getAllCanvasHTML().includes('Start typing here')) {
+        if (directSuccess === true && typeof getAllCanvasHTML==='function' && _documentHasRealContent()) {
           _clearPendingClarify();
           if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
           if (typeof displayToastNotification === 'function') displayToastNotification(`${intentPayload.length === 'long_pdf' ? (intentPayload.extraDetail ? 'অতিরিক্ত বিস্তারিত' : 'বড়') : 'ছোট'} PDF তৈরি হয়েছে।`);
@@ -7536,7 +7554,7 @@ async function sendChatPromptToAI() {
         // plan was already precomputed above (and thus already confirmed
         // non-clarify), the function removes the bubble immediately.
         const isReplaceIntentForStep = /(replace|rewrite|start over|নতুন করে|মুছে ফেলে|পুনরায় লিখ)/i.test(promptText);
-        const success = await generateComprehensiveDocumentStepByStep(promptText, fileContextString, isMonochromeMode, isEmptyCanvasForStep, isReplaceIntentForStep, modelsUsed, intentPayload, precomputedGenerationPlan, loadingElement);
+        let success = await generateComprehensiveDocumentStepByStep(promptText, fileContextString, isMonochromeMode, isEmptyCanvasForStep, isReplaceIntentForStep, modelsUsed, intentPayload, precomputedGenerationPlan, loadingElement);
         if (success && success.clarify) {
           if (loadingElement && loadingElement.isConnected) loadingElement.remove();
           _setPendingClarifyState('create_pdf', _clarifyOriginalPromptForThisTurn, success.clarify.question);
@@ -7551,6 +7569,7 @@ async function sendChatPromptToAI() {
         if (success === false && (!intentPayload || intentPayload.length === 'standard')) {
           loadingElement.remove();
         } else {
+          if (success && !_documentHasRealContent()) { if (typeof appendChatMessageToUI==='function') appendChatMessageToUI('error','নোট তৈরি হয়নি — document-এ শুধু cover page আছে, আসল content আসেনি। আবার চেষ্টা করো।'); success=false; }
           if (success && typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
           if (success && typeof displayToastNotification === 'function') displayToastNotification("নোট তৈরি হয়েছে!");
           _updateLivePageNumberFromCurrentDocument();
@@ -7667,7 +7686,12 @@ async function sendChatPromptToAI() {
       _clearPendingClarify();
 
       if (intentPayload.intent === 'chat') {
-        const chatMessage = parsedJson.message || parsedJson.chat_summary || result.content || 'কীভাবে সাহায্য করতে পারি?';
+        let chatMessage = parsedJson.message || parsedJson.chat_summary || result.content || 'কীভাবে সাহায্য করতে পারি?';
+        // False creation claim guard: chat created nothing; if document is
+        // cover-only, never let the reply claim a note was made.
+        if (!_documentHasRealContent() && /(তৈরি করে দিয়েছি|তৈরি করা হয়েছে|Canvas-এ|নোটটি তৈরি|document তৈরি)/.test(String(chatMessage))) {
+          chatMessage = 'নোট তৈরি হয়নি — document-এ এখনো শুধু cover page আছে। বিষয়টা আবার পাঠাও, আমি তৈরি করে দিচ্ছি।';
+        }
         parsedJson = {
           action: 'chat_reply',
           message: String(chatMessage).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
