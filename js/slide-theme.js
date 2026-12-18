@@ -1109,7 +1109,7 @@ function renderSlideThemePanelHTML(deck) {
 }
 
 function slideThemeToolbarButtonHTML() {
-  return `<button type="button" class="slide-edit-btn${_slideThemePickerOpen ? ' active' : ''}" id="slide-theme-toggle-btn" onclick="toggleSlideThemePicker()" title="ডেকের থিম বদলাও: রং, ফন্ট, ব্যাকগ্রাউন্ড" aria-haspopup="true" aria-controls="slide-theme-picker-panel" aria-expanded="${_slideThemePickerOpen ? 'true' : 'false'}">${typeof getUIIcon === 'function' ? getUIIcon('theme') : ''} থিম</button>`;
+  return `<button type="button" class="slide-edit-btn${_slideThemePickerOpen ? ' active' : ''}" id="slide-theme-toggle-btn" onclick="toggleSlideThemePicker()" title="Change deck theme: colour, font, background" aria-haspopup="true" aria-controls="slide-theme-picker-panel" aria-expanded="${_slideThemePickerOpen ? 'true' : 'false'}">${typeof getUIIcon === 'function' ? getUIIcon('theme') : ''} Theme</button>`;
 }
 
 function slideThemePanelHTML(deck) {

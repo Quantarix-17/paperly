@@ -217,7 +217,7 @@ function _resolveSlideBackground(slide, deck) {
 const SLIDE_AUTO_BG_STORAGE_KEY = 'aipdf_slide_auto_background_mode';
 const SLIDE_AUTO_BG_LEGACY_KEY = 'aipdf_slide_auto_background_enabled';
 const SLIDE_AUTO_BG_MODES = ['off', 'single', 'varied'];
-const SLIDE_AUTO_BG_MODE_LABELS = { off: 'বন্ধ', single: 'একটি', varied: 'বিভিন্ন' };
+const SLIDE_AUTO_BG_MODE_LABELS = { off: 'Off', single: 'Single', varied: 'Varied' };
 
 function getSlideAutoBackgroundMode() {
   try {
@@ -5473,7 +5473,7 @@ function renderSlideDeckPreview(deck) {
   const _prevRail = document.getElementById('slide-thumbnail-rail');
   const _railScroll = _prevRail ? { top: _prevRail.scrollTop, left: _prevRail.scrollLeft } : null;
   const autoBgMode = getSlideAutoBackgroundMode();
-  const autoBgLabel = SLIDE_AUTO_BG_MODE_LABELS[autoBgMode] || 'বন্ধ';
+  const autoBgLabel = SLIDE_AUTO_BG_MODE_LABELS[autoBgMode] || 'Off';
 
   const wheelOn = getSlideWheelNavEnabled();
   // Accordion backstop: never render two sections open at once.
@@ -5481,40 +5481,40 @@ function renderSlideDeckPreview(deck) {
   container.setAttribute('data-open-panel', openPanel || '');
   const icon = name => (typeof getUIIcon === 'function' ? getUIIcon(name) : '');
   container.innerHTML = `
-    <div class="slide-edit-toolbar" role="toolbar" aria-label="Slide এডিটর" id="slide-edit-toolbar">
+    <div class="slide-edit-toolbar" role="toolbar" aria-label="Slide editor" id="slide-edit-toolbar">
       <div class="slide-edit-group slide-nav-group">
-        <button type="button" class="slide-nav-btn" onclick="navigateSlide(-1)" aria-label="আগের Slide">${icon('chevronLeft')}</button>
+        <button type="button" class="slide-nav-btn" onclick="navigateSlide(-1)" aria-label="Previous slide">${icon('chevronLeft')}</button>
         <span class="slide-counter">${_slideDeckCurrentIndex + 1} / ${deck.slides.length}</span>
-        <button type="button" class="slide-nav-btn" onclick="navigateSlide(1)" aria-label="পরের Slide">${icon('chevronRight')}</button>
+        <button type="button" class="slide-nav-btn" onclick="navigateSlide(1)" aria-label="Next slide">${icon('chevronRight')}</button>
       </div>
       <div class="slide-edit-divider" aria-hidden="true"></div>
       <div class="slide-edit-group">
-        <button type="button" class="slide-edit-btn slide-present-btn" onclick="openSlidePresentationMode()" title="পুরো পর্দায় প্রেজেন্টেশন চালাও (Esc দিয়ে বের হও)">${icon('play')} প্রেজেন্ট করো</button>
+        <button type="button" class="slide-edit-btn slide-present-btn" onclick="openSlidePresentationMode()" title="Present full screen (Esc to exit)">${icon('play')} Present</button>
         <button type="button" class="slide-edit-btn${openPanel === 'layout' ? ' active' : ''}" id="slide-layout-picker-btn" onclick="toggleSlideLayoutPicker()"
-          title="এই Slide-এর লেআউট বেছে নাও" aria-haspopup="true" aria-controls="slide-layout-picker-panel" aria-expanded="${openPanel === 'layout' ? 'true' : 'false'}">${icon('layout')} লেআউট</button>
+          title="Choose this slide layout" aria-haspopup="true" aria-controls="slide-layout-picker-panel" aria-expanded="${openPanel === 'layout' ? 'true' : 'false'}">${icon('layout')} Layout</button>
       </div>
       <div class="slide-edit-group">
-        <button type="button" class="slide-edit-btn" onclick="addSlideAfterCurrent()" title="এর পরে নতুন Slide যোগ করো">+ Slide</button>
-        <button type="button" class="slide-edit-btn" onclick="deleteCurrentSlide()" title="এই Slide-টা মুছে দাও (মুছলে ফিরিয়ে আনার সুযোগ পাবে)">${icon('trash')} Slide</button>
+        <button type="button" class="slide-edit-btn" onclick="addSlideAfterCurrent()" title="Add a new slide after this one">+ Slide</button>
+        <button type="button" class="slide-edit-btn" onclick="deleteCurrentSlide()" title="Delete this slide (undo available)">${icon('trash')} Slide</button>
       </div>
       <div class="slide-edit-group">
-        <button type="button" class="slide-edit-btn" onclick="addBulletToCurrentSlide()" title="বুলেট পয়েন্ট যোগ করো">+ পয়েন্ট</button>
-        <button type="button" class="slide-edit-btn" onclick="triggerSlideImageUpload()" title="এই Slide-এ ছবি, PNG/JPG বা SVG ছবি যোগ করো">${icon('canvas')} + ছবি</button>
+        <button type="button" class="slide-edit-btn" onclick="addBulletToCurrentSlide()" title="Add a bullet point">+ Point</button>
+        <button type="button" class="slide-edit-btn" onclick="triggerSlideImageUpload()" title="Add an image (PNG/JPG/SVG) to this slide">${icon('canvas')} + Image</button>
         <input type="file" id="slide-image-file-input" accept="image/*,.svg,image/svg+xml" style="display:none" onchange="handleSlideImageFileSelected(event)">
       </div>
-      <div class="slide-edit-group" role="group" aria-label="লেখার অ্যালাইনমেন্ট">
-        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('left')" title="বামে সাজাও" aria-label="বামে সাজাও">${icon('alignLeft')}</button>
-        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('center')" title="মাঝখানে সাজাও" aria-label="মাঝখানে সাজাও">${icon('alignCenter')}</button>
-        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('right')" title="ডানে সাজাও" aria-label="ডানে সাজাও">${icon('alignRight')}</button>
+      <div class="slide-edit-group" role="group" aria-label="Text alignment">
+        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('left')" title="Align left" aria-label="Align left">${icon('alignLeft')}</button>
+        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('center')" title="Align centre" aria-label="Align centre">${icon('alignCenter')}</button>
+        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('right')" title="Align right" aria-label="Align right">${icon('alignRight')}</button>
       </div>
       <div class="slide-edit-group slide-edit-group-visual">
-        <button type="button" class="slide-edit-btn${openPanel === 'background' ? ' active' : ''}" id="slide-bg-toggle-btn" onclick="toggleSlideBackgroundPicker()" title="Slide-এর ব্যাকগ্রাউন্ড বেছে নাও" aria-haspopup="true" aria-controls="slide-bg-picker-panel" aria-expanded="${openPanel === 'background' ? 'true' : 'false'}">${icon('background')} ব্যাকগ্রাউন্ড</button>
+        <button type="button" class="slide-edit-btn${openPanel === 'background' ? ' active' : ''}" id="slide-bg-toggle-btn" onclick="toggleSlideBackgroundPicker()" title="Choose slide background" aria-haspopup="true" aria-controls="slide-bg-picker-panel" aria-expanded="${openPanel === 'background' ? 'true' : 'false'}">${icon('background')} Background</button>
         ${typeof slideThemeToolbarButtonHTML === 'function' ? slideThemeToolbarButtonHTML() : ''}
-        <button type="button" class="slide-edit-btn${autoBgMode !== 'off' ? ' active' : ''}" id="slide-auto-bg-toggle-btn" onclick="openSlideAutoBgMenu(event)" title="অটো ব্যাকগ্রাউন্ড বেছে নাও: বন্ধ / একটি / বিভিন্ন (পরের তৈরি ডেকের জন্য)" aria-haspopup="menu" aria-pressed="${autoBgMode !== 'off' ? 'true' : 'false'}">${icon('background')} অটো ব্যাকগ্রাউন্ড: ${autoBgLabel}</button>
+        <button type="button" class="slide-edit-btn${autoBgMode !== 'off' ? ' active' : ''}" id="slide-auto-bg-toggle-btn" onclick="openSlideAutoBgMenu(event)" title="Auto background: Off / Single / Varied (for the next deck)" aria-haspopup="menu" aria-pressed="${autoBgMode !== 'off' ? 'true' : 'false'}">${icon('background')} Auto background: ${autoBgLabel}</button>
       </div>
       <div class="slide-edit-group">
         <button type="button" class="slide-edit-btn${wheelOn ? ' active' : ''}" id="slide-wheel-toggle-btn" onclick="toggleSlideWheelNav()"
-          title="চালু থাকলে মাউস স্ক্রলে Slide বদলাবে; বন্ধ থাকলে পেজ স্বাভাবিক স্ক্রল হবে" aria-pressed="${wheelOn ? 'true' : 'false'}">স্ক্রলে Slide বদল: ${wheelOn ? 'চালু' : 'বন্ধ'}</button>
+          title="When on, mouse wheel changes slides; when off, page scrolls normally" aria-pressed="${wheelOn ? 'true' : 'false'}">Wheel slide change: ${wheelOn ? 'On' : 'Off'}</button>
       </div>
     </div>
     <div class="slide-studio-body">
@@ -6702,9 +6702,9 @@ function openSlidePresentationMode() {
     <div class="slide-present-stage" id="slide-present-stage">
       <div class="slide-present-rotate-hint">ফোন ঘুরিয়ে নিলে Slide বড় দেখাবে</div>
       <button type="button" class="slide-present-close" id="slide-present-close" title="প্রেজেন্টেশন থেকে বের হও (Esc)" aria-label="প্রেজেন্টেশন থেকে বের হও">✕</button>
-      <button type="button" class="slide-present-arrow slide-present-arrow-left" id="slide-present-arrow-prev" title="আগের Slide" aria-label="আগের Slide">‹</button>
+      <button type="button" class="slide-present-arrow slide-present-arrow-left" id="slide-present-arrow-prev" title="আগের Slide" aria-label="Previous slide">‹</button>
       <div class="slide-present-canvas-wrap" id="slide-present-canvas-wrap"><div class="slide-present-scaler" id="slide-present-scaler"></div></div>
-      <button type="button" class="slide-present-arrow slide-present-arrow-right" id="slide-present-arrow-next" title="পরের Slide" aria-label="পরের Slide">›</button>
+      <button type="button" class="slide-present-arrow slide-present-arrow-right" id="slide-present-arrow-next" title="পরের Slide" aria-label="Next slide">›</button>
       <div class="slide-present-counter" id="slide-present-counter"></div>
     </div>`;
   overlay.style.display = 'flex';

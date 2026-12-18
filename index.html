@@ -619,15 +619,15 @@
 
       <div id="editor-toolbar">
         <div class="tool-group">
-          <button class="tool-btn" onclick="HISTORY.undo()" title="আগের অবস্থায় ফেরো" aria-label="আগের অবস্থায় ফেরো">↩</button>
-          <button class="tool-btn" onclick="HISTORY.redo()" title="আবার করো" aria-label="আবার করো">↪</button>
-          <button class="tool-btn" onclick="executeEditorCommand('removeFormat')" title="ফরম্যাট মুছো" aria-label="ফরম্যাট মুছো"></button>
-          <button class="tool-btn" data-paginate-btn onclick="paginateDocumentProgressive()" title="আবার চাপ দিলে আরো ঘন করে সুন্দরভাবে সাজাবে">সাজাও</button>
-          <button class="tool-btn" id="paginate-reset-btn" data-paginate-reset onclick="resetPaginateCompact()" title="সাধারণ ফাঁকে ফিরিয়ে নাও" aria-label="সাধারণ ফাঁকে ফিরিয়ে নাও">↺</button>
+          <button class="tool-btn" onclick="HISTORY.undo()" title="Undo" aria-label="Undo">↩</button>
+          <button class="tool-btn" onclick="HISTORY.redo()" title="Redo" aria-label="Redo">↪</button>
+          <button class="tool-btn" onclick="executeEditorCommand('removeFormat')" title="Clear format" aria-label="Clear format">Clear format</button>
+          <button class="tool-btn" data-paginate-btn onclick="paginateDocumentProgressive()" title="Arrange pages (press again for denser layout)">Arrange</button>
+          <button class="tool-btn" id="paginate-reset-btn" data-paginate-reset onclick="resetPaginateCompact()" title="Reset spacing" aria-label="Reset spacing">↺</button>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" onclick="addPageAfterCurrent()">পৃষ্ঠা যোগ</button>
-          <button class="tool-btn" onclick="removeCurrentPage()">পৃষ্ঠা বাদ</button>
+          <button class="tool-btn" onclick="addPageAfterCurrent()">Add page</button>
+          <button class="tool-btn" onclick="removeCurrentPage()">Remove page</button>
         </div>
         <div class="tool-group">
           <select class="tool-select" onchange="executeEditorCommand('fontName', this.value)">
@@ -637,31 +637,31 @@
             <option value="Georgia">Georgia</option>
           </select>
           <select class="tool-select" onchange="executeEditorCommand('fontSize', this.value)">
-            <option value="3">সাধারণ</option>
-            <option value="1">ছোট</option>
-            <option value="4">বড়</option>
-            <option value="5">শিরোনাম ২</option>
-            <option value="6">শিরোনাম ১</option>
+            <option value="3">Normal</option>
+            <option value="1">Small</option>
+            <option value="4">Large</option>
+            <option value="5">Heading 2</option>
+            <option value="6">Heading 1</option>
           </select>
-          <button class="tool-btn" onclick="decreaseSelectedFontSize()" title="লেখা ছোট করো (বারবার চাপ দিলে আরো ছোট হবে)">A−</button>
-          <button class="tool-btn" onclick="increaseSelectedFontSize()" title="লেখা বড় করো (বারবার চাপ দিলে আরো বড় হবে)">A+</button>
+          <button class="tool-btn" onclick="decreaseSelectedFontSize()" title="Decrease font size">A−</button>
+          <button class="tool-btn" onclick="increaseSelectedFontSize()" title="Increase font size">A+</button>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" id="btn-bold" onclick="executeEditorCommand('bold')" title="মোটা" aria-label="মোটা"><b>B</b></button>
-          <button class="tool-btn" id="btn-italic" onclick="executeEditorCommand('italic')" title="বাঁকা" aria-label="বাঁকা"><i>I</i></button>
-          <button class="tool-btn" id="btn-underline" onclick="executeEditorCommand('underline')" title="নিচে দাগ" aria-label="নিচে দাগ"><u>U</u></button>
-          <div class="color-btn-container" title="লেখার রঙ"><span>A</span><input type="color" onmousedown="saveEditorSelectionForColorPicker()" onchange="applyColorCommand('foreColor', this.value)"></div>
-          <div class="color-btn-container" title="হাইলাইটের রঙ" style="background:#fef08a;"><span></span><input type="color" value="#ffff00" onmousedown="saveEditorSelectionForColorPicker()" onchange="applyColorCommand('hiliteColor', this.value)"></div>
+          <button class="tool-btn" id="btn-bold" onclick="executeEditorCommand('bold')" title="Bold" aria-label="Bold"><b>B</b></button>
+          <button class="tool-btn" id="btn-italic" onclick="executeEditorCommand('italic')" title="Italic" aria-label="Italic"><i>I</i></button>
+          <button class="tool-btn" id="btn-underline" onclick="executeEditorCommand('underline')" title="Underline" aria-label="Underline"><u>U</u></button>
+          <div class="color-btn-container" title="Text colour"><span>A</span><input type="color" onmousedown="saveEditorSelectionForColorPicker()" onchange="applyColorCommand('foreColor', this.value)"></div>
+          <div class="color-btn-container" title="Highlight colour" style="background:#fef08a;"><span></span><input type="color" value="#ffff00" onmousedown="saveEditorSelectionForColorPicker()" onchange="applyColorCommand('hiliteColor', this.value)"></div>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" id="btn-justifyLeft" onclick="executeEditorCommand('justifyLeft')" title="বাঁয়ে সাজাও" aria-label="বাঁয়ে সাজাও">⫷</button>
-          <button class="tool-btn" id="btn-justifyCenter" onclick="executeEditorCommand('justifyCenter')" title="মাঝখানে সাজাও" aria-label="মাঝখানে সাজাও">≡</button>
-          <button class="tool-btn" id="btn-justifyRight" onclick="executeEditorCommand('justifyRight')" title="ডানে সাজাও" aria-label="ডানে সাজাও">⫸</button>
-          <button class="tool-btn" id="btn-justifyFull" onclick="executeEditorCommand('justifyFull')" title="দুই পাশ মিলিয়ে সাজাও" aria-label="দুই পাশ মিলিয়ে সাজাও">▤</button>
+          <button class="tool-btn" id="btn-justifyLeft" onclick="executeEditorCommand('justifyLeft')" title="Align left" aria-label="Align left">⫷</button>
+          <button class="tool-btn" id="btn-justifyCenter" onclick="executeEditorCommand('justifyCenter')" title="Align centre" aria-label="Align centre">≡</button>
+          <button class="tool-btn" id="btn-justifyRight" onclick="executeEditorCommand('justifyRight')" title="Align right" aria-label="Align right">⫸</button>
+          <button class="tool-btn" id="btn-justifyFull" onclick="executeEditorCommand('justifyFull')" title="Justify" aria-label="Justify">▤</button>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" onclick="executeEditorCommand('insertUnorderedList')">• তালিকা</button>
-          <button class="tool-btn" onclick="executeEditorCommand('insertOrderedList')">১. তালিকা</button>
+          <button class="tool-btn" onclick="executeEditorCommand('insertUnorderedList')">• List</button>
+          <button class="tool-btn" onclick="executeEditorCommand('insertOrderedList')">1. List</button>
         </div>
       </div>
 
@@ -669,7 +669,7 @@
         <button class="mobile-back-to-chat-btn" id="mobile-back-to-chat-btn" type="button" onclick="setMobileView('chat')">← চ্যাট</button>
         <div id="document-view-container">
           <div class="doc-page-canvas" contenteditable="true" spellcheck="false" oninput="handleCanvasInput(event)" onkeydown="handlePageKeydown(event)">
-            <div style="min-height:900px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:'Times New Roman',Georgia,serif;color:#111827;">
+            <div data-blank-cover="1" style="min-height:0;height:calc(100% - 16px);max-height:calc(100% - 16px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:'Times New Roman',Georgia,serif;color:#111827;">
               <p style="font-size:14pt;margin:0 0 10px;">Created by Tamim Hossen Emon</p>
               <p style="font-size:13pt;margin:0 0 10px;">Department of Statistics and Data Science</p>
               <p style="font-size:13pt;margin:0 0 10px;">Session:2025-2026</p>

@@ -10328,3 +10328,12 @@ body.paste-chip-modal-open { overflow: hidden; }
 @media (prefers-reduced-motion:reduce){
   #document-view-container{ scroll-behavior:auto; }
 }
+
+/* Cover page: never taller than the page, never split across pages. */
+[data-blank-cover]{min-height:0 !important;height:calc(100% - 16px) !important;max-height:calc(100% - 16px) !important;break-inside:avoid;page-break-inside:avoid;}
+/* Desktop: full editor ribbon visible (mobile stays compact behind More). */
+@media (min-width:761px){
+  #editor-toolbar{flex-wrap:wrap !important;overflow:visible !important;}
+  #editor-toolbar .tool-group{display:inline-flex !important;}
+  #paperly-toolbar-more{display:none !important;}
+}

@@ -1174,6 +1174,19 @@ function _normalizeImages(root) {
       if (!img.getAttribute('decoding')) img.setAttribute('decoding', 'async');
     } catch (_) { /* one bad img never blocks pagination */ }
   });
+  // Legacy default cover (index.html / older saves) has NO data-blank-cover
+  // and carries min-height:900px;height:100%: pagination treated it as a
+  // normal tall div and split its lines across pages on desktop. Recognise
+  // it by its exact cover lines + centred flex style, tag and resize it.
+  try {
+    const coverExact = _squashText(_getCoverLines().join(' '));
+    if (coverExact) root.querySelectorAll('div').forEach(c => {
+      if (c.hasAttribute('data-blank-cover')) return;
+      const st = c.getAttribute('style') || '';
+      if (!/justify-content\s*:\s*center/.test(st)) return;
+      if (_squashText(c.textContent || '') === coverExact) c.setAttribute('data-blank-cover', '1');
+    });
+  } catch (_) { /* cover tagging is best-effort */ }
   // Saved blank covers from older versions carry min-height:900px;height:100%,
   // which ends below the bottom margin and marks the page oversized.
   root.querySelectorAll('[data-blank-cover]').forEach(c => {

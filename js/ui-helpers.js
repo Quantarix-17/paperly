@@ -1548,29 +1548,42 @@ window.paperlyUndoToast = function (msg, undoFn) {
 };
 
 
-// ===== Simple toolbar: only Bold/Italic/List up front, rest behind আরো =====
+// ===== Editor ribbon: desktop shows the full ribbon; mobile compact
+// (Bold/Italic/List up front, rest behind More). Ribbon labels are always
+// English, whatever the UI language. =====
 (function () {
+  function isMobile() { return window.matchMedia('(max-width: 760px)').matches; }
   function init() {
     var bar = document.getElementById('editor-toolbar');
-    if (!bar || document.getElementById('paperly-toolbar-more')) return;
+    if (!bar) return;
     var groups = bar.querySelectorAll('.tool-group');
     // groups: 0 undo/paginate, 1 page, 2 font, 3 bold, 4 align, 5 list
     [0, 1, 2, 4].forEach(function (i) {
-      if (groups[i]) { groups[i].dataset.paperlyAdvanced = '1'; groups[i].style.display = 'none'; }
+      if (groups[i]) groups[i].dataset.paperlyAdvanced = '1';
     });
-    var btn = document.createElement('button');
+    var btn = document.getElementById('paperly-toolbar-more');
+    if (!isMobile()) {
+      // Desktop: full ribbon, nothing hidden, no More button.
+      bar.querySelectorAll('[data-paperly-advanced]').forEach(function (g) { g.style.display = ''; });
+      if (btn) btn.remove();
+      return;
+    }
+    if (btn) return;
+    bar.querySelectorAll('[data-paperly-advanced]').forEach(function (g) { g.style.display = 'none'; });
+    btn = document.createElement('button');
     btn.id = 'paperly-toolbar-more';
-    btn.type = 'button'; btn.className = 'tool-btn'; btn.textContent = 'আরো ▾';
+    btn.type = 'button'; btn.className = 'tool-btn'; btn.textContent = 'More ▾';
     btn.onclick = function () {
       var show = btn.dataset.open !== '1';
       btn.dataset.open = show ? '1' : '';
-      btn.textContent = show ? 'কম ▴' : 'আরো ▾';
+      btn.textContent = show ? 'Less ▴' : 'More ▾';
       bar.querySelectorAll('[data-paperly-advanced]').forEach(function (g) {
         g.style.display = show ? '' : 'none';
       });
     };
     bar.appendChild(btn);
   }
+  window.addEventListener('resize', init);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
