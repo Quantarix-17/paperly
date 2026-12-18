@@ -276,6 +276,319 @@ function cycleSlideAutoBackgroundMode() {
 // the old button now cycles the mode instead of just toggling on/off.
 function toggleSlideAutoBackground() { cycleSlideAutoBackgroundMode(); }
 
+// ========================================================================
+// SLIDE STUDIO UX PASS — auto-bg option menu, layout picker, delete undo,
+// wheel-nav preference, generic contenteditable field binding.
+// ========================================================================
+
+// ---- 'অটো ব্যাকগ্রাউন্ড' option menu (instead of blind cycling) ----
+function openSlideAutoBgMenu(ev) {
+  if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+  closeSlideAutoBgMenu();
+  const btn = document.getElementById('slide-auto-bg-toggle-btn');
+  const cur = getSlideAutoBackgroundMode();
+  const opts = [
+    ['off', 'বন্ধ', 'নতুন ডেকে সাদামাটা সাদা ক্যানভাস থাকবে'],
+    ['single', 'একটি', 'একটা ডিজাইন করা ব্যাকগ্রাউন্ড সব Slide-এ বসবে'],
+    ['varied', 'বিভিন্ন', 'মিলিয়ে-সাজানো ব্যাকগ্রাউন্ডের সেট, প্রতিটি Slide-এর ভূমিকা অনুযায়ী']
+  ];
+  const menu = document.createElement('div');
+  menu.id = 'slide-auto-bg-menu';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', 'অটো ব্যাকগ্রাউন্ড বেছে নাও');
+  menu.style.cssText = 'position:fixed;z-index:10060;width:min(320px,92vw);padding:8px;border-radius:16px;' +
+    'background:var(--surface-strong,#fff);color:var(--text-primary,#111827);' +
+    'border:1px solid var(--border-color,rgba(0,0,0,.14));box-shadow:0 18px 50px rgba(0,0,0,.28);font-family:inherit';
+  menu.innerHTML = '<div style="font-weight:800;font-size:14px;padding:6px 10px 2px">অটো ব্যাকগ্রাউন্ড</div>' +
+    '<div style="font-size:12px;opacity:.72;padding:0 10px 8px">পরের তৈরি ডেকের জন্য — এখনকার Slide বদলাবে না</div>' +
+    opts.map(([mode, label, desc]) =>
+      `<button type="button" role="menuitemradio" aria-checked="${mode === cur}" data-mode="${mode}"
+        style="display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:0;cursor:pointer;
+        padding:11px 10px;min-height:44px;border-radius:11px;font:inherit;color:inherit;
+        background:${mode === cur ? 'rgba(79,125,243,.14)' : 'transparent'}">
+        <span aria-hidden="true" style="font-weight:800;color:#4f7df3;min-width:18px">${mode === cur ? '✓' : ''}</span>
+        <span><b style="display:block;font-size:14px">${label}</b>
+        <span style="font-size:12.5px;opacity:.75;line-height:1.45">${desc}</span></span></button>`).join('');
+  document.body.appendChild(menu);
+  const r = btn ? btn.getBoundingClientRect() : { left: 12, bottom: 60 };
+  menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+  menu.style.top = Math.min(r.bottom + 6, window.innerHeight - menu.offsetHeight - 8) + 'px';
+  menu.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+    const mode = b.getAttribute('data-mode');
+    setSlideAutoBackgroundMode(mode);
+    _updateAutoBgButtonLabel();
+    closeSlideAutoBgMenu();
+    if (typeof displayToastNotification === 'function') {
+      displayToastNotification('🎨 অটো ব্যাকগ্রাউন্ড: ' + (SLIDE_AUTO_BG_MODE_LABELS[mode] || mode) +
+        ' — পরের তৈরি ডেকে কাজ করবে।');
+    }
+  }));
+  setTimeout(() => document.addEventListener('mousedown', _autoBgMenuOutside), 0);
+}
+function _autoBgMenuOutside(e) {
+  const m = document.getElementById('slide-auto-bg-menu');
+  if (m && !m.contains(e.target)) closeSlideAutoBgMenu();
+}
+function closeSlideAutoBgMenu() {
+  const m = document.getElementById('slide-auto-bg-menu');
+  if (m) m.remove();
+  document.removeEventListener('mousedown', _autoBgMenuOutside);
+}
+
+// ---- Wheel slide-change: OFF by default, opt-in toggle (persisted) ----
+const SLIDE_WHEEL_NAV_KEY = 'paperly_slide_wheel_nav_v1';
+function getSlideWheelNavEnabled() {
+  try { return localStorage.getItem(SLIDE_WHEEL_NAV_KEY) === '1'; } catch (_) { return false; }
+}
+function toggleSlideWheelNav() {
+  const next = !getSlideWheelNavEnabled();
+  try { localStorage.setItem(SLIDE_WHEEL_NAV_KEY, next ? '1' : '0'); } catch (_) {}
+  const b = document.getElementById('slide-wheel-toggle-btn');
+  if (b) {
+    b.textContent = 'স্ক্রলে Slide বদল: ' + (next ? 'চালু' : 'বন্ধ');
+    b.classList.toggle('active', next);
+    b.setAttribute('aria-pressed', next ? 'true' : 'false');
+  }
+  if (typeof displayToastNotification === 'function') {
+    displayToastNotification(next
+      ? 'মাউস স্ক্রল করলে Slide বদলাবে।'
+      : 'স্ক্রলে Slide বদল বন্ধ — পেজ স্বাভাবিকভাবে স্ক্রল হবে।');
+  }
+}
+
+// ---- Delete-slide undo toast (own toast: the shared one has no action) ----
+let _slideDeleteUndoTimer = 0;
+function _showSlideDeleteUndo(deck, slide, index) {
+  const old = document.getElementById('slide-delete-undo');
+  if (old) old.remove();
+  clearTimeout(_slideDeleteUndoTimer);
+  const bar = document.createElement('div');
+  bar.id = 'slide-delete-undo';
+  bar.setAttribute('role', 'status');
+  bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:10070;' +
+    'display:flex;align-items:center;gap:14px;max-width:92vw;padding:10px 12px 10px 18px;border-radius:999px;' +
+    'background:#111827;color:#f9fafb;box-shadow:0 14px 40px rgba(0,0,0,.35);font-size:14px;font-family:inherit';
+  bar.innerHTML = `<span>Slide ${index + 1} মুছে ফেলা হলো</span>` +
+    '<button type="button" style="border:0;border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer;' +
+    'font:inherit;font-weight:800;background:#4f7df3;color:#fff">ফিরিয়ে আনো</button>';
+  bar.querySelector('button').addEventListener('click', () => {
+    clearTimeout(_slideDeleteUndoTimer);
+    bar.remove();
+    if (!deck || !Array.isArray(deck.slides)) return;
+    deck.slides.splice(Math.min(index, deck.slides.length), 0, slide);
+    _slideDeckCurrentIndex = Math.min(index, deck.slides.length - 1);
+    if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(deck);
+    renderSlideDeckPreview(deck);
+    if (typeof displayToastNotification === 'function') displayToastNotification('Slide ফিরিয়ে আনা হলো।');
+  });
+  document.body.appendChild(bar);
+  _slideDeleteUndoTimer = setTimeout(() => bar.remove(), 7000);
+}
+
+// ---- Layout picker: real control that converts the current slide ----
+const SLIDE_LAYOUT_LABELS_BN = {
+  content: 'সাধারণ (শিরোনাম + পয়েন্ট)', title: 'শুধু শিরোনাম', section: 'অধ্যায়ের শুরু',
+  two_column: 'দুই কলাম', three_column: 'তিন কলাম', cards: 'কার্ড', table: 'টেবিল',
+  timeline: 'ধাপে ধাপে (টাইমলাইন)', agenda: 'সূচি', stats: 'সংখ্যা/পরিসংখ্যান',
+  big_stat: 'বড় সংখ্যা', quote: 'উদ্ধৃতি', comparison: 'তুলনা (ভালো/খারাপ)',
+  faq: 'প্রশ্ন-উত্তর', visual_left: 'ছবি বামে + লেখা', visual_focus: 'বড় ছবি',
+  icon_row: 'আইকনের সারি', profiles: 'পরিচিতি কার্ড', free: 'মুক্ত সাজানো'
+};
+let _slideLayoutPickerOpen = false;
+function toggleSlideLayoutPicker() {
+  _slideLayoutPickerOpen = !_slideLayoutPickerOpen;
+  const panel = document.getElementById('slide-layout-picker-panel');
+  if (panel) panel.style.display = _slideLayoutPickerOpen ? 'block' : 'none';
+  const btn = document.getElementById('slide-layout-picker-btn');
+  if (btn) btn.setAttribute('aria-expanded', _slideLayoutPickerOpen ? 'true' : 'false');
+}
+function _slideTextLines(slide) {
+  if (!slide) return [];
+  const clean = arr => (arr || []).map(x => String(x == null ? '' : x).trim()).filter(Boolean);
+  let lines = clean(slide.bullets);
+  if (!lines.length && slide.cards) lines = clean(slide.cards.map(c => [c.heading, c.text].filter(Boolean).join(': ')));
+  if (!lines.length && slide.columns) lines = clean(slide.columns.flatMap(c => c.bullets || []));
+  if (!lines.length && slide.agenda) lines = clean(slide.agenda);
+  if (!lines.length && slide.steps) lines = clean(slide.steps.map(st => [st.label, st.text].filter(Boolean).join(': ')));
+  if (!lines.length && slide.faq) lines = clean(slide.faq.map(f => [f.question, f.answer].filter(Boolean).join(' ')));
+  if (!lines.length && slide.comparison) lines = clean([...(slide.comparison.left.items || []), ...(slide.comparison.right.items || [])]);
+  if (!lines.length && slide.stats) lines = clean(slide.stats.map(st => [st.value, st.label].filter(Boolean).join(' — ')));
+  if (!lines.length && slide.table && slide.table.rows) lines = clean(slide.table.rows.map(r => r.join(': ')));
+  if (!lines.length && slide.blocks) {
+    lines = clean(slide.blocks.flatMap(b => b.type === 'bullets' ? (b.items || [])
+      : (b.text ? [b.text] : (b.quote && b.quote.text ? [b.quote.text] : []))));
+  }
+  if (!lines.length && slide.quote && slide.quote.text) lines = [slide.quote.text];
+  if (!lines.length && slide.subtitle) lines = [slide.subtitle];
+  return lines;
+}
+function _splitHeadText(line) {
+  const m = String(line).split(/\s*[:：—–-]\s+/);
+  if (m.length >= 2 && m[0].length <= 60) return [m[0].trim(), m.slice(1).join(' — ').trim()];
+  return [String(line).trim(), ''];
+}
+function applySlideLayout(layout) {
+  const slide = (typeof _currentSlide === 'function') ? _currentSlide() : null;
+  if (!slide || SLIDE_LAYOUTS.indexOf(layout) === -1) return;
+  if ((layout === 'visual_left' || layout === 'visual_focus') && !slide.visualSVG) {
+    if (typeof displayToastNotification === 'function') {
+      displayToastNotification('এই Slide-এ এখনো ছবি নেই — আগে “+ ছবি” দিয়ে ছবি যোগ করো, তারপর এই লেআউট বেছে নাও।');
+    }
+    return;
+  }
+  const lines = _slideTextLines(slide);
+  const pad = (arr, min, make) => { const a = arr.slice(); while (a.length < min) a.push(make(a.length)); return a; };
+  const half = Math.ceil(lines.length / 2);
+  switch (layout) {
+    case 'content': case 'visual_left': case 'visual_focus':
+      if (!slide.bullets || !slide.bullets.length) slide.bullets = lines.length ? lines : ['নতুন পয়েন্ট'];
+      break;
+    case 'section':
+      if (!slide.subtitle) slide.subtitle = lines[0] || '';
+      break;
+    case 'two_column': case 'three_column': {
+      const n = layout === 'two_column' ? 2 : 3;
+      if (!slide.columns || slide.columns.length !== n) {
+        const per = Math.max(1, Math.ceil(lines.length / n));
+        slide.columns = Array.from({ length: n }, (_, i) => ({
+          heading: '', bullets: pad(lines.slice(i * per, (i + 1) * per), 1, () => 'নতুন পয়েন্ট')
+        }));
+      }
+      break;
+    }
+    case 'cards':
+      if (!slide.cards || slide.cards.length < 2) {
+        slide.cards = pad(lines, 2, i => 'কার্ড ' + (i + 1)).map(l => {
+          const [h, t] = _splitHeadText(l); return { heading: h, text: t };
+        });
+      }
+      break;
+    case 'table':
+      if (!slide.table || !slide.table.rows || !slide.table.rows.length) {
+        slide.table = {
+          headers: ['বিষয়', 'বিবরণ'],
+          rows: pad(lines, 2, i => 'সারি ' + (i + 1)).map(l => { const [h, t] = _splitHeadText(l); return [h, t]; })
+        };
+      }
+      break;
+    case 'timeline':
+      if (!slide.steps || slide.steps.length < 2) {
+        slide.steps = pad(lines, 2, i => 'ধাপ ' + (i + 1)).map((l, i) => {
+          const [h, t] = _splitHeadText(l); return { label: t ? h : ('ধাপ ' + (i + 1)), text: t || h };
+        });
+      }
+      break;
+    case 'agenda':
+      if (!slide.agenda || slide.agenda.length < 2) slide.agenda = pad(lines, 2, i => 'বিষয় ' + (i + 1));
+      break;
+    case 'stats':
+      if (!slide.stats || slide.stats.length < 2) {
+        slide.stats = pad(lines, 2, i => 'মান ' + (i + 1)).map(l => {
+          const [h, t] = _splitHeadText(l); return { value: h, label: t };
+        });
+      }
+      break;
+    case 'big_stat':
+      if (!slide.stat || !slide.stat.value) {
+        const [h, t] = _splitHeadText(lines[0] || '১০০%');
+        slide.stat = { value: h, label: t };
+        if (!slide.bullets || !slide.bullets.length) slide.bullets = lines.slice(1);
+      }
+      break;
+    case 'quote':
+      if (!slide.quote || !slide.quote.text) slide.quote = { text: lines[0] || slide.title || '', author: '' };
+      break;
+    case 'comparison':
+      if (!slide.comparison) {
+        slide.comparison = {
+          left: { heading: 'ভালো দিক', items: pad(lines.slice(0, half), 1, () => 'নতুন পয়েন্ট') },
+          right: { heading: 'খারাপ দিক', items: pad(lines.slice(half), 1, () => 'নতুন পয়েন্ট') }
+        };
+      }
+      break;
+    case 'faq':
+      if (!slide.faq || slide.faq.length < 2) {
+        slide.faq = pad(lines, 2, i => 'প্রশ্ন ' + (i + 1)).map(l => {
+          const [h, t] = _splitHeadText(l); return { question: h, answer: t };
+        });
+      }
+      break;
+    case 'profiles':
+      if (!slide.profiles || slide.profiles.length < 2) {
+        slide.profiles = pad(lines, 2, i => 'নাম ' + (i + 1)).map(l => {
+          const [h, t] = _splitHeadText(l); return { name: h, role: t, bio: '' };
+        });
+      }
+      break;
+    case 'icon_row':
+      if (!slide.icons || slide.icons.length < 2) {
+        slide.icons = pad(lines, 2, i => 'বিষয় ' + (i + 1)).map(l => {
+          const [h, t] = _splitHeadText(l);
+          return { element: { id: 'sun', size: 20, x: 0, y: 0, rotate: 0, color: null, color2: null }, label: h, text: t };
+        });
+      }
+      break;
+    case 'free':
+      if (!slide.blocks || !slide.blocks.length) {
+        slide.blocks = [
+          ...(slide.title ? [{ type: 'heading', text: slide.title }] : []),
+          { type: 'bullets', items: lines.length ? lines : ['নতুন পয়েন্ট'] }
+        ];
+      }
+      break;
+    default: break; // title
+  }
+  slide.layout = layout;
+  _slideLayoutPickerOpen = false;
+  if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(APP_STATE.slideDeck);
+  renderSlideDeckPreview(APP_STATE.slideDeck);
+  if (typeof displayToastNotification === 'function') {
+    displayToastNotification('লেআউট বদলে হলো: ' + (SLIDE_LAYOUT_LABELS_BN[layout] || layout) +
+      ' — লেখায় ক্লিক করেই এডিট করতে পারবে।');
+  }
+}
+function _renderLayoutPickerPanel(deck) {
+  const cur = (deck && deck.slides[_slideDeckCurrentIndex] || {}).layout || 'content';
+  const btns = SLIDE_LAYOUTS.map(l =>
+    `<button type="button" onclick="applySlideLayout('${l}')" aria-pressed="${l === cur}"
+      style="min-height:44px;padding:9px 13px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;font-weight:700;
+      border:1.5px solid ${l === cur ? '#4f7df3' : 'var(--border-color,rgba(0,0,0,.18))'};
+      background:${l === cur ? 'rgba(79,125,243,.15)' : 'transparent'};color:inherit">
+      ${l === cur ? '✓ ' : ''}${SLIDE_LAYOUT_LABELS_BN[l] || l}</button>`).join('');
+  return `<div style="padding:10px 12px">
+    <div style="font-weight:800;font-size:14px;margin-bottom:2px">এই Slide-এর লেআউট বেছে নাও</div>
+    <div style="font-size:12.5px;opacity:.72;margin-bottom:9px">লেখা একই থাকবে, শুধু সাজানো বদলাবে। আগের লেআউটে ফিরলে আগের সাজানোও ফিরে আসবে।</div>
+    <div style="display:flex;flex-wrap:wrap;gap:7px">${btns}</div></div>`;
+}
+
+// ---- Generic contenteditable binding: data path into the current slide ----
+function _edAttrs(path, editable, hasStyle) {
+  if (!editable || !path) return '';
+  return ` contenteditable="true" spellcheck="false" data-slide-field="${path}"` +
+    ' oninput="onSlideFieldInput(this)" onblur="onSlideFieldBlur(this)"' +
+    ' title="ক্লিক করে লেখা বদলাও"' +
+    (hasStyle ? '' : ' style="cursor:text;outline:none;border-radius:4px"');
+}
+function onSlideFieldInput(el) {
+  const slide = (typeof _currentSlide === 'function') ? _currentSlide() : null;
+  const path = el && el.getAttribute('data-slide-field');
+  if (!slide || !path) return;
+  const parts = path.split('.');
+  let obj = slide;
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (obj == null) return;
+    obj = obj[parts[i]];
+  }
+  if (obj == null) return;
+  obj[parts[parts.length - 1]] = _extractSlideTextWithLatexSource(el);
+  if (typeof _scheduleSlideFit === 'function') _scheduleSlideFit();
+}
+function onSlideFieldBlur(el) {
+  onSlideFieldInput(el);
+  if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(APP_STATE.slideDeck);
+}
+
+
 // ===== PROMPT: SCHEMA + RULES =====
 function _slideDeckLengthRule(lengthHint) {
   if (lengthHint === 'long_slides') {
@@ -5073,20 +5386,47 @@ function renderSlideDeckPreview(deck) {
   _ensureDeckVisuals(deck);
   if (typeof ensureSlideThemeAssets === 'function') ensureSlideThemeAssets(deck);
 
-  const thumbs = deck.slides.map((s, i) => `
+  const thumbs = deck.slides.map((s, i) => {
+    // Mini visual preview: real background + title + first content lines,
+    // so the rail reads like the deck, not a list of titles.
+    const bg = _resolveSlideBackground(s, deck);
+    const lines = _slideTextLines(s).slice(0, 3);
+    const fg = bg && bg.dark ? '#f8fafc' : 'inherit';
+    const mini = `<span aria-hidden="true" style="display:block;flex:1 1 auto;min-width:0;aspect-ratio:16/9;border-radius:8px;overflow:hidden;
+        text-align:left;padding:7px 8px;box-sizing:border-box;${bg ? 'background:' + bg.css + ';' : 'background:rgba(100,116,139,.12);'}color:${fg}">
+        <span style="display:block;width:26%;height:3px;border-radius:2px;background:#4f7df3;margin-bottom:5px"></span>
+        <span class="slide-thumb-title" style="display:block;font-size:10.5px;font-weight:800;line-height:1.3;
+          overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_escSlideHtml(s.title) || '&nbsp;'}</span>
+        ${lines.map(l => `<span style="display:block;font-size:8.5px;line-height:1.45;opacity:.78;overflow:hidden;
+          text-overflow:ellipsis;white-space:nowrap">• ${_escSlideHtml(l)}</span>`).join('')}
+        <span style="display:inline-block;margin-top:4px;font-size:8px;font-weight:700;opacity:.75;
+          border:1px solid currentColor;border-radius:999px;padding:0 6px">${_escSlideHtml(SLIDE_LAYOUT_LABELS_BN[s.layout || 'content'] || s.layout || 'সাধারণ')}</span>
+      </span>`;
+    return `
     <div class="slide-thumb-row">
-      <button type="button" class="slide-thumb${i === _slideDeckCurrentIndex ? ' active' : ''}" onclick="goToSlide(${i})" title="${_escSlideHtml(s.title)}">
+      <button type="button" class="slide-thumb${i === _slideDeckCurrentIndex ? ' active' : ''}" onclick="goToSlide(${i})" title="${_escSlideHtml(s.title)}" style="min-height:44px;padding-right:52px;width:100%">
         <span class="slide-thumb-index">${i + 1}</span>
-        <span class="slide-thumb-title">${_escSlideHtml(s.title) || '&nbsp;'}</span>
+        ${mini}
       </button>
-      <button type="button" class="slide-thumb-pencil" title="AI দিয়ে শুধু Slide ${i + 1} এডিট করো" aria-label="AI দিয়ে শুধু Slide ${i + 1} এডিট করো" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); startSlideAIEditCommand(${i})">${typeof getUIIcon === 'function' ? getUIIcon('pencilSlide') : '✏️'}</button>
-    </div>`).join('');
+      <button type="button" class="slide-thumb-pencil" title="AI দিয়ে শুধু Slide ${i + 1} এডিট করো" aria-label="AI দিয়ে শুধু Slide ${i + 1} এডিট করো"
+        style="width:40px;height:40px;min-width:40px;opacity:1;font-size:17px;display:inline-flex;align-items:center;justify-content:center;
+        border-radius:12px;background:rgba(79,125,243,.16);color:#4f7df3;border:1.5px solid rgba(79,125,243,.5);cursor:pointer"
+        onmousedown="event.preventDefault()" onclick="event.stopPropagation(); startSlideAIEditCommand(${i})">${typeof getUIIcon === 'function' ? getUIIcon('pencilSlide') : '✏️'}</button>
+    </div>`;
+  }).join('');
 
   const autoBgMode = getSlideAutoBackgroundMode();
   const autoBgLabel = SLIDE_AUTO_BG_MODE_LABELS[autoBgMode] || 'বন্ধ';
 
+  const wheelOn = getSlideWheelNavEnabled();
   container.innerHTML = `
-    <div class="slide-edit-toolbar" role="toolbar" aria-label="Slide এডিটর">
+    <style>
+      .slide-edit-toolbar{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+      .slide-edit-toolbar .slide-edit-btn,.slide-edit-toolbar .slide-nav-btn{min-height:40px;min-width:40px}
+      .slide-edit-toolbar .slide-edit-group{flex:0 0 auto}
+    </style>
+    <div class="slide-edit-toolbar" role="toolbar" aria-label="Slide এডিটর" id="slide-edit-toolbar"
+      onscroll="var h=document.getElementById('slide-toolbar-more');if(h)h.style.display=(this.scrollWidth-this.clientWidth-this.scrollLeft>8)?'inline-flex':'none'">
       <div class="slide-edit-group slide-nav-group">
         <button type="button" class="slide-nav-btn" onclick="navigateSlide(-1)" aria-label="আগের Slide">⬅</button>
         <span class="slide-counter">${_slideDeckCurrentIndex + 1} / ${deck.slides.length}</span>
@@ -5094,8 +5434,14 @@ function renderSlideDeckPreview(deck) {
       </div>
       <div class="slide-edit-divider" aria-hidden="true"></div>
       <div class="slide-edit-group">
+        <button type="button" class="slide-edit-btn" onclick="openSlidePresentationMode()" title="পুরো পর্দায় প্রেজেন্টেশন চালাও (Esc দিয়ে বের হও)"
+          style="background:#4f7df3;color:#fff;font-weight:800;padding:0 16px">▶ প্রেজেন্ট করো</button>
+        <button type="button" class="slide-edit-btn" id="slide-layout-picker-btn" onclick="toggleSlideLayoutPicker()"
+          title="এই Slide-এর লেআউট বেছে নাও" aria-haspopup="true" aria-expanded="${_slideLayoutPickerOpen ? 'true' : 'false'}">▦ লেআউট</button>
+      </div>
+      <div class="slide-edit-group">
         <button type="button" class="slide-edit-btn" onclick="addSlideAfterCurrent()" title="এর পরে নতুন Slide যোগ করো">+ Slide</button>
-        <button type="button" class="slide-edit-btn" onclick="deleteCurrentSlide()" title="এই Slide-টা মুছে দাও">🗑 Slide</button>
+        <button type="button" class="slide-edit-btn" onclick="deleteCurrentSlide()" title="এই Slide-টা মুছে দাও (মুছলে ফিরিয়ে আনার সুযোগ পাবে)">🗑 Slide</button>
       </div>
       <div class="slide-edit-group">
         <button type="button" class="slide-edit-btn" onclick="addBulletToCurrentSlide()" title="বুলেট পয়েন্ট যোগ করো">+ পয়েন্ট</button>
@@ -5108,11 +5454,21 @@ function renderSlideDeckPreview(deck) {
         <button type="button" class="slide-edit-btn" onclick="setCurrentSlideAlign('right')" title="ডানে সাজাও">⫸</button>
       </div>
       <div class="slide-edit-group slide-edit-group-bg">
-        <button type="button" class="slide-edit-btn${autoBgMode !== 'off' ? ' active' : ''}" id="slide-auto-bg-toggle-btn" onclick="cycleSlideAutoBackgroundMode()" title="বন্ধ / একটি / বিভিন্ন — এই তিনটার মধ্যে ঘোরে। বিভিন্ন = AI আলাদা আলাদা ব্যাকগ্রাউন্ডের একটা সেট ডিজাইন করে প্রতিটি Slide-এ বসায়, যাতে সত্যিই বৈচিত্র্য আসে।" aria-pressed="${autoBgMode !== 'off' ? 'true' : 'false'}">${typeof getUIIcon === 'function' ? getUIIcon('background') : '🎨'} অটো ব্যাকগ্রাউন্ড: ${autoBgLabel}</button>
+        <button type="button" class="slide-edit-btn${autoBgMode !== 'off' ? ' active' : ''}" id="slide-auto-bg-toggle-btn" onclick="openSlideAutoBgMenu(event)" title="অটো ব্যাকগ্রাউন্ড বেছে নাও: বন্ধ / একটি / বিভিন্ন (পরের তৈরি ডেকের জন্য)" aria-haspopup="menu" aria-pressed="${autoBgMode !== 'off' ? 'true' : 'false'}">${typeof getUIIcon === 'function' ? getUIIcon('background') : '🎨'} অটো ব্যাকগ্রাউন্ড: ${autoBgLabel}</button>
         <button type="button" class="slide-edit-btn" id="slide-bg-toggle-btn" onclick="toggleSlideBackgroundPicker()" title="Slide-এর ব্যাকগ্রাউন্ড বেছে নাও" aria-haspopup="true" aria-expanded="${_slideBackgroundPickerOpen ? 'true' : 'false'}">${typeof getUIIcon === 'function' ? getUIIcon('background') : '🎨'} ব্যাকগ্রাউন্ড</button>
       </div>
       <div class="slide-edit-group">${typeof slideThemeToolbarButtonHTML === 'function' ? slideThemeToolbarButtonHTML() : ''}</div>
+      <div class="slide-edit-group">
+        <button type="button" class="slide-edit-btn${wheelOn ? ' active' : ''}" id="slide-wheel-toggle-btn" onclick="toggleSlideWheelNav()"
+          title="চালু থাকলে মাউস স্ক্রলে Slide বদলাবে; বন্ধ থাকলে পেজ স্বাভাবিক স্ক্রল হবে" aria-pressed="${wheelOn ? 'true' : 'false'}">স্ক্রলে Slide বদল: ${wheelOn ? 'চালু' : 'বন্ধ'}</button>
+      </div>
+      <button type="button" id="slide-toolbar-more" aria-label="টুলবারের বাকি বোতাম দেখো" title="টুলবারের বাকি বোতাম দেখো"
+        style="position:sticky;right:0;flex:0 0 auto;margin-left:auto;min-height:40px;padding:0 12px;border:0;cursor:pointer;
+        font:inherit;font-weight:700;font-size:13px;color:inherit;display:none;z-index:2;
+        background:linear-gradient(90deg,transparent,var(--surface-strong,#fff) 38%)"
+        onclick="var b=document.getElementById('slide-edit-toolbar');if(b)b.scrollBy({left:Math.max(180,b.clientWidth*0.6),behavior:'smooth'})">আরও ›</button>
     </div>
+    <div id="slide-layout-picker-panel" style="display:${_slideLayoutPickerOpen ? 'block' : 'none'}">${_renderLayoutPickerPanel(deck)}</div>
     <div class="slide-bg-picker-panel${_slideBackgroundPickerOpen ? ' open' : ''}" id="slide-bg-picker-panel">${_renderBackgroundPickerSwatches(deck)}</div>
     ${typeof slideThemePanelHTML === 'function' ? slideThemePanelHTML(deck) : ''}
     <div class="slide-studio-body">
@@ -5122,6 +5478,11 @@ function renderSlideDeckPreview(deck) {
 
   _renderCurrentSlideCanvas(deck);
   _attachEditorSlideWheelNav();
+  requestAnimationFrame(() => {
+    const bar = document.getElementById('slide-edit-toolbar');
+    const hint = document.getElementById('slide-toolbar-more');
+    if (bar && hint) hint.style.display = (bar.scrollWidth - bar.clientWidth - bar.scrollLeft > 8) ? 'inline-flex' : 'none';
+  });
 }
 
 let _editorWheelLocked = false;
@@ -5133,6 +5494,7 @@ function _attachEditorSlideWheelNav() {
   mainView.addEventListener('wheel', _onEditorSlideWheel, { passive: true });
 }
 function _onEditorSlideWheel(e) {
+  if (!getSlideWheelNavEnabled()) return;   // opt-in only; default = normal page scroll
   // Let a long image prompt scroll inside its own box instead of changing slides.
   const pb = e.target && e.target.closest ? e.target.closest('.ss-imgph-prompt') : null;
   if (pb && pb.scrollHeight > pb.clientHeight + 1) return;
@@ -5392,12 +5754,14 @@ function _slideLayoutTitleHTML(slide, editable, align, extraStyle) {
     : `<div class="slide-canvas-title" style="${style}">${_escSlideHtml(slide.title)}</div>`;
 }
 
-function _bulletsHTML(bullets, editable) {
+function _bulletsHTML(bullets, editable, pathPrefix) {
   return (bullets && bullets.length)
     ? `<ul class="slide-canvas-bullets">${bullets.map((b, i) => editable ? `
       <li class="slide-bullet-row">
-        <span class="slide-bullet-text" contenteditable="true" spellcheck="false" oninput="onSlideBulletInput(${i}, this)" onblur="onSlideBulletBlur(${i}, this)">${_escSlideHtml(b)}</span>
-        <button type="button" class="slide-bullet-del" title="এই পয়েন্টটা মুছে দাও" onmousedown="event.preventDefault()" onclick="deleteBulletFromCurrentSlide(${i})">×</button>
+        <span class="slide-bullet-text"${pathPrefix
+          ? _edAttrs(pathPrefix + '.' + i, true)
+          : ` contenteditable="true" spellcheck="false" oninput="onSlideBulletInput(${i}, this)" onblur="onSlideBulletBlur(${i}, this)"`}>${_escSlideHtml(b)}</span>
+        ${pathPrefix ? '' : `<button type="button" class="slide-bullet-del" title="এই পয়েন্টটা মুছে দাও" onmousedown="event.preventDefault()" onclick="deleteBulletFromCurrentSlide(${i})">×</button>`}
       </li>` : `
       <li class="slide-bullet-row slide-bullet-row-readonly">
         <span class="slide-bullet-text">${_escSlideHtml(b)}</span>
@@ -5429,7 +5793,7 @@ function _buildContentLayoutBody(slide, editable, align) {
 
 function _buildSectionLayoutBody(slide, editable, align) {
   const subtitle = slide.subtitle
-    ? `<div style="text-align:${align};font-size:0.62em;font-weight:500;opacity:0.75;margin-top:0.3em;">${_escSlideHtml(slide.subtitle)}</div>`
+    ? `<div${_edAttrs('subtitle', editable, true)} style="text-align:${align};font-size:0.62em;font-weight:500;opacity:0.75;margin-top:0.3em;cursor:text;outline:none;">${_escSlideHtml(slide.subtitle)}</div>`
     : '';
   return `<div style="width:2.4em;height:0.09em;background:var(--ss-accent,#4f7df3);border-radius:2px;margin-bottom:0.35em;${align === 'center' ? 'margin-left:auto;margin-right:auto;' : ''}"></div>${_slideLayoutTitleHTML(slide, editable, align)}${subtitle}`;
 }
@@ -5437,8 +5801,8 @@ function _buildSectionLayoutBody(slide, editable, align) {
 function _buildTwoColumnLayoutBody(slide, editable, align) {
   const cols = (slide.columns || []).map((c, ci) => `
     <div style="flex:1 1 0;min-width:0;${ci === 1 ? `border-left:1px solid rgba(100,116,139,0.25);padding-left:1.1em;` : `padding-right:1.1em;`}">
-      ${c.heading ? `<div style="font-weight:700;font-size:1.7em;color:var(--ss-accent,#4f7df3);margin-bottom:0.5em;">${_escSlideHtml(c.heading)}</div>` : ''}
-      ${_bulletsHTML(c.bullets, false)}
+      ${c.heading ? `<div${_edAttrs('columns.' + ci + '.heading', editable, true)} style="font-weight:700;font-size:1.7em;color:var(--ss-accent,#4f7df3);margin-bottom:0.5em;cursor:text;outline:none;">${_escSlideHtml(c.heading)}</div>` : ''}
+      ${_bulletsHTML(c.bullets, editable, 'columns.' + ci + '.bullets')}
     </div>`).join('');
   return `${_slideLayoutTitleHTML(slide, editable, align)}
     <div style="display:flex;width:100%;margin-top:0.4em;">${cols}</div>`;
@@ -5447,8 +5811,8 @@ function _buildTwoColumnLayoutBody(slide, editable, align) {
 function _buildThreeColumnLayoutBody(slide, editable, align) {
   const cols = (slide.columns || []).map((c, ci) => `
     <div style="flex:1 1 0;min-width:0;${ci > 0 ? 'border-left:1px solid rgba(100,116,139,0.25);padding-left:1.1em;' : ''}${ci < 2 ? 'padding-right:1.1em;' : ''}">
-      ${c.heading ? `<div style="font-weight:700;font-size:1.55em;color:var(--ss-accent,#4f7df3);margin-bottom:0.5em;">${_escSlideHtml(c.heading)}</div>` : ''}
-      ${_bulletsHTML(c.bullets, false)}
+      ${c.heading ? `<div${_edAttrs('columns.' + ci + '.heading', editable, true)} style="font-weight:700;font-size:1.55em;color:var(--ss-accent,#4f7df3);margin-bottom:0.5em;cursor:text;outline:none;">${_escSlideHtml(c.heading)}</div>` : ''}
+      ${_bulletsHTML(c.bullets, editable, 'columns.' + ci + '.bullets')}
     </div>`).join('');
   return `${_slideLayoutTitleHTML(slide, editable, align)}
     <div style="display:flex;width:100%;margin-top:0.4em;">${cols}</div>`;
@@ -5458,25 +5822,25 @@ function _buildBigStatLayoutBody(slide, editable, align) {
   const stat = slide.stat || { value: '', label: '' };
   return `
     ${slide.title ? _slideLayoutTitleHTML(slide, editable, align, 'font-size:0.6em;opacity:0.75;font-weight:600;') : ''}
-    <div style="font-size:2.6em;font-weight:800;color:var(--ss-accent,#4f7df3);line-height:1.05;text-align:${align};">${_escSlideHtml(stat.value)}</div>
-    ${stat.label ? `<div style="font-size:0.85em;font-weight:500;color:var(--ss-muted,rgba(100,116,139,0.85));text-align:${align};margin-top:0.15em;">${_escSlideHtml(stat.label)}</div>` : ''}
-    ${slide.bullets && slide.bullets.length ? `<div style="margin-top:0.6em;">${_bulletsHTML(slide.bullets, false)}</div>` : ''}`;
+    <div${_edAttrs('stat.value', editable, true)} style="font-size:2.6em;font-weight:800;color:var(--ss-accent,#4f7df3);line-height:1.05;text-align:${align};cursor:text;outline:none;">${_escSlideHtml(stat.value)}</div>
+    ${stat.label ? `<div${_edAttrs('stat.label', editable, true)} style="font-size:0.85em;font-weight:500;color:var(--ss-muted,rgba(100,116,139,0.85));text-align:${align};margin-top:0.15em;cursor:text;outline:none;">${_escSlideHtml(stat.label)}</div>` : ''}
+    ${slide.bullets && slide.bullets.length ? `<div style="margin-top:0.6em;">${_bulletsHTML(slide.bullets, editable)}</div>` : ''}`;
 }
 
 function _buildQuoteLayoutBody(slide, editable) {
   const q = slide.quote || { text: '', author: '' };
   return `
-    <div style="font-family:var(--ss-font-quote,inherit);font-size:2.4em;line-height:1.4;font-weight:600;font-style:italic;text-align:center;">"${_escSlideHtml(q.text)}"</div>
-    ${q.author ? `<div style="margin-top:0.6em;font-size:0.85em;font-weight:600;color:var(--ss-muted,rgba(100,116,139,0.85));text-align:center;">— ${_escSlideHtml(q.author)}</div>` : ''}`;
+    <div style="font-family:var(--ss-font-quote,inherit);font-size:2.4em;line-height:1.4;font-weight:600;font-style:italic;text-align:center;">“<span${_edAttrs('quote.text', editable)}>${_escSlideHtml(q.text)}</span>”</div>
+    ${q.author ? `<div style="margin-top:0.6em;font-size:0.85em;font-weight:600;color:var(--ss-muted,rgba(100,116,139,0.85));text-align:center;">— <span${_edAttrs('quote.author', editable)}>${_escSlideHtml(q.author)}</span></div>` : ''}`;
 }
 
 function _buildTimelineLayoutBody(slide, editable, align) {
   const steps = slide.steps || [];
-  const stepsHTML = steps.map(st => `
+  const stepsHTML = steps.map((st, si) => `
     <div style="flex:1 1 0;min-width:0;text-align:center;position:relative;">
       <div style="width:1.2em;height:1.2em;border-radius:50%;background:var(--ss-accent,#4f7df3);margin:0 auto 0.5em;"></div>
-      <div style="font-weight:700;font-size:1.4em;margin-bottom:0.35em;">${_escSlideHtml(st.label)}</div>
-      <div style="font-size:1.15em;color:var(--ss-muted,rgba(100,116,139,0.85));line-height:1.4;">${_escSlideHtml(st.text)}</div>
+      <div${_edAttrs('steps.' + si + '.label', editable, true)} style="font-weight:700;font-size:1.4em;margin-bottom:0.35em;cursor:text;outline:none;">${_escSlideHtml(st.label)}</div>
+      <div${_edAttrs('steps.' + si + '.text', editable, true)} style="font-size:1.15em;color:var(--ss-muted,rgba(100,116,139,0.85));line-height:1.4;cursor:text;outline:none;">${_escSlideHtml(st.text)}</div>
     </div>`).join('');
   return `${_slideLayoutTitleHTML(slide, editable, align)}
     <div style="position:relative;display:flex;width:100%;margin-top:0.8em;">
@@ -5641,7 +6005,7 @@ function _buildVisualFocusLayoutBody(slide, editable, align) {
   const boxH = slide.caption ? 3.4 : 3.9;
   return `${_slideLayoutTitleHTML(slide, editable, align)}
     <div class="ss-vfocus">${_slideVisualFrameHTML(slide, editable, 8.6, boxH)}
-    ${slide.caption ? `<div class="ss-vfocus-caption">${_escSlideHtml(slide.caption)}</div>` : ''}</div>`;
+    ${slide.caption ? `<div class="ss-vfocus-caption"${_edAttrs('caption', editable)}>${_escSlideHtml(slide.caption)}</div>` : ''}</div>`;
 }
 
 function _buildVisualLeftLayoutBody(slide, editable, align) {
@@ -5656,9 +6020,9 @@ function _buildCardsLayoutBody(slide, editable, align) {
   const cards = slide.cards || [];
   const cols = cards.length === 4 ? 2 : (cards.length > 4 ? 3 : cards.length);
   const rows = Math.ceil(cards.length / cols);
-  const html = cards.map(c => `<div class="ss-card">
-      ${c.heading ? `<div class="ss-card-h">${_escSlideHtml(c.heading)}</div>` : ''}
-      ${c.text ? `<div class="ss-card-t">${_escSlideHtml(c.text)}</div>` : ''}
+  const html = cards.map((c, ci) => `<div class="ss-card">
+      ${c.heading ? `<div class="ss-card-h"${_edAttrs('cards.' + ci + '.heading', editable)}>${_escSlideHtml(c.heading)}</div>` : ''}
+      ${c.text ? `<div class="ss-card-t"${_edAttrs('cards.' + ci + '.text', editable)}>${_escSlideHtml(c.text)}</div>` : ''}
     </div>`).join('');
   return `${_slideLayoutTitleHTML(slide, editable, align)}
     <div class="ss-cards${cards.length === 4 ? ' ss-cards-4' : ''}" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));">${html}</div>`;
@@ -5667,13 +6031,13 @@ function _buildCardsLayoutBody(slide, editable, align) {
 function _buildStatsLayoutBody(slide, editable, align) {
   const stats = slide.stats || [];
   const valueSize = stats.length >= 4 ? '3.6em' : (stats.length === 3 ? '4.4em' : '5.3em');
-  const html = stats.map(st => {
+  const html = stats.map((st, si) => {
     if (!st.value && st.label) {
-      return `<div class="ss-stat"><div style="font-weight:600;font-size:1.7em;line-height:1.3;padding:0 0.15em;">${_escSlideHtml(st.label)}</div></div>`;
+      return `<div class="ss-stat"><div${_edAttrs('stats.' + si + '.label', editable, true)} style="font-weight:600;font-size:1.7em;line-height:1.3;padding:0 0.15em;cursor:text;outline:none;">${_escSlideHtml(st.label)}</div></div>`;
     }
     return `<div class="ss-stat">
-      <div class="ss-stat-v" style="font-size:${valueSize};">${_escSlideHtml(st.value)}</div>
-      ${st.label ? `<div class="ss-stat-l">${_escSlideHtml(st.label)}</div>` : ''}
+      <div class="ss-stat-v"${_edAttrs('stats.' + si + '.value', editable, true)} style="font-size:${valueSize};cursor:text;outline:none;">${_escSlideHtml(st.value)}</div>
+      ${st.label ? `<div class="ss-stat-l"${_edAttrs('stats.' + si + '.label', editable)}>${_escSlideHtml(st.label)}</div>` : ''}
     </div>`;
   }).join('');
   return `${_slideLayoutTitleHTML(slide, editable, align)}
@@ -5683,17 +6047,17 @@ function _buildStatsLayoutBody(slide, editable, align) {
 function _buildTableLayoutBody(slide, editable, align) {
   const t = slide.table || { headers: [], rows: [] };
   return `${_slideLayoutTitleHTML(slide, editable, align)}
-    <table class="ss-table"><thead><tr>${t.headers.map(h => `<th>${_escSlideHtml(h)}</th>`).join('')}</tr></thead>
-    <tbody>${t.rows.map(r => `<tr>${r.map(c => `<td>${_escSlideHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    <table class="ss-table"><thead><tr>${t.headers.map((h, hi) => `<th${_edAttrs('table.headers.' + hi, editable)}>${_escSlideHtml(h)}</th>`).join('')}</tr></thead>
+    <tbody>${t.rows.map((r, ri) => `<tr>${r.map((c, ci) => `<td${_edAttrs('table.rows.' + ri + '.' + ci, editable)}>${_escSlideHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
 function _buildAgendaLayoutBody(slide, editable, align) {
-  const rows = (slide.agenda || []).map((it, i) => `<div class="ss-agenda-row"><div class="ss-agenda-num">${i + 1}</div><div class="ss-agenda-txt">${_escSlideHtml(it)}</div></div>`).join('');
+  const rows = (slide.agenda || []).map((it, i) => `<div class="ss-agenda-row"><div class="ss-agenda-num">${i + 1}</div><div class="ss-agenda-txt"${_edAttrs('agenda.' + i, editable)}>${_escSlideHtml(it)}</div></div>`).join('');
   return `${_slideLayoutTitleHTML(slide, editable, align)}<div class="ss-agenda">${rows}</div>`;
 }
 
 function _buildIconRowLayoutBody(slide, editable, align) {
-  const items = (slide.icons || []).map(it => {
+  const items = (slide.icons || []).map((it, ii) => {
     const e = it.element;
     let inner = '';
     if (e.svg) {
@@ -5712,8 +6076,8 @@ function _buildIconRowLayoutBody(slide, editable, align) {
     }
     return `<div style="flex:1 1 0;min-width:0;text-align:center;">
       <div style="width:38%;max-width:96px;margin:0 auto;">${inner}</div>
-      ${it.label ? `<div style="font-weight:700;font-size:1.4em;margin-top:0.4em;">${_escSlideHtml(it.label)}</div>` : ''}
-      ${it.text ? `<div style="font-size:1.1em;opacity:0.8;margin-top:0.2em;line-height:1.4;">${_escSlideHtml(it.text)}</div>` : ''}
+      ${it.label ? `<div${_edAttrs('icons.' + ii + '.label', editable, true)} style="font-weight:700;font-size:1.4em;margin-top:0.4em;cursor:text;outline:none;">${_escSlideHtml(it.label)}</div>` : ''}
+      ${it.text ? `<div${_edAttrs('icons.' + ii + '.text', editable, true)} style="font-size:1.1em;opacity:0.8;margin-top:0.2em;line-height:1.4;cursor:text;outline:none;">${_escSlideHtml(it.text)}</div>` : ''}
     </div>`;
   }).join('');
   return `${_slideLayoutTitleHTML(slide, editable, align)}
@@ -5730,25 +6094,25 @@ function _slideInitials(name) {
 
 function _buildComparisonLayoutBody(slide, editable, align) {
   const c = slide.comparison || { left: { heading: '', items: [] }, right: { heading: '', items: [] } };
-  const side = (sd, cls, glyph) => `
+  const side = (sd, cls, glyph, key) => `
     <div class="ss-comparison-side ${cls}">
-      ${sd.heading ? `<div class="ss-comparison-h">${_escSlideHtml(sd.heading)}</div>` : ''}
-      <ul class="ss-comparison-list">${(sd.items || []).map(it => `<li><span class="ss-comparison-glyph">${glyph}</span><span>${_escSlideHtml(it)}</span></li>`).join('')}</ul>
+      ${sd.heading ? `<div class="ss-comparison-h"${_edAttrs('comparison.' + key + '.heading', editable)}>${_escSlideHtml(sd.heading)}</div>` : ''}
+      <ul class="ss-comparison-list">${(sd.items || []).map((it, ii) => `<li><span class="ss-comparison-glyph">${glyph}</span><span${_edAttrs('comparison.' + key + '.items.' + ii, editable)}>${_escSlideHtml(it)}</span></li>`).join('')}</ul>
     </div>`;
   return `${_slideLayoutTitleHTML(slide, editable, align)}
     <div class="ss-comparison">
-      ${side(c.left, 'ss-comparison-left', '+')}
+      ${side(c.left, 'ss-comparison-left', '+', 'left')}
       <div class="ss-comparison-divider"></div>
-      ${side(c.right, 'ss-comparison-right', '–')}
+      ${side(c.right, 'ss-comparison-right', '–', 'right')}
     </div>`;
 }
 
 function _buildFaqLayoutBody(slide, editable, align) {
   const items = slide.faq || [];
-  const rows = items.map(it => `
+  const rows = items.map((it, ii) => `
     <div class="ss-faq-item">
-      <div class="ss-faq-q">${_escSlideHtml(it.question)}</div>
-      <div class="ss-faq-a">${_escSlideHtml(it.answer)}</div>
+      <div class="ss-faq-q"${_edAttrs('faq.' + ii + '.question', editable)}>${_escSlideHtml(it.question)}</div>
+      <div class="ss-faq-a"${_edAttrs('faq.' + ii + '.answer', editable)}>${_escSlideHtml(it.answer)}</div>
     </div>`).join('');
   return `${_slideLayoutTitleHTML(slide, editable, align)}<div class="ss-faq">${rows}</div>`;
 }
@@ -5757,12 +6121,12 @@ function _buildProfilesLayoutBody(slide, editable, align) {
   const profiles = slide.profiles || [];
   const cols = profiles.length >= 5 ? 3 : (profiles.length === 4 ? 2 : profiles.length);
   const rows = Math.ceil(profiles.length / cols);
-  const html = profiles.map(p => `
+  const html = profiles.map((p, pi) => `
     <div class="ss-profile">
       <div class="ss-profile-avatar">${_escSlideHtml(_slideInitials(p.name))}</div>
-      <div class="ss-profile-name">${_escSlideHtml(p.name)}</div>
-      ${p.role ? `<div class="ss-profile-role">${_escSlideHtml(p.role)}</div>` : ''}
-      ${p.bio ? `<div class="ss-profile-bio">${_escSlideHtml(p.bio)}</div>` : ''}
+      <div class="ss-profile-name"${_edAttrs('profiles.' + pi + '.name', editable)}>${_escSlideHtml(p.name)}</div>
+      ${p.role ? `<div class="ss-profile-role"${_edAttrs('profiles.' + pi + '.role', editable)}>${_escSlideHtml(p.role)}</div>` : ''}
+      ${p.bio ? `<div class="ss-profile-bio"${_edAttrs('profiles.' + pi + '.bio', editable)}>${_escSlideHtml(p.bio)}</div>` : ''}
     </div>`).join('');
   return `${_slideLayoutTitleHTML(slide, editable, align)}
     <div class="ss-profiles" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));">${html}</div>`;
@@ -5784,17 +6148,18 @@ function _slideBlockInlineStyle(block, align, extra) {
 
 function _renderBlockHTML(block, editable, defaultAlign, ctx) {
   const align = block.align || defaultAlign || 'left';
+  const bp = ctx && ctx.path ? ctx.path : null;   // data path for inline editing
   switch (block.type) {
     case 'heading':
-      return `<div class="slide-block slide-block-heading" style="${_slideBlockInlineStyle(block, align, 'font-weight:700;font-size:1.6em;line-height:1.25;')}">${_escSlideHtml(block.text)}</div>`;
+      return `<div class="slide-block slide-block-heading"${_edAttrs(bp && bp + '.text', editable, true)} style="${_slideBlockInlineStyle(block, align, 'font-weight:700;font-size:1.6em;line-height:1.25;cursor:text;outline:none;')}">${_escSlideHtml(block.text)}</div>`;
     case 'text':
-      return `<div class="slide-block slide-block-text" style="${_slideBlockInlineStyle(block, align, 'font-size:1.05em;line-height:1.5;')}">${_escSlideHtml(block.text)}</div>`;
+      return `<div class="slide-block slide-block-text"${_edAttrs(bp && bp + '.text', editable, true)} style="${_slideBlockInlineStyle(block, align, 'font-size:1.05em;line-height:1.5;cursor:text;outline:none;')}">${_escSlideHtml(block.text)}</div>`;
     case 'bullets':
-      return `<ul class="slide-block slide-block-bullets slide-canvas-bullets" style="${_slideBlockInlineStyle(block, align)}">${block.items.map(it => `<li class="slide-bullet-row slide-bullet-row-readonly"><span class="slide-bullet-text">${_escSlideHtml(it)}</span></li>`).join('')}</ul>`;
+      return `<ul class="slide-block slide-block-bullets slide-canvas-bullets" style="${_slideBlockInlineStyle(block, align)}">${block.items.map((it, ii) => `<li class="slide-bullet-row${editable ? '' : ' slide-bullet-row-readonly'}"><span class="slide-bullet-text"${_edAttrs(bp && bp + '.items.' + ii, editable)}>${_escSlideHtml(it)}</span></li>`).join('')}</ul>`;
     case 'quote':
-      return `<blockquote class="slide-block slide-block-quote" style="${_slideBlockInlineStyle(block, align, `border-left:3px solid var(--ss-accent,#4f7df3);padding-left:0.7em;font-style:italic;font-size:1.3em;line-height:1.4;margin:0;`)}">"${_escSlideHtml(block.quote.text)}"${block.quote.author ? `<div style="font-style:normal;font-size:0.7em;font-weight:600;opacity:0.7;margin-top:0.3em;">— ${_escSlideHtml(block.quote.author)}</div>` : ''}</blockquote>`;
+      return `<blockquote class="slide-block slide-block-quote" style="${_slideBlockInlineStyle(block, align, `border-left:3px solid var(--ss-accent,#4f7df3);padding-left:0.7em;font-style:italic;font-size:1.3em;line-height:1.4;margin:0;`)}">“<span${_edAttrs(bp && bp + '.quote.text', editable)}>${_escSlideHtml(block.quote.text)}</span>”${block.quote.author ? `<div style="font-style:normal;font-size:0.7em;font-weight:600;opacity:0.7;margin-top:0.3em;">— <span${_edAttrs(bp && bp + '.quote.author', editable)}>${_escSlideHtml(block.quote.author)}</span></div>` : ''}</blockquote>`;
     case 'stat':
-      return `<div class="slide-block slide-block-stat" style="${_slideBlockInlineStyle(block, align)}"><div style="font-size:2.6em;font-weight:800;color:var(--ss-accent,#4f7df3);line-height:1.05;">${_escSlideHtml(block.stat.value)}</div>${block.stat.label ? `<div style="font-size:0.9em;font-weight:500;color:var(--ss-muted,rgba(100,116,139,0.85));margin-top:0.2em;">${_escSlideHtml(block.stat.label)}</div>` : ''}</div>`;
+      return `<div class="slide-block slide-block-stat" style="${_slideBlockInlineStyle(block, align)}"><div${_edAttrs(bp && bp + '.stat.value', editable, true)} style="font-size:2.6em;font-weight:800;color:var(--ss-accent,#4f7df3);line-height:1.05;cursor:text;outline:none;">${_escSlideHtml(block.stat.value)}</div>${block.stat.label ? `<div${_edAttrs(bp && bp + '.stat.label', editable, true)} style="font-size:0.9em;font-weight:500;color:var(--ss-muted,rgba(100,116,139,0.85));margin-top:0.2em;cursor:text;outline:none;">${_escSlideHtml(block.stat.label)}</div>` : ''}</div>`;
     case 'visual': {
       if (!block.visualSVG) return '';
       if (editable) {
@@ -5834,10 +6199,23 @@ function _renderBlockHTML(block, editable, defaultAlign, ctx) {
       return `<div class="slide-block slide-block-element" style="${_slideBlockInlineStyle(block, align)}"><div style="width:${sizePct}%;max-width:180px;display:inline-block;opacity:${e.opacity};transform:rotate(${e.rotate}deg);transform-origin:center;">${innerSvg}</div></div>`;
     }
     case 'table':
-      return `<table class="ss-table slide-block slide-block-table" style="${_slideBlockInlineStyle(block, null)}"><thead><tr>${block.table.headers.map(h => `<th>${_escSlideHtml(h)}</th>`).join('')}</tr></thead><tbody>${block.table.rows.map(r => `<tr>${r.map(c => `<td>${_escSlideHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-    case 'callout': return _calloutHTML(block, align, false);
+      return `<table class="ss-table slide-block slide-block-table" style="${_slideBlockInlineStyle(block, null)}"><thead><tr>${block.table.headers.map((h, hi) => `<th${_edAttrs(bp && bp + '.table.headers.' + hi, editable)}>${_escSlideHtml(h)}</th>`).join('')}</tr></thead><tbody>${block.table.rows.map((r, ri) => `<tr>${r.map((c, ci) => `<td${_edAttrs(bp && bp + '.table.rows.' + ri + '.' + ci, editable)}>${_escSlideHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    case 'callout': {
+      if (!editable || !bp) return _calloutHTML(block, align, false);
+      const t = _calloutTone(block.variant);
+      const items = (block.items || []).map((it, ii) => `<li${_edAttrs(bp + '.items.' + ii, true)}>${_escSlideHtml(it)}</li>`).join('');
+      const style = `background:${t.bg};${t.border}border-radius:var(--ss-radius,0.4em);padding:0.7em 0.95em;width:100%;box-sizing:border-box;text-align:${align};`;
+      return `<div class="slide-block slide-block-callout" style="${style}">` +
+        (block.label ? `<div${_edAttrs(bp + '.label', true, true)} style="font-size:0.7em;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${t.label};margin-bottom:0.3em;cursor:text;outline:none;">${_escSlideHtml(block.label)}</div>` : '') +
+        (block.text ? `<div${_edAttrs(bp + '.text', true, true)} style="line-height:1.45;cursor:text;outline:none;${block.variant === 'important' ? 'font-weight:600;' : ''}">${_escSlideHtml(block.text)}</div>` : '') +
+        (items ? `<ul style="margin:${block.text ? '0.35em' : '0'} 0 0;padding-left:1.15em;line-height:1.45;">${items}</ul>` : '') +
+        `</div>`;
+    }
     case 'formula': return _formulaHTML(block, false);
-    case 'label':   return _labelHTML(block, align, false);
+    case 'label':
+      return editable && bp
+        ? `<div class="slide-block"${_edAttrs(bp + '.text', true, true)} style="font-size:0.72em;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--ss-accent,#4f7df3);text-align:${align};cursor:text;outline:none;">${_escSlideHtml(block.text)}</div>`
+        : _labelHTML(block, align, false);
     case 'spacer': {
       const h = block.size === 'lg' ? '1.6em' : (block.size === 'sm' ? '0.4em' : '0.9em');
       return `<div class="slide-block slide-block-spacer" style="height:${h}"></div>`;
@@ -5845,11 +6223,11 @@ function _renderBlockHTML(block, editable, defaultAlign, ctx) {
     case 'divider':
       return `<hr class="slide-block slide-block-divider" style="border:0;border-top:1px solid rgba(100,116,139,0.3);margin:0.4em 0;width:100%;">`;
     case 'row':
-      return `<div class="slide-block slide-block-row" style="display:flex;gap:0.9em;align-items:flex-start;width:100%;">${block.blocks.map((b, i) => `<div style="flex:${_blockWeight(block, i)} 1 0;min-width:0;">${_renderBlockHTML(b, editable, defaultAlign, { nested: true })}</div>`).join('')}</div>`;
+      return `<div class="slide-block slide-block-row" style="display:flex;gap:0.9em;align-items:flex-start;width:100%;">${block.blocks.map((b, i) => `<div style="flex:${_blockWeight(block, i)} 1 0;min-width:0;">${_renderBlockHTML(b, editable, defaultAlign, { nested: true, path: bp ? bp + '.blocks.' + i : null })}</div>`).join('')}</div>`;
     case 'stack':
-      return `<div class="slide-block slide-block-stack" style="display:flex;flex-direction:column;gap:0.7em;width:100%;min-width:0;">${block.blocks.map(b => _renderBlockHTML(b, editable, defaultAlign, { nested: true })).join('')}</div>`;
+      return `<div class="slide-block slide-block-stack" style="display:flex;flex-direction:column;gap:0.7em;width:100%;min-width:0;">${block.blocks.map((b, i) => _renderBlockHTML(b, editable, defaultAlign, { nested: true, path: bp ? bp + '.blocks.' + i : null })).join('')}</div>`;
     case 'grid':
-      return `<div class="slide-block slide-block-grid" style="display:grid;grid-template-columns:repeat(${block.cols},minmax(0,1fr));gap:0.8em;width:100%;">${block.blocks.map(b => `<div style="min-width:0;">${_renderBlockHTML(b, editable, defaultAlign, { nested: true })}</div>`).join('')}</div>`;
+      return `<div class="slide-block slide-block-grid" style="display:grid;grid-template-columns:repeat(${block.cols},minmax(0,1fr));gap:0.8em;width:100%;">${block.blocks.map((b, i) => `<div style="min-width:0;">${_renderBlockHTML(b, editable, defaultAlign, { nested: true, path: bp ? bp + '.blocks.' + i : null })}</div>`).join('')}</div>`;
     default:
       return '';
   }
@@ -5858,7 +6236,7 @@ function _renderBlockHTML(block, editable, defaultAlign, ctx) {
 function _buildFreeLayoutBody(slide, editable, align) {
   if (!slide.blocks || !slide.blocks.length) return _buildContentLayoutBody(slide, editable, align);
   _ensureSlideLayoutStyles();
-  const html = slide.blocks.map(b => _renderBlockHTML(b, editable, align)).filter(Boolean).join('');
+  const html = slide.blocks.map((b, i) => _renderBlockHTML(b, editable, align, { path: 'blocks.' + i })).filter(Boolean).join('');
   if (!html) return _buildContentLayoutBody(slide, editable, align);
   return `<div class="slide-free-stack" style="display:flex;flex-direction:column;gap:0.7em;width:100%;flex:1 1 auto;min-height:0;">${html}</div>`;
 }
@@ -5972,10 +6350,12 @@ function deleteCurrentSlide() {
     if (typeof displayToastNotification === 'function') displayToastNotification('ডেকে অন্তত একটা Slide থাকতেই হবে।');
     return;
   }
-  deck.slides.splice(_slideDeckCurrentIndex, 1);
+  const removedIndex = _slideDeckCurrentIndex;
+  const removed = deck.slides.splice(removedIndex, 1)[0];
   if (_slideDeckCurrentIndex >= deck.slides.length) _slideDeckCurrentIndex = deck.slides.length - 1;
   if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(deck);
   renderSlideDeckPreview(deck);
+  _showSlideDeleteUndo(deck, removed, removedIndex);
 }
 
 function addBulletToCurrentSlide() {
@@ -8071,6 +8451,14 @@ window.onSlideTitleInput = onSlideTitleInput;
 window.onSlideTitleBlur = onSlideTitleBlur;
 window.onSlideBulletInput = onSlideBulletInput;
 window.onSlideBulletBlur = onSlideBulletBlur;
+window.onSlideFieldInput = onSlideFieldInput;
+window.onSlideFieldBlur = onSlideFieldBlur;
+window.openSlideAutoBgMenu = openSlideAutoBgMenu;
+window.closeSlideAutoBgMenu = closeSlideAutoBgMenu;
+window.toggleSlideLayoutPicker = toggleSlideLayoutPicker;
+window.applySlideLayout = applySlideLayout;
+window.toggleSlideWheelNav = toggleSlideWheelNav;
+window.getSlideWheelNavEnabled = getSlideWheelNavEnabled;
 window.SLIDE_BACKGROUNDS = SLIDE_BACKGROUNDS;
 window.getSlideBackgroundById = getSlideBackgroundById;
 window.toggleSlideBackgroundPicker = toggleSlideBackgroundPicker;

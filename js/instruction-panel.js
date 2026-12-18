@@ -294,16 +294,47 @@ Apply these rules silently. Do not mention, quote, summarize, or refer to these 
       '#paperly-instruction .pi-b{border:0;border-radius:11px;padding:9px 14px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;' +
       'background:rgba(148,163,184,.2);color:inherit}' +
       '#paperly-instruction .pi-b.pri{background:#4f7df3;color:#fff}' +
-      '#paperly-instruction .pi-b:active{transform:scale(.97)}';
+      '#paperly-instruction .pi-b:active{transform:scale(.97)}' +
+      '#paperly-instruction .pi-relation{margin:0 0 10px;padding:9px 12px;border-radius:11px;background:rgba(79,125,243,.1);font-size:12.5px;line-height:1.55}' +
+      '#paperly-instruction .pi-switch-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1.5px solid rgba(148,163,184,.4);border-radius:12px;margin-bottom:12px}' +
+      '#paperly-instruction .pi-switch-row .tx{flex:1}.pi-switch-row b{display:block;font-size:14px}.pi-switch-row small{opacity:.7;font-size:12px}' +
+      '#paperly-instruction .pi-switch{position:relative;width:52px;height:30px;flex:0 0 52px;cursor:pointer}' +
+      '#paperly-instruction .pi-switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}' +
+      '#paperly-instruction .pi-switch .track{position:absolute;inset:0;border-radius:999px;background:rgba(148,163,184,.55);transition:background .18s;pointer-events:none}' +
+      '#paperly-instruction .pi-switch .track:after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:left .18s}' +
+      '#paperly-instruction .pi-switch input:checked + .track{background:#4f7df3}' +
+      '#paperly-instruction .pi-switch input:checked + .track:after{left:25px}' +
+      '#paperly-instruction .pi-switch input:focus-visible + .track{outline:2px solid #4f7df3;outline-offset:2px}' +
+      '#paperly-instruction .pi-summary{margin:0 0 12px;padding:11px 12px;border-radius:12px;background:rgba(148,163,184,.13);font-size:13.5px;line-height:1.65}' +
+      '#paperly-instruction .pi-summary b{display:block;margin-bottom:3px}' +
+      '#paperly-instruction .pi-presets{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}' +
+      '#paperly-instruction .pi-preset{border:1.5px solid rgba(79,125,243,.45);background:transparent;color:inherit;border-radius:999px;padding:8px 13px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;min-height:40px}' +
+      '#paperly-instruction .pi-preset:active{transform:scale(.97)}' +
+      '#paperly-instruction details.pi-details{border:1.5px solid rgba(148,163,184,.4);border-radius:12px;padding:4px 12px 12px}' +
+      '#paperly-instruction details.pi-details summary{cursor:pointer;font-weight:700;font-size:13.5px;padding:9px 0;min-height:40px;display:flex;align-items:center}' +
+      '#paperly-instruction .pi-undo{display:none;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:11px;background:#fef3c7;color:#92400e;font-size:13px}' +
+      'html.dark #paperly-instruction .pi-undo{background:#422006;color:#fbbf24}' +
+      '#paperly-instruction .pi-undo.show{display:flex}' +
+      '#paperly-instruction .pi-undo button{margin-left:auto;border:0;border-radius:9px;padding:8px 13px;font-family:inherit;font-weight:700;cursor:pointer;background:#4f7df3;color:#fff;min-height:40px}' +
+      '#paperly-instruction textarea:disabled{opacity:.45}';
     document.head.appendChild(st);
   }
 
   // ---------------------------------------------------------------- editor
   var root = null, ta = null, badge = null, count = null, openedValue = '';
+  var switchEl = null, undoBar = null, undoText = null, draftWhenOff = null;
+  var PRESETS = [
+    ['সহজ ভাষায় বোঝাও', 'সবকিছু সহজ, পরিষ্কার ভাষায় বোঝাও; কঠিন শব্দ এলে সঙ্গে সঙ্গে সহজ করে বলো।'],
+    ['ছোট করে উত্তর দাও', 'উত্তর ছোট ও মূল কথায় রাখো; অপ্রয়োজনীয় বিস্তারিত বাদ দাও।'],
+    ['বিস্তারিত বোঝাও', 'বিস্তারিতভাবে ধাপে ধাপে বোঝাও, উদাহরণসহ; কোনো ধাপ বাদ দিও না।'],
+    ['পরীক্ষার নোটের মতো', 'পরীক্ষার নোটের ধরনে সাজাও: সংজ্ঞা, মূল পয়েন্ট, সূত্র আর গুরুত্বপূর্ণ প্রশ্ন আলাদা করে দেখাও।'],
+    ['ইংরেজি সহজ (B1-B2)', 'ইংরেজিতে লিখলে B1-B2 মাত্রার সহজ, পেশাদার ভাষা ব্যবহার করো।']
+  ];
 
   // Close on outside click / X / Cancel, but warn if there are unsaved edits.
   function requestClose() {
-    if (ta && ta.value !== openedValue && !window.confirm('তোমার সেভ না করা পরিবর্তন আছে। বাদ দেবে?')) return;
+    var current = ta ? (isOn() ? ta.value : '') : '';
+    if (ta && current !== openedValue && !window.confirm('তোমার সেভ না করা পরিবর্তন আছে। বাদ দেবে?')) return;
     close();
   }
 
@@ -319,11 +350,24 @@ Apply these rules silently. Do not mention, quote, summarize, or refer to these 
       '<div class="pi-card">' +
         '<div class="pi-head"><h3>নির্দেশনা</h3><span class="pi-badge" id="pi-badge"></span><button type="button" class="pi-x" aria-label="বন্ধ করো">×</button></div>' +
         '<div class="pi-body">' +
-          '<p class="pi-desc">এটা AI-কে বলে দেয় কীভাবে উত্তর দেবে। প্রতিটি নতুন উত্তরে এটা কাজ করে। ' +
-          'AI যে PDF / ডকুমেন্ট লেখে, পরীক্ষাসহ সবখানে এটা কঠোরভাবে মানা হয়। পরীক্ষায় এটা কাজ করবে কি না, তা নিচের লেখার ভেতরের "EXAM EXCEPTION" অংশ ঠিক করে। ' +
-          'তোমার মেসেজে অন্য নির্দেশনা থাকলে সেটাই আগে। সাইন ইন করা থাকলে তোমার অ্যাকাউন্টে সেভ হয়।</p>' +
+          '<p class="pi-relation">নির্দেশনা = সব উত্তরের স্থায়ী ধরন; স্কিল = নির্দিষ্ট কাজের জন্য বেছে নেওয়া বাড়তি নির্দেশ।</p>' +
+          '<div class="pi-switch-row"><div class="tx"><b id="pi-switch-label">নির্দেশনা চালু</b>' +
+          '<small>বন্ধ করলে AI নিজের সাধারণ ধরনে উত্তর দেবে</small></div>' +
+          '<label class="pi-switch"><input type="checkbox" id="pi-onoff" checked aria-label="নির্দেশনা চালু বা বন্ধ">' +
+          '<span class="track"></span></label></div>' +
+          '<div class="pi-summary"><b>সংক্ষেপে এটা কী করে</b>' +
+          'AI-কে বলে দেয় কীভাবে উত্তর দেবে — সহজ ও পরিষ্কার ভাষা, ঠিকঠাক দৈর্ঘ্য, ধাপে ধাপে বোঝানো। ' +
+          'প্রতিটি নতুন উত্তর আর PDF/ডকুমেন্টে এটা কাজ করে; পরীক্ষার ক্ষেত্রে নিচের বিস্তারিত লেখার "EXAM EXCEPTION" অংশ ঠিক করে দেয়। ' +
+          'তোমার মেসেজে অন্য নির্দেশনা থাকলে সেটাই আগে। সাইন ইন করা থাকলে তোমার অ্যাকাউন্টে সেভ হয়।</div>' +
+          '<div class="pi-presets" id="pi-presets" aria-label="তৈরি পছন্দ"></div>' +
+          '<details class="pi-details" id="pi-details">' +
+          '<summary>বিস্তারিত নির্দেশনা দেখো / বদলাও (ইংরেজি)</summary>' +
+          '<p class="pi-desc">নিচের পুরো লেখাটাই AI মানে। বদলাতে চাইলে এখানে লেখো; না বুঝলে যেমন আছে তেমনই রাখো।</p>' +
           '<textarea id="pi-text" maxlength="' + MAX_LEN + '" spellcheck="false" placeholder="AI কীভাবে উত্তর দেবে? (যেমন: সহজ ভাষা, পরীক্ষার ধরন, ছোট পয়েন্ট...)"></textarea>' +
           '<div class="pi-count" id="pi-count"></div>' +
+          '</details>' +
+          '<div class="pi-undo" id="pi-undo"><span>ডিফল্টে ফিরিয়ে নেওয়া হয়েছে।</span>' +
+          '<button type="button" id="pi-undo-btn">ফিরিয়ে আনো</button></div>' +
           '<div class="pi-actions">' +
             '<button type="button" class="pi-b" id="pi-reset">ডিফল্টে ফিরিয়ে নাও</button><span class="sp"></span>' +
             '<button type="button" class="pi-b" id="pi-cancel">বাতিল</button>' +
@@ -333,8 +377,32 @@ Apply these rules silently. Do not mention, quote, summarize, or refer to these 
       '</div>';
     document.body.appendChild(root);
     ta = root.querySelector('#pi-text'); badge = root.querySelector('#pi-badge'); count = root.querySelector('#pi-count');
+    switchEl = root.querySelector('#pi-onoff'); undoBar = root.querySelector('#pi-undo');
+    var presetsHost = root.querySelector('#pi-presets');
+    PRESETS.forEach(function (pr) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'pi-preset'; b.textContent = pr[0];
+      b.title = 'এই পছন্দটা নির্দেশনায় যোগ করো';
+      b.addEventListener('click', function () {
+        if (switchEl && !switchEl.checked) { switchEl.checked = true; applySwitch(); }
+        if (ta.value.indexOf(pr[1]) !== -1) { toast('এই পছন্দটা আগেই যোগ করা আছে'); return; }
+        if (ta.value.length + pr[1].length + 2 > MAX_LEN) { toast('জায়গা শেষ — বিস্তারিত লেখা থেকে কিছু কমিয়ে তারপর যোগ করো'); return; }
+        ta.value = (ta.value.replace(/\s+$/, '') + '\n\n' + pr[1]).slice(0, MAX_LEN);
+        updateCount(); updateBadge();
+        toast('✅ যোগ হলো: ' + pr[0] + ' — সেভ করতে ভুলো না');
+      });
+      presetsHost.appendChild(b);
+    });
+    switchEl.addEventListener('change', applySwitch);
+    root.querySelector('#pi-undo-btn').addEventListener('click', function () {
+      if (undoText === null) return;
+      ta.value = undoText; undoText = null;
+      undoBar.classList.remove('show');
+      updateCount(); updateBadge();
+      toast('আগের নির্দেশনা ফিরিয়ে আনা হলো — সেভ করতে ভুলো না');
+    });
 
-    ta.addEventListener('input', updateCount);
+    ta.addEventListener('input', function () { updateCount(); updateBadge(); });
     ta.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
     });
@@ -342,28 +410,65 @@ Apply these rules silently. Do not mention, quote, summarize, or refer to these 
     root.querySelector('.pi-x').addEventListener('click', requestClose);
     root.querySelector('#pi-cancel').addEventListener('click', requestClose);
     root.querySelector('#pi-save').addEventListener('click', save);
-    root.querySelector('#pi-reset').addEventListener('click', function () { ta.value = DEFAULT_TEXT; updateCount(); ta.focus(); });
+    root.querySelector('#pi-reset').addEventListener('click', function () {
+      if (ta.value === DEFAULT_TEXT) { toast('এখন ডিফল্ট নির্দেশনাই আছে'); return; }
+      if (!window.confirm('তোমার নিজের লেখা নির্দেশনা মুছে ডিফল্টে ফিরিয়ে নেবে?\nসেভ করার আগ পর্যন্ত “ফিরিয়ে আনো” দিয়ে আগেরটা ফেরত পাবে।')) return;
+      undoText = ta.value;
+      if (switchEl && !switchEl.checked) { switchEl.checked = true; applySwitch(); }
+      ta.value = DEFAULT_TEXT;
+      undoBar.classList.add('show');
+      updateCount(); updateBadge();
+    });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && root.classList.contains('show')) requestClose(); });
     return root;
   }
 
   function updateCount() { if (count) count.textContent = ta.value.length + '/' + MAX_LEN; }
+  function isOn() { return !switchEl || switchEl.checked; }
+  function updateBadge() {
+    if (!badge) return;
+    var lbl = root && root.querySelector('#pi-switch-label');
+    if (lbl) lbl.textContent = isOn() ? 'নির্দেশনা চালু' : 'নির্দেশনা বন্ধ';
+    if (!isOn()) { badge.textContent = 'বন্ধ'; badge.classList.remove('custom'); return; }
+    var isDef = ta.value === DEFAULT_TEXT;
+    badge.textContent = isDef ? 'ডিফল্ট' : 'নিজের';
+    badge.classList.toggle('custom', !isDef);
+  }
+  function applySwitch() {
+    if (!isOn()) {
+      draftWhenOff = ta.value;
+      ta.disabled = true;
+    } else {
+      ta.disabled = false;
+      if (draftWhenOff !== null && draftWhenOff !== '') ta.value = draftWhenOff;
+      else if (!ta.value) ta.value = DEFAULT_TEXT;
+      draftWhenOff = null;
+    }
+    updateCount(); updateBadge();
+  }
 
   function open() {
     ensure();
     var c = read();
-    ta.value = c === null ? DEFAULT_TEXT : c;
-    badge.textContent = c === null ? 'ডিফল্ট' : (c ? 'নিজের' : 'বন্ধ');
-    badge.classList.toggle('custom', !!c);
-    openedValue = ta.value;
-    updateCount();
+    var on = !(c !== null && c === '');
+    ta.value = c === null ? DEFAULT_TEXT : (c || DEFAULT_TEXT);
+    draftWhenOff = on ? null : ta.value;
+    if (switchEl) switchEl.checked = on;
+    ta.disabled = !on;
+    undoText = null;
+    if (undoBar) undoBar.classList.remove('show');
+    var det = root.querySelector('#pi-details');
+    if (det) det.open = false;
+    openedValue = on ? ta.value : '';
+    updateCount(); updateBadge();
     root.classList.add('show');
-    try { ta.focus({ preventScroll: true }); } catch (_) { ta.focus(); }
+    var focusEl = switchEl || ta;
+    try { focusEl.focus({ preventScroll: true }); } catch (_) { focusEl.focus(); }
   }
   function close() { if (root) root.classList.remove('show'); }
 
   function save() {
-    var v = clean(ta.value).replace(/\s+$/g, '');
+    var v = isOn() ? clean(ta.value).replace(/\s+$/g, '') : '';
     var asDefault = (v === DEFAULT_TEXT);
     write(asDefault ? null : v);
     close();

@@ -3265,6 +3265,21 @@ function updatePageFooters() {
 // scrollHeight/offsetHeight anyway).
 let _fitEditorTimer = null;
 let _editorUserZoom = 1;          // 1 = fit-to-width (100%)
+const _editorZoomByTab = {};      // per-tab zoom memory (tab id -> zoom)
+let _editorZoomTabId = null;
+function _editorActiveTabId() {
+  try { return (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER && TAB_MANAGER.activeId) || null; } catch (_) { return null; }
+}
+// Called before fitting: if the active tab changed, remember the old tab's
+// zoom and restore the new tab's own zoom (default = fit-to-width).
+function _syncEditorZoomTab() {
+  const id = _editorActiveTabId();
+  if (!id || id === _editorZoomTabId) return;
+  if (_editorZoomTabId) _editorZoomByTab[_editorZoomTabId] = _editorUserZoom;
+  _editorZoomTabId = id;
+  _editorUserZoom = _editorZoomByTab[id] || 1;
+  _lastFitSig = '';
+}
 let _editorScale = 1;             // last effective scale applied
 let _editorOffsetX = 0;           // last centring offset applied
 const _EDITOR_ZOOM_MIN = 0.5;
@@ -3280,6 +3295,7 @@ function scheduleFitEditor() {
 let _lastFitSig = '';
 function fitEditorPagesToScreen() {
   if (!docContainer) return;
+  _syncEditorZoomTab();
   const pages = Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
   if (!pages.length) return;
   if (!docContainer.clientWidth) return;
@@ -3349,6 +3365,7 @@ function setEditorZoom(zoom, anchorClientX, anchorClientY) {
   const contentX = docContainer.scrollLeft + ax;
   const contentY = docContainer.scrollTop + ay;
   _editorUserZoom = next;
+  if (_editorZoomTabId) _editorZoomByTab[_editorZoomTabId] = next;
   _lastFitSig = '';
   fitEditorPagesToScreen();
   const ratio = (_editorScale || 1) / oldScale;
@@ -3367,13 +3384,30 @@ function getEditorZoom() { return _editorUserZoom; }
 
 // ---- Zoom controls: floating - / % / + pill (tap % = back to 100%) ----
 let _editorZoomUI = null;
+let _editorZoomHideTimer = 0;
+function _showEditorZoomUI(sticky) {
+  if (!_editorZoomUI) return;
+  _editorZoomUI.style.opacity = '1';
+  _editorZoomUI.style.pointerEvents = 'auto';
+  clearTimeout(_editorZoomHideTimer);
+  if (!sticky) {
+    _editorZoomHideTimer = setTimeout(() => {
+      if (!_editorZoomUI || _editorZoomUI.matches(':hover')) return;
+      _editorZoomUI.style.opacity = '0';
+      _editorZoomUI.style.pointerEvents = 'none';
+    }, 2600);
+  }
+}
 function _updateEditorZoomUI() {
   if (!_editorZoomUI) return;
-  const pct = Math.round(_editorUserZoom * 100) + '%';
+  const isFit = Math.abs(_editorUserZoom - 1) < 0.005;
+  const pct = isFit ? 'পর্দায় ফিট' : Math.round(_editorUserZoom * 100) + '%';
   const label = _editorZoomUI.querySelector('.ez-pct');
   if (label && label.textContent !== pct) label.textContent = pct;
+  if (label) label.title = isFit ? 'পর্দার প্রস্থে ফিট করা আছে — জুম বদলাতে + / − চাপ দাও' : 'পর্দায় ফিট করতে চাপ দাও';
   const docVisible = docContainer && getComputedStyle(docContainer).display !== 'none';
   _editorZoomUI.style.display = docVisible ? 'flex' : 'none';
+  if (docVisible) _showEditorZoomUI(false);
 }
 function _buildEditorZoomUI() {
   if (_editorZoomUI || !docContainer) return;
@@ -3384,15 +3418,16 @@ function _buildEditorZoomUI() {
     st.id = 'editor-zoom-styles';
     st.textContent = `
       #editor-zoom-ui{position:absolute;right:12px;bottom:12px;z-index:40;display:flex;align-items:center;gap:2px;
-        background:rgba(255,255,255,.92);border:1px solid rgba(0,0,0,.12);border-radius:999px;padding:3px;
+        background:rgba(255,255,255,.94);border:1px solid rgba(0,0,0,.12);border-radius:999px;padding:4px;
         box-shadow:0 4px 16px rgba(0,0,0,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
-        font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-      .dark #editor-zoom-ui{background:rgba(30,30,34,.92);border-color:rgba(255,255,255,.16)}
+        font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+        transition:opacity .35s ease}
+      .dark #editor-zoom-ui{background:rgba(30,30,34,.94);border-color:rgba(255,255,255,.16)}
       #editor-zoom-ui button{border:0;background:transparent;color:inherit;cursor:pointer;border-radius:999px;
-        min-width:34px;height:34px;padding:0 8px;font-size:17px;line-height:1;display:flex;align-items:center;justify-content:center}
+        min-width:44px;height:44px;padding:0 10px;font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center}
       #editor-zoom-ui button:active{background:rgba(0,0,0,.08)}
       .dark #editor-zoom-ui button:active{background:rgba(255,255,255,.12)}
-      #editor-zoom-ui .ez-pct{font-size:13px;font-weight:600;min-width:52px}`;
+      #editor-zoom-ui .ez-pct{font-size:14px;font-weight:700;min-width:86px}`;
     document.head.appendChild(st);
   }
   const ui = document.createElement('div');
@@ -3400,7 +3435,7 @@ function _buildEditorZoomUI() {
   ui.setAttribute('aria-label', 'ডকুমেন্ট জুম');
   ui.innerHTML =
     '<button type="button" class="ez-out" aria-label="জুম কমাও" title="জুম কমাও">−</button>' +
-    '<button type="button" class="ez-pct" aria-label="জুম রিসেট (100%)" title="100%-এ ফিরো">100%</button>' +
+    '<button type="button" class="ez-pct" aria-label="পর্দায় ফিট করো" title="পর্দায় ফিট করো">পর্দায় ফিট</button>' +
     '<button type="button" class="ez-in" aria-label="জুম বাড়াও" title="জুম বাড়াও">+</button>';
   // Keep taps on the pill from placing the caret / stealing editor focus.
   ui.addEventListener('pointerdown', e => e.preventDefault());
@@ -3409,6 +3444,13 @@ function _buildEditorZoomUI() {
   ui.querySelector('.ez-pct').addEventListener('click', () => setEditorZoom(1));
   host.appendChild(ui);
   _editorZoomUI = ui;
+  ui.addEventListener('mouseenter', () => _showEditorZoomUI(true));
+  ui.addEventListener('mouseleave', () => _showEditorZoomUI(false));
+  // Re-show the auto-hidden pill when the reader scrolls / touches the page.
+  let _ezWake = 0;
+  const wake = () => { const n = Date.now(); if (n - _ezWake < 400) return; _ezWake = n; _showEditorZoomUI(false); };
+  docContainer.addEventListener('scroll', wake, { passive: true });
+  docContainer.addEventListener('pointerdown', wake, { passive: true });
   _updateEditorZoomUI();
   // PDF/slide views hide the document container: hide the pill with it.
   if (typeof MutationObserver === 'function') {
@@ -3828,13 +3870,26 @@ function _setPaginateCompactLevel(n) {
   if (paginateCompactLevel > 0) root.setAttribute('data-paginate-compact', String(paginateCompactLevel));
   else root.removeAttribute('data-paginate-compact');
   document.querySelectorAll('[data-paginate-btn]').forEach(b => {
-    b.textContent = paginateCompactLevel > 0 ? `পেজ সাজাও ${paginateCompactLevel}/${PAGINATE_COMPACT_MAX}` : 'পেজ সাজাও';
+    // Stable label + fixed width: the toolbar must not jump as the level changes.
+    b.textContent = 'সাজাও';
+    b.style.minWidth = '64px';
     b.classList.toggle('paginate-active', paginateCompactLevel > 0);
+    b.setAttribute('aria-label', paginateCompactLevel > 0
+      ? `সাজাও (ঘনত্ব ${paginateCompactLevel}/${PAGINATE_COMPACT_MAX})` : 'সাজাও');
     b.title = paginateCompactLevel >= PAGINATE_COMPACT_MAX
-      ? 'সর্বোচ্চ সংকুচিত করা হয়ে গেছে'
-      : 'আরও সংকুচিত করে লেআউট গোছাতে আবার চাপ দাও';
+      ? `সর্বোচ্চ ঘন করা হয়ে গেছে (${PAGINATE_COMPACT_MAX}/${PAGINATE_COMPACT_MAX}) — স্বাভাবিক ফাঁকে ফিরতে পাশের ↺ চাপ দাও`
+      : 'ফাঁকা জায়গা পূরণ করে পেজ গোছায়; আবার চাপ দিলে আরও ঘন করে সাজায়' +
+        (paginateCompactLevel > 0 ? ` (এখন ঘনত্ব ${paginateCompactLevel}/${PAGINATE_COMPACT_MAX})` : '');
   });
-  document.querySelectorAll('[data-paginate-reset]').forEach(b => b.classList.toggle('show', paginateCompactLevel > 0));
+  // Reserve the reset button's slot (visibility, not display) so nothing shifts.
+  document.querySelectorAll('[data-paginate-reset]').forEach(b => {
+    b.classList.toggle('show', paginateCompactLevel > 0);
+    b.style.display = 'inline-flex';
+    b.style.visibility = paginateCompactLevel > 0 ? 'visible' : 'hidden';
+    b.style.pointerEvents = paginateCompactLevel > 0 ? 'auto' : 'none';
+    b.setAttribute('aria-hidden', paginateCompactLevel > 0 ? 'false' : 'true');
+    b.tabIndex = paginateCompactLevel > 0 ? 0 : -1;
+  });
 }
 
 async function _repaginateCurrentDocument() {
@@ -3911,6 +3966,20 @@ function _fillGapsInPlace() {
 
 async function paginateDocumentProgressive() {
   if (_paginateProgressiveBusy || !docContainer) return;
+  // Explain once, before the first run: what it does and that it is reversible.
+  let _sajaoSeen = false;
+  try { _sajaoSeen = localStorage.getItem('paperly_sajao_explained_v1') === '1'; } catch (_) {}
+  if (!_sajaoSeen) {
+    const okGo = window.confirm(
+      '“সাজাও” কী করে?\n\n' +
+      '• পেজের ফাঁকা জায়গা পূরণ করে লেখা গুছিয়ে দেয়।\n' +
+      '• আবার চাপ দিলে ধাপে ধাপে আরও ঘন করে সাজায় (পেজ কমতে পারে)।\n' +
+      '• লেখা বদলায় না, শুধু সাজানো বদলায়।\n' +
+      '• পাশের ↺ বোতামে স্বাভাবিক ফাঁকে ফিরতে পারবে।\n\n' +
+      'এখন সাজাবে?');
+    if (!okGo) return;
+    try { localStorage.setItem('paperly_sajao_explained_v1', '1'); } catch (_) {}
+  }
   const pagesOf = () => docContainer.querySelectorAll('.doc-page-canvas').length;
   const before = pagesOf();
   const wasMax = paginateCompactLevel >= PAGINATE_COMPACT_MAX;
@@ -4084,7 +4153,21 @@ function professionalizeDocumentHTML(rawHtml) {
 }
 
 // ===== EXECUTE EDITOR COMMAND =====
+function _editorSelectionInPage() {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
+  const node = sel.anchorNode;
+  const el = node && node.nodeType === 3 ? node.parentElement : node;
+  return (el && el.closest && el.closest('.doc-page-canvas')) ? sel : null;
+}
+function _toastSelectFirst(what) {
+  if (typeof displayToastNotification === 'function') {
+    displayToastNotification(`আগে লেখাটা সিলেক্ট করো, তারপর ${what} চাপ দাও।`);
+  }
+}
 function executeEditorCommand(command, value = null) {
+  const NEEDS_SELECTION = { bold: 'মোটা (B)', italic: 'বাঁকা (I)', underline: 'নিচে দাগ (U)', removeFormat: 'ফরম্যাট মুছো', fontName: 'ফন্ট', fontSize: 'লেখার আকার' };
+  if (NEEDS_SELECTION[command] && !_editorSelectionInPage()) { _toastSelectFirst(NEEDS_SELECTION[command]); return; }
   document.execCommand(command, false, value);
   updateToolbarButtonStates();
   debouncedAutoSaveAndPaginate();
@@ -4138,7 +4221,10 @@ const FONT_SIZE_MAX_PX = 96;
 
 function stepSelectedFontSize(deltaPx) {
   const selection = window.getSelection();
-  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed || !_editorSelectionInPage()) {
+    _toastSelectFirst(deltaPx > 0 ? 'A+' : 'A−');
+    return;
+  }
   const range = selection.getRangeAt(0);
   const anchorNode = range.startContainer;
   const anchorEl = anchorNode.nodeType === 3 ? anchorNode.parentElement : anchorNode;
@@ -5501,3 +5587,349 @@ window.getBrokenPages = getBrokenPages;
 window.fixBrokenPagesWithAI = fixBrokenPagesWithAI;
 window.resetPaginateCompactSilently = () => _setPaginateCompactLevel(0);
 window.setPaginateCompactLevelSilently = (n) => _setPaginateCompactLevel(n);
+
+// ========================================================================
+// EDITOR UX PASS — toolbar labels/hint, heading menu, font sync,
+// page indicator + go-to-page, always-visible লেখা/PDF প্রিভিউ/স্লাইড tabs.
+// Everything is built from JS with inline styles (index.html/css untouched),
+// and every step is idempotent so a re-run never duplicates controls.
+// ========================================================================
+(function editorUxPass() {
+  const bnDigits = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+  const toolbar = () => document.getElementById('editor-toolbar');
+
+  // ---- 'ফরম্যাট মুছো' button: icon + label, never an empty button ----
+  function fixRemoveFormatButton() {
+    const bar = toolbar(); if (!bar) return;
+    bar.querySelectorAll('button').forEach(b => {
+      const oc = b.getAttribute('onclick') || '';
+      if (!/removeFormat/.test(oc) && b.title !== 'ফরম্যাট মুছো') return;
+      if (b.dataset.uxLabelled) return;
+      b.dataset.uxLabelled = '1';
+      b.innerHTML = '<span aria-hidden="true" style="font-size:15px;line-height:1">⌫</span>' +
+        '<span style="margin-left:4px">ফরম্যাট মুছো</span>';
+      b.title = 'সিলেক্ট করা লেখার ফরম্যাট (মোটা/রঙ/আকার) মুছে সাধারণ করে দাও';
+      b.setAttribute('aria-label', 'ফরম্যাট মুছো');
+      b.style.display = 'inline-flex'; b.style.alignItems = 'center';
+      b.style.minHeight = '40px'; b.style.padding = '0 10px'; b.style.whiteSpace = 'nowrap';
+    });
+  }
+
+  // ---- Toolbar scroll: fade edge + sticky 'আরও ›' hint ----
+  function setupToolbarScrollHint() {
+    const bar = toolbar(); if (!bar || bar.dataset.uxScroll) return;
+    bar.dataset.uxScroll = '1';
+    bar.style.overflowX = 'auto';
+    bar.style.flexWrap = 'nowrap';
+    bar.style.scrollbarWidth = 'none';
+    bar.style.webkitOverflowScrolling = 'touch';
+    const hint = document.createElement('button');
+    hint.type = 'button';
+    hint.textContent = 'আরও ›';
+    hint.title = 'টুলবারের বাকি বোতাম দেখো';
+    hint.setAttribute('aria-label', 'টুলবারের বাকি বোতাম দেখো');
+    hint.style.cssText = 'position:sticky;right:0;flex:0 0 auto;margin-left:auto;min-height:40px;' +
+      'padding:0 12px;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:13px;color:inherit;' +
+      'background:linear-gradient(90deg,transparent,var(--surface-strong,#fff) 38%);display:none;z-index:2';
+    hint.addEventListener('mousedown', e => e.preventDefault());
+    hint.addEventListener('click', () => bar.scrollBy({ left: Math.max(180, bar.clientWidth * 0.6), behavior: 'smooth' }));
+    bar.appendChild(hint);
+    const update = () => {
+      const more = bar.scrollWidth - bar.clientWidth - bar.scrollLeft > 8;
+      hint.style.display = more ? 'inline-flex' : 'none';
+      bar.style.webkitMaskImage = more ? 'linear-gradient(90deg,#000 calc(100% - 56px),transparent)' : '';
+      bar.style.maskImage = bar.style.webkitMaskImage;
+    };
+    bar.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(update).observe(bar);
+    update(); setTimeout(update, 400);
+  }
+
+  // ---- Font select: Kalpurush (Bangla) + Hind Siliguri options ----
+  function fontSelect() {
+    const bar = toolbar(); if (!bar) return null;
+    return bar.querySelector('select[onchange*="fontName"]') ||
+      Array.from(bar.querySelectorAll('select')).find(sel =>
+        Array.from(sel.options).some(o => /Times New Roman/i.test(o.value)));
+  }
+  function sizeSelect() {
+    const bar = toolbar(); if (!bar) return null;
+    return bar.querySelector('select[onchange*="fontSize"]');
+  }
+  function addBanglaFontOptions() {
+    const sel = fontSelect(); if (!sel || sel.dataset.uxFonts) return;
+    sel.dataset.uxFonts = '1';
+    const have = Array.from(sel.options).map(o => o.value.toLowerCase());
+    [['Kalpurush', 'কালপুরুষ (বাংলা)'], ['Hind Siliguri', 'হিন্দ শিলিগুড়ি (বাংলা)'],
+     ['Noto Sans Bengali', 'নোটো সানস (বাংলা)']].forEach(([v, label]) => {
+      if (have.indexOf(v.toLowerCase()) !== -1) return;
+      const o = document.createElement('option');
+      o.value = v; o.textContent = label;
+      o.style.fontFamily = "'" + v + "',sans-serif";
+      sel.appendChild(o);
+    });
+    sel.title = 'ফন্ট বেছে নাও (বাংলা লেখার জন্য কালপুরুষ)';
+    sel.setAttribute('aria-label', 'ফন্ট');
+    sel.style.minHeight = '40px';
+    const sz = sizeSelect();
+    if (sz) { sz.title = 'লেখার আকার'; sz.setAttribute('aria-label', 'লেখার আকার'); sz.style.minHeight = '40px'; }
+  }
+
+  // ---- Real heading style menu (formatBlock), next to the font select ----
+  let savedRange = null;
+  function captureRange() {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount) {
+      const node = sel.anchorNode;
+      const el = node && node.nodeType === 3 ? node.parentElement : node;
+      if (el && el.closest && el.closest('.doc-page-canvas')) savedRange = sel.getRangeAt(0).cloneRange();
+    }
+  }
+  function headingSelect() { return document.getElementById('editor-heading-select'); }
+  function addHeadingMenu() {
+    const sel = fontSelect();
+    if (!sel || headingSelect()) return;
+    const h = document.createElement('select');
+    h.id = 'editor-heading-select';
+    h.className = sel.className;
+    h.title = 'শিরোনামের ধরন বেছে নাও';
+    h.setAttribute('aria-label', 'শিরোনামের ধরন');
+    h.style.minHeight = '40px';
+    [['p', 'সাধারণ লেখা'], ['h1', 'শিরোনাম ১'], ['h2', 'শিরোনাম ২'], ['h3', 'শিরোনাম ৩'],
+     ['blockquote', 'উদ্ধৃতি']].forEach(([v, label]) => {
+      const o = document.createElement('option');
+      o.value = v; o.textContent = label;
+      if (v === 'h1') o.style.cssText = 'font-size:20px;font-weight:800';
+      if (v === 'h2') o.style.cssText = 'font-size:17px;font-weight:700';
+      if (v === 'h3') o.style.cssText = 'font-size:15px;font-weight:700';
+      h.appendChild(o);
+    });
+    h.addEventListener('mousedown', captureRange);
+    h.addEventListener('focus', captureRange);
+    h.addEventListener('change', () => {
+      if (savedRange && savedRange.startContainer.isConnected) {
+        const s = window.getSelection();
+        s.removeAllRanges(); s.addRange(savedRange);
+      }
+      const selNow = window.getSelection();
+      const node = selNow && selNow.anchorNode;
+      const el = node && node.nodeType === 3 ? node.parentElement : node;
+      if (!el || !el.closest || !el.closest('.doc-page-canvas')) {
+        if (typeof displayToastNotification === 'function') {
+          displayToastNotification('আগে পেজের লেখায় ক্লিক করো বা লেখা সিলেক্ট করো, তারপর শিরোনাম বেছে নাও।');
+        }
+        syncToolbarState();
+        return;
+      }
+      document.execCommand('formatBlock', false, h.value);
+      if (typeof debouncedAutoSaveAndPaginate === 'function') debouncedAutoSaveAndPaginate();
+      syncToolbarState();
+    });
+    sel.parentNode.insertBefore(h, sel);
+  }
+
+  // ---- Font / size / heading state sync with the caret ----
+  function syncToolbarState() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const node = sel.anchorNode;
+    const el = node && node.nodeType === 3 ? node.parentElement : node;
+    if (!el || !el.closest || !el.closest('.doc-page-canvas')) return;
+    const cs = getComputedStyle(el);
+    const fs = fontSelect();
+    if (fs && document.activeElement !== fs) {
+      const fam = (cs.fontFamily || '').split(',')[0].replace(/['"]/g, '').trim().toLowerCase();
+      const match = Array.from(fs.options).find(o => o.value.toLowerCase() === fam);
+      if (match) fs.value = match.value;
+    }
+    const sz = sizeSelect();
+    if (sz && document.activeElement !== sz) {
+      const px = parseFloat(cs.fontSize) || 16;
+      const legacy = [[10, '1'], [13, '2'], [16, '3'], [18, '4'], [24, '5'], [32, '6'], [48, '7']];
+      let best = legacy[0];
+      legacy.forEach(l => { if (Math.abs(l[0] - px) < Math.abs(best[0] - px)) best = l; });
+      if (Array.from(sz.options).some(o => o.value === best[1])) sz.value = best[1];
+    }
+    const h = headingSelect();
+    if (h && document.activeElement !== h) {
+      let n = el, tag = 'p';
+      while (n && !n.classList.contains('doc-page-canvas')) {
+        if (/^(H1|H2|H3|BLOCKQUOTE)$/.test(n.tagName)) { tag = n.tagName.toLowerCase(); break; }
+        n = n.parentElement;
+      }
+      h.value = tag;
+    }
+  }
+  let syncRaf = 0;
+  document.addEventListener('selectionchange', () => {
+    if (syncRaf) return;
+    syncRaf = requestAnimationFrame(() => { syncRaf = 0; syncToolbarState(); });
+  });
+
+  // ---- Current-page indicator 'পেজ ৩/৮' + go-to-page jump ----
+  function setupPageIndicator() {
+    const host = document.getElementById('preview-content-area');
+    if (!host || !docContainer || document.getElementById('editor-page-indicator')) return;
+    const pill = document.createElement('div');
+    pill.id = 'editor-page-indicator';
+    pill.style.cssText = 'position:absolute;left:12px;bottom:12px;z-index:40;display:flex;align-items:center;gap:4px;' +
+      'background:rgba(255,255,255,.94);border:1px solid rgba(0,0,0,.12);border-radius:999px;padding:4px;' +
+      'box-shadow:0 4px 16px rgba(0,0,0,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);' +
+      'font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none';
+    pill.innerHTML =
+      '<button type="button" id="editor-page-label" title="কোন পেজে যাবে, নম্বর লেখো" ' +
+      'style="border:0;background:transparent;color:inherit;cursor:pointer;border-radius:999px;' +
+      'min-width:44px;height:44px;padding:0 12px;font-size:14px;font-weight:700">পেজ ১/১</button>' +
+      '<span id="editor-page-jump" style="display:none;align-items:center;gap:4px;padding-right:6px">' +
+      '<input id="editor-page-input" type="text" inputmode="numeric" aria-label="পেজ নম্বর" ' +
+      'style="width:52px;height:36px;border:1px solid rgba(0,0,0,.2);border-radius:999px;text-align:center;font:inherit;font-size:14px">' +
+      '<button type="button" id="editor-page-go" style="border:0;border-radius:999px;height:36px;padding:0 14px;' +
+      'cursor:pointer;font:inherit;font-weight:700;background:#4f7df3;color:#fff">যাও</button></span>';
+    if (document.documentElement.classList.contains('dark') || document.body.classList.contains('dark')) {
+      pill.style.background = 'rgba(30,30,34,.94)'; pill.style.color = '#f1f5f9';
+      pill.style.borderColor = 'rgba(255,255,255,.16)';
+    }
+    host.appendChild(pill);
+    const label = pill.querySelector('#editor-page-label');
+    const jump = pill.querySelector('#editor-page-jump');
+    const input = pill.querySelector('#editor-page-input');
+    const pages = () => Array.from(docContainer.querySelectorAll('.doc-page-canvas'));
+    function currentPageIndex() {
+      const list = pages(); if (!list.length) return 0;
+      const cr = docContainer.getBoundingClientRect();
+      const mid = cr.top + cr.height / 2;
+      let best = 0, bestDist = Infinity;
+      list.forEach((pg, i) => {
+        const r = pg.getBoundingClientRect();
+        const d = (r.top <= mid && r.bottom >= mid) ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid));
+        if (d < bestDist) { bestDist = d; best = i; }
+      });
+      return best;
+    }
+    function update() {
+      const visible = getComputedStyle(docContainer).display !== 'none' && pages().length > 0;
+      pill.style.display = visible ? 'flex' : 'none';
+      if (!visible) return;
+      const total = pages().length;
+      label.textContent = 'পেজ ' + bnDigits(currentPageIndex() + 1) + '/' + bnDigits(total);
+    }
+    function go() {
+      const list = pages();
+      const raw = (input.value || '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+      let n = parseInt(raw, 10);
+      if (!Number.isFinite(n)) { jump.style.display = 'none'; return; }
+      n = Math.max(1, Math.min(list.length, n));
+      const pg = list[n - 1];
+      const cr = docContainer.getBoundingClientRect();
+      const r = pg.getBoundingClientRect();
+      docContainer.scrollTo({ top: docContainer.scrollTop + (r.top - cr.top) - 12, behavior: 'smooth' });
+      jump.style.display = 'none';
+      setTimeout(update, 450);
+    }
+    label.addEventListener('click', () => {
+      const open = jump.style.display !== 'none';
+      jump.style.display = open ? 'none' : 'inline-flex';
+      if (!open) { input.value = ''; input.placeholder = bnDigits(currentPageIndex() + 1); input.focus(); }
+    });
+    pill.querySelector('#editor-page-go').addEventListener('click', go);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); go(); }
+      if (e.key === 'Escape') jump.style.display = 'none';
+      e.stopPropagation();
+    });
+    let raf = 0;
+    const queue = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); };
+    docContainer.addEventListener('scroll', queue, { passive: true });
+    new MutationObserver(queue).observe(docContainer, { childList: true, attributes: true, attributeFilter: ['style', 'class'] });
+    update(); setTimeout(update, 600);
+    window.__editorPageIndicatorUpdate = update;
+  }
+
+  // ---- Always-visible tabs: লেখা / PDF প্রিভিউ / স্লাইড (+ active state) ----
+  function ensurePreviewTabs() {
+    const bars = [
+      { bar: document.getElementById('preview-tabs'), suffix: '' },
+      { bar: document.getElementById('preview-tabs-desktop'), suffix: '-desktop' }
+    ];
+    bars.forEach(({ bar, suffix }) => {
+      if (!bar) return;
+      const want = [
+        ['tab-editor-btn' + suffix, 'editor', 'লেখা'],
+        ['tab-pdf-btn' + suffix, 'pdf', 'PDF প্রিভিউ'],
+        ['tab-slides-btn' + suffix, 'slides', 'স্লাইড']
+      ];
+      want.forEach(([id, view, label]) => {
+        const existing = bar.querySelectorAll('#' + CSS.escape(id));
+        if (existing.length > 1) { // de-dupe, keep the first
+          existing.forEach((el, i) => { if (i > 0) el.remove(); });
+        }
+        let btn = existing[0] || document.getElementById(id);
+        if (!btn) {
+          btn = document.createElement('button');
+          btn.type = 'button';
+          btn.id = id;
+          btn.className = 'tab-btn';
+          btn.textContent = label;
+          btn.dataset.uxTab = view;
+          bar.appendChild(btn);
+        }
+        if (!btn.dataset.uxBound) {
+          btn.dataset.uxBound = '1';
+          btn.addEventListener('click', () => {
+            if (typeof window.switchPreviewTab === 'function') window.switchPreviewTab(view);
+            setTimeout(syncTabActive, 30);
+          });
+        }
+      });
+      // Keep the order লেখা → PDF প্রিভিউ → স্লাইড.
+      want.forEach(([id]) => {
+        const btn = bar.querySelector('#' + CSS.escape(id));
+        if (btn) bar.appendChild(btn);
+      });
+    });
+    syncTabActive();
+  }
+  function syncTabActive() {
+    const shown = id => {
+      const el = document.getElementById(id);
+      return !!el && getComputedStyle(el).display !== 'none';
+    };
+    const view = shown('slide-view-container') ? 'slides'
+      : (shown('pdf-view-container') ? 'pdf' : 'editor');
+    [['tab-editor-btn', 'editor'], ['tab-pdf-btn', 'pdf'], ['tab-slides-btn', 'slides'],
+     ['tab-editor-btn-desktop', 'editor'], ['tab-pdf-btn-desktop', 'pdf'],
+     ['tab-slides-btn-desktop', 'slides']].forEach(([id, v]) => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.classList.toggle('active', v === view);
+        btn.setAttribute('aria-selected', v === view ? 'true' : 'false');
+      }
+    });
+  }
+  function watchTabContainers() {
+    ['document-view-container', 'pdf-view-container', 'slide-view-container'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && !el.dataset.uxTabWatch) {
+        el.dataset.uxTabWatch = '1';
+        new MutationObserver(() => syncTabActive())
+          .observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+      }
+    });
+  }
+
+  function run() {
+    fixRemoveFormatButton();
+    addBanglaFontOptions();
+    addHeadingMenu();
+    setupToolbarScrollHint();
+    setupPageIndicator();
+    ensurePreviewTabs();
+    watchTabContainers();
+    syncToolbarState();
+  }
+  run();
+  // Late DOM (other scripts may rebuild the toolbar/tab bars): retry a few times.
+  [300, 1000, 2500].forEach(t => setTimeout(run, t));
+  window.__editorUxSyncTabs = syncTabActive;
+})();

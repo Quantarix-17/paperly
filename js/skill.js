@@ -23,6 +23,7 @@
 
   // ===== CONSTANTS =====
   var STORE_KEY = 'paperly_skills_v1';
+  var SELECTED_KEY = 'paperly_skills_selected_v1';   // ticked skill ids survive reload
   var DEFAULT_ID = 'default_easy_explainer';
   var MAX_NAME = 30;   // max characters in a skill title
   var MAX_PROMPT = 40000;
@@ -149,6 +150,15 @@
     try { localStorage.setItem(STORE_KEY, JSON.stringify(skills)); return true; }
     catch (_) { toast('স্কিল সেভ করা যায়নি (ব্রাউজারের জায়গা শেষ বা বন্ধ করা আছে)।'); return false; }
   }
+  function saveSelected() {
+    try { localStorage.setItem(SELECTED_KEY, JSON.stringify(selected)); } catch (_) {}
+  }
+  function loadSelected() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(SELECTED_KEY) || '[]');
+      selected = Array.isArray(arr) ? arr.filter(function (id) { return !!byId(id); }) : [];
+    } catch (_) { selected = []; }
+  }
 
   // ===== SMALL HELPERS =====
   function esc(s) {
@@ -198,12 +208,12 @@
       '#chips-row{display:none;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 14px 2px;flex:0 0 auto;min-width:0;max-width:100%;}',
       '#chips-row:has(.skill-chip){display:flex;}',
       '#chips-row #skill-chips{display:contents!important;padding:0!important;}',
-      '.skill-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;border-radius:var(--radius-pill,999px);',
+      '.skill-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 10px;min-height:38px;border-radius:var(--radius-pill,999px);',
       '  font-size:.75rem;font-weight:700;color:var(--sk-text);background:var(--sk-accent-soft);',
       '  border:1px solid var(--sk-accent-border);max-width:100%;}',
       '.skill-chip>svg{flex:0 0 16px;color:var(--sk-accent);}',
       '.skill-chip-name{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
-      '.skill-chip-x{all:unset;box-sizing:border-box;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-secondary);}',
+      '.skill-chip-x{all:unset;box-sizing:border-box;width:32px;height:32px;min-width:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-secondary);}',
       '.skill-chip-x:hover{background:var(--sk-accent-soft);color:var(--sk-accent);}',
       '.skill-chip-x:focus-visible{outline:2px solid var(--sk-accent);}',
 
@@ -302,7 +312,8 @@
         '<div class="skill-head">' +
           '<span class="skill-head-ic" aria-hidden="true">' + ICON.spark + '</span>' +
           '<div class="skill-head-tx"><div class="skill-title" id="skill-title">স্কিল</div>' +
-          '<div class="skill-sub" id="skill-sub">একটা বা একাধিক স্কিলে টিক দাও। টিক দেওয়া প্রতিটি স্কিল তোমার AI অনুরোধে কাজ করবে।</div></div>' +
+          '<div class="skill-sub" id="skill-sub">একটা বা একাধিক স্কিলে টিক দাও। টিক দেওয়া প্রতিটি স্কিল তোমার AI অনুরোধে কাজ করবে।</div>' +
+          '<div class="skill-sub" style="margin-top:4px;opacity:.85">নির্দেশনা = সব উত্তরের স্থায়ী ধরন; স্কিল = নির্দিষ্ট কাজের জন্য বেছে নেওয়া বাড়তি নির্দেশ।</div></div>' +
           '<button type="button" class="skill-x" id="skill-close" aria-label="বন্ধ করো">' + ICON.close + '</button>' +
         '</div>' +
         '<div class="skill-body" id="skill-body"></div>' +
@@ -410,7 +421,7 @@
         clearTimeout(ui.delTimer); ui.confirmDeleteId = null;
         skills = skills.filter(function (s) { return s.id !== id; });
         selected = selected.filter(function (x) { return x !== id; });
-        save(); renderChips(); render();
+        save(); saveSelected(); renderChips(); render();
       } else {
         ui.confirmDeleteId = id; render();
         clearTimeout(ui.delTimer);
@@ -441,6 +452,7 @@
     if (!byId(id)) return;
     var i = selected.indexOf(id);
     if (i === -1) selected.push(id); else selected.splice(i, 1);
+    saveSelected();
     renderChips();
   }
 
@@ -454,6 +466,7 @@
       var s = { id: newId(), name: name, prompt: prompt };
       skills.push(s);
       selected.push(s.id);               // a skill you just created is ready to use
+      saveSelected();
     } else {
       var cur = byId(ui.editingId);
       if (cur) { cur.name = name; cur.prompt = prompt; }
@@ -493,6 +506,7 @@
       if (!b) return;
       var id = b.getAttribute('data-id');
       selected = selected.filter(function (x) { return x !== id; });
+      saveSelected();
       renderChips();
       if (el('skill-modal') && el('skill-modal').classList.contains('open') && !ui.editingId) render();
     });
@@ -501,12 +515,13 @@
   function renderChips() {
     var host = ensureChipHost();
     var list = getSelectedSkills();
-    selected = list.map(function (s) { return s.id; });   // drop ids of deleted skills
+    var cleaned = list.map(function (s) { return s.id; });   // drop ids of deleted skills
+    if (cleaned.length !== selected.length) { selected = cleaned; saveSelected(); }
     if (host) {
       host.innerHTML = list.map(function (s) {
         return '<span class="skill-chip" title="' + esc(s.name) + '">' + ICON.spark +
           '<span class="skill-chip-name">' + esc(s.name) + '</span>' +
-          '<button type="button" class="skill-chip-x" data-id="' + esc(s.id) + '" aria-label="স্কিল সরাও: ' + esc(s.name) + '">' + ICON.close.replace(/width="18" height="18"/, 'width="12" height="12"') + '</button></span>';
+          '<button type="button" class="skill-chip-x" data-id="' + esc(s.id) + '" aria-label="স্কিল সরাও: ' + esc(s.name) + '" title="স্কিল সরাও">' + ICON.close.replace(/width="18" height="18"/, 'width="16" height="16"') + '</button></span>';
       }).join('');
     }
     var b = el('skill-slash-btn');
@@ -521,7 +536,7 @@
       ta.addEventListener('input', function (e) {
         if (e.data !== '/') return;
         var pos = ta.selectionStart, before = ta.value.slice(0, pos);
-        if (!/(^|\s)\/$/.test(before)) return;       // only a "/" at the start or after a space
+        if (before !== '/') return;       // only a "/" as the very first character (1/2, তারিখ, মাঝখানের / — কিছুই খুলবে না)
         ta.value = before.slice(0, -1) + ta.value.slice(pos);
         try { ta.setSelectionRange(pos - 1, pos - 1); } catch (_) {}
         if (typeof window.autoResizeTextarea === 'function') window.autoResizeTextarea(ta);
@@ -656,6 +671,7 @@
   function init() {
     injectCSS();
     load();
+    loadSelected();
     installTrigger();
     renderChips();
     if (!installMenuHook()) console.warn('[Skill] @ menu not found — load skill.js after command-menu.js.');
