@@ -1458,11 +1458,11 @@ function _syncMobileTabFab() {
 
 
 // ===== First-screen starter chips =====
-// One tap puts a full example request in the chat box; nothing is sent
-// automatically, and an existing draft is NEVER erased — the example is
-// appended after it so the user can edit/merge. 'সহজ করে বোঝাও' is a plain
-// chat explanation, not a PDF flow. প্রশ্নপত্র first offers the type choice
-// (MCQ / সৃজনশীল / মিশ্র), then prefills that wording.
+// One tap only selects the mode and focuses the empty chat box with a
+// placeholder hint — NO example text is ever prefilled. An existing draft
+// is left untouched. 'সহজ করে বোঝাও' is a plain chat explanation, not a
+// PDF flow. প্রশ্নপত্র first offers the type choice (MCQ / সৃজনশীল / মিশ্র)
+// when that row exists; each type then just sets mode + hint.
 function paperlyStarter(kind) {
   if (kind === 'exam') {
     var row = document.getElementById('starter-exam-types');
@@ -1471,22 +1471,23 @@ function paperlyStarter(kind) {
       row.hidden = !row.hidden;
       if (chip) chip.setAttribute('aria-expanded', row.hidden ? 'false' : 'true');
       if (!row.hidden) { var first = row.querySelector('button'); if (first) first.focus(); }
+      return;
     }
-    return;
+    // Restored empty state has no type row — fall through as generic exam.
+    kind = 'exam-generic';
   }
-  var templates = {
-    note:           { mode: 'pdf',    text: 'Probability-র Bayes theorem-এর উপর সুন্দর করে নোট বানাও' },
-    slides:         { mode: 'slides', text: 'Photosynthesis নিয়ে ৮টা স্লাইড বানাও' },
-    'exam-mcq':     { mode: 'pdf',    text: 'MCQ প্রশ্নপত্র বানাও, উত্তরসহ — topic: ' },
-    'exam-creative':{ mode: 'pdf',    text: 'সৃজনশীল প্রশ্নপত্র বানাও, উত্তরসহ — topic: ' },
-    'exam-mixed':   { mode: 'pdf',    text: 'মিশ্র প্রশ্নপত্র বানাও (MCQ + সৃজনশীল), উত্তরসহ — topic: ' },
-    explain:        { mode: null,     text: 'সহজ বাংলায় বুঝিয়ে দাও: Bayes theorem কী?' }
+  var starters = {
+    note:           { mode: 'pdf',    hint: 'নোটের topic লেখো…' },
+    slides:         { mode: 'slides', hint: 'স্লাইডের topic লেখো…' },
+    'exam-generic': { mode: 'pdf',    hint: 'প্রশ্নপত্রের topic লেখো…' },
+    'exam-mcq':     { mode: 'pdf',    hint: 'MCQ প্রশ্নপত্রের topic লেখো…' },
+    'exam-creative':{ mode: 'pdf',    hint: 'সৃজনশীল প্রশ্নপত্রের topic লেখো…' },
+    'exam-mixed':   { mode: 'pdf',    hint: 'মিশ্র প্রশ্নপত্রের topic লেখো…' },
+    explain:        { mode: null,     hint: 'কী বুঝতে চাও লেখো…' }
   };
-  var t = templates[kind] || templates.note;
+  var t = starters[kind] || starters.note;
   // Clear any pinned intent chip (chat/copy/edit…) first: a starter tap
-  // is a fresh choice and must never be trapped by an old chip. Explain
-  // adds NO chip — local intent routing sends it to chat, and a pinned
-  // chat chip would trap every later creation request.
+  // is a fresh choice and must never be trapped by an old chip.
   try {
     if (window.APP_STATE && Array.isArray(APP_STATE.decisionOptions)) {
       APP_STATE.decisionOptions = APP_STATE.decisionOptions.filter(function (c) { return c.category !== 'intent'; });
@@ -1496,37 +1497,17 @@ function paperlyStarter(kind) {
   if (t.mode && typeof setCreationMode === 'function') { try { setCreationMode(t.mode); } catch (_) {} }
   var row2 = document.getElementById('starter-exam-types');
   if (row2) row2.hidden = true;
+  var chip2 = document.getElementById('starter-exam-chip');
+  if (chip2) chip2.setAttribute('aria-expanded', 'false');
   var input = document.getElementById('chat-input-textarea');
   if (!input) return;
-  var draft = input.value || '';
-  if (draft.indexOf(t.text) === -1) {
-    input.value = draft.trim() ? draft.replace(/\s+$/, '') + '\n' + t.text : t.text;
-  }
-  // Prefill only — never leave the topic text selected (typing would wipe
-  // it). Some browsers select-all on programmatic focus AFTER this handler
-  // returns, so collapse the caret to the end now and again on the next
-  // frame/tick, but only while the whole prefilled text is still selected
-  // (a caret/selection the user made themselves is left alone).
-  var prefilled = input.value;
-  function caretToEnd() {
-    try {
-      if (document.activeElement === input &&
-          input.selectionStart === 0 && input.selectionEnd === prefilled.length) {
-        input.setSelectionRange(prefilled.length, prefilled.length);
-      }
-    } catch (_) {}
-  }
+  // Hint only in the placeholder; the box itself stays as the user left it.
+  input.placeholder = t.hint;
   input.focus();
-  try { input.setSelectionRange(prefilled.length, prefilled.length); } catch (_) {}
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(caretToEnd);
-  setTimeout(caretToEnd, 60);
-  if (typeof handleChatInputChanged === 'function') handleChatInputChanged(input, null);
-  else input.dispatchEvent(new Event('input', { bubbles: true }));
-  if (typeof displayToastNotification === 'function') {
-    displayToastNotification(draft.trim()
-      ? 'তোমার লেখা রেখেই উদাহরণটা যোগ হলো — topic বদলে নিজেরটা লিখো'
-      : 'উদাহরণটা বসানো হলো — topic বদলে নিজেরটা লিখে পাঠাও');
-  }
+  try {
+    var end = (input.value || '').length;
+    input.setSelectionRange(end, end);
+  } catch (_) {}
 }
 window.paperlyStarter = paperlyStarter;
 
