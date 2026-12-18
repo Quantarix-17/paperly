@@ -107,7 +107,7 @@ async function runPreExportLocalQualityPass() {
     const currentHTML = typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '';
     const cleaned = typeof professionalizeDocumentHTML === 'function' ? professionalizeDocumentHTML(currentHTML) : currentHTML;
     if (cleaned && cleaned !== currentHTML && typeof setDocumentHTMLAndPaginate === 'function') {
-      setDocumentHTMLAndPaginate(cleaned, false);
+      await setDocumentHTMLAndPaginate(cleaned, false);
     }
     const container = document.getElementById('document-view-container');
     if (container) {
@@ -2652,9 +2652,10 @@ function _canvasHasVisibleInk(canvas) {
   try {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx || !canvas.width || !canvas.height) return false;
-    const sampleW = Math.min(canvas.width, 160);
-    const sampleH = Math.min(canvas.height, 220);
-    const data = ctx.getImageData(0, 0, sampleW, sampleH).data;
+    const _sc = document.createElement('canvas'); _sc.width = 160; _sc.height = 220;
+    const _sctx = _sc.getContext('2d', { willReadFrequently: true });
+    _sctx.drawImage(canvas, 0, 0, 160, 220);
+    const data = _sctx.getImageData(0, 0, 160, 220).data;
     let nonWhite = 0;
     let strong = 0;
     for (let i = 0; i < data.length; i += 4) {
@@ -4063,7 +4064,7 @@ function _normalizePDFPageChunks(pageChunks) {
 
     html = html.replace(/\n\s*\n/g, '\n');
     const cleanText = html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim();
-    if (!cleanText) continue;
+    if (!cleanText && !/<(img|svg|canvas|table|hr|figure)\b/i.test(html)) continue;
     if (/^(start typing here|ask ai on the left to generate notes|page\s*\d+\s*of\s*\d+|page\s*\d+)$/i.test(cleanText)) continue;
     normalized.push(html);
   }

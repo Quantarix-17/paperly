@@ -1597,7 +1597,7 @@ window.paperlyPdfSetup = function () {
   window.paperlySetPageBackground = function (on) {
     try { localStorage.setItem('paperly_page_background', on ? 'on' : 'off'); } catch (e) {}
     window.paperlyApplyPageBackground();
-    if (typeof invalidatePDFPreviewCache === 'function') invalidatePDFPreviewCache();
+    if (typeof invalidatePDFPreviewCache === 'function') invalidatePDFPreviewCache(); if (typeof _refreshPdfPreviewIfVisible === 'function') _refreshPdfPreviewIfVisible();
   };
   window.paperlyApplyPageBackground();
   window.paperlySyncThemeIcon = function () {
@@ -1782,12 +1782,12 @@ setTimeout(function(){var g=document.querySelector('[class*=auth],[id*=auth],[cl
 // Global export lock: one export at a time
 (function(){
   var busy=false;
-  ['exportToHighQualityPDF','exportToPDFSlow','exportToPDFFast','exportToImagePDF','exportToWordDocument','exportToWordDocumentLegacy'].forEach(function(name){
+  ['exportToHighQualityPDF','exportToPDFSlow','exportToPDFFast','exportToImagePDF','exportToWordDocument','exportSlideDeckToPptx','exportSlideDeckToPdf'].forEach(function(name){
     var tries=0;
     (function wrap(){
       var fn=window[name];
       if(typeof fn==='function' && !fn._paperlyLocked){
-        var locked=async function(){ if(busy){ if(typeof displayToastNotification==='function') displayToastNotification('একটা export চলছে, একটু অপেক্ষা করো'); return; } busy=true; try{ return await fn.apply(this,arguments);} finally{ busy=false; } };
+        var locked=async function(){ if(busy && window._paperlyExportDepth){ /* internal fallback: allow */ } else if(busy){ if(typeof displayToastNotification==='function') displayToastNotification('একটা export চলছে, একটু অপেক্ষা করো'); return; } busy=true; window._paperlyExportDepth=(window._paperlyExportDepth||0)+1; try{ return await fn.apply(this,arguments);} finally{ window._paperlyExportDepth--; if(!window._paperlyExportDepth) busy=false; } };
         locked._paperlyLocked=true; window[name]=locked;
       } else if(++tries<20) setTimeout(wrap,500);
     })();

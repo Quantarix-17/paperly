@@ -507,7 +507,11 @@ function sanitizeHTML(rawHtml) {
     Array.from(el.attributes).forEach(attr => {
       const name = attr.name.toLowerCase(),
         value = attr.value.trim();
-      if (name.startsWith('on') || ((name === 'href' || name === 'src') && /^\s*(javascript|vbscript):/i.test(value))) {
+      const _cleanVal = value.replace(/[\u0000-\u0020\u007f]/g, '');
+      const _urlAttrs = ['href','src','xlink:href','action','formaction','poster','background','cite','data'];
+      if (name.startsWith('on') || name === 'srcdoc' ||
+          (_urlAttrs.includes(name) && /^(javascript|vbscript|data:(?!image\/(png|jpe?g|gif|webp|svg\+xml)))/i.test(_cleanVal)) ||
+          (name === 'style' && /(position\s*:\s*(fixed|absolute)|url\s*\(\s*['"]?https?:|expression\s*\()/i.test(value))) {
         el.removeAttribute(attr.name);
       }
     });
@@ -5452,9 +5456,10 @@ function appendSlideOutlineToUI(result) {
 // already awaiting review is always allowed to finish, even if the switch is turned
 // off meanwhile, so a half-finished flow is never stranded.
 function _isPdfOutlineReviewEnabled() {
-  try {
-    return typeof window.getStudioSetting !== 'function' || window.getStudioSetting('pdfOutlineReview') !== false;
-  } catch (_) { return true; }
+  // Simplified flow: no outline approval gate. The setup wizard already
+  // collects length/language; the document is written directly so a chat
+  // outline can never be mistaken for a created note.
+  return false;
 }
 
 // "AI suggestions" switch (Settings > Preference). When OFF the AI must not ask
@@ -6159,7 +6164,7 @@ async function sendChatPromptToAI() {
     if (intentPayload.intent === 'create_pdf' && !intentPayload.chatCompanion &&
         !APP_STATE.pendingExamOutline &&
         !_isExamLikeRequest(promptText) &&
-        (_isPdfOutlineReviewEnabled() || !!APP_STATE.pendingPDFOutline)) {
+        (_isPdfOutlineReviewEnabled())) { APP_STATE.pendingPDFOutline = null;
       const _pdfPending = APP_STATE.pendingPDFOutline;
       const _pdfFileContext = typeof buildAttachmentContextForAI === 'function'
         ? buildAttachmentContextForAI(promptText, true, intentPayload) : '';
@@ -7050,7 +7055,7 @@ async function sendChatPromptToAI() {
           inputField.focus();
           return;
         }
-        if (directResult && directResult.ok) {
+        if (directResult && directResult.ok && typeof getAllCanvasHTML==='function' && getAllCanvasHTML().replace(/<[^>]+>/g,'').trim().length>20 && !getAllCanvasHTML().includes('Start typing here')) {
           APP_STATE.pendingClarify = null;
           if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', 'PDF generated successfully.');
@@ -7088,7 +7093,7 @@ async function sendChatPromptToAI() {
           inputField.focus();
           return;
         }
-        if (directSuccess === true) {
+        if (directSuccess === true && typeof getAllCanvasHTML==='function' && getAllCanvasHTML().replace(/<[^>]+>/g,'').trim().length>20 && !getAllCanvasHTML().includes('Start typing here')) {
           APP_STATE.pendingClarify = null;
           if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
           if (typeof displayToastNotification === 'function') displayToastNotification(`${intentPayload.length === 'long_pdf' ? (intentPayload.extraDetail ? 'Extra Detailed' : 'Long') : 'Short'} PDF generated.`);
