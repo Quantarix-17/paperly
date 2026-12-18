@@ -9462,3 +9462,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #document-view-container{ padding:28px 16px 48px; }
 
 #at-command-chips,#at-command-menu,#at-command-menu-backdrop{display:none !important}
+
+/* ===== Mobile header fix: everything fits one row ===== */
+@media (max-width:760px){
+  #topbar{ flex-wrap:nowrap; overflow:hidden; padding:8px 10px; gap:6px; }
+  .logo-text{ display:none !important; }
+  #paperly-theme-name{ display:none !important; }
+  #paperly-theme-btn{ padding:6px 8px !important; }
+  #paperly-mode-toggle button{ padding:6px 12px !important; font-size:.9rem; }
+  #paperly-download-btn{ padding:8px 12px; white-space:nowrap; }
+  #topbar-new-fab-btn{ flex:0 0 auto; }
+  #topbar .spacer{ flex:1 1 auto; min-width:0; }
+}
