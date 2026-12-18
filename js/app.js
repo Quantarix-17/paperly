@@ -6120,6 +6120,14 @@ function appendSuggestionMessageToUI(message, suggestions) {
 // ============================================================
 
 async function sendChatPromptToAI() {
+  // Decision routing awaits up to ~12s before isAIGenerating is set;
+  // without this guard a double-tap/Enter+click routes+generates twice.
+  if (APP_STATE._sendInProgress) return;
+  APP_STATE._sendInProgress = true;
+  try { await _sendChatPromptInner(); }
+  finally { APP_STATE._sendInProgress = false; }
+}
+async function _sendChatPromptInner() {
   try {
     const inputField = document.getElementById('chat-input-textarea');
     if (_isChatInputLockedForOptions()) {
