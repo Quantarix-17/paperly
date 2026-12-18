@@ -5161,6 +5161,7 @@ function _setPendingClarifyState(intentId, originalPrompt, question, language = 
     language: resolvedLanguage,
     qaHistory
   };
+  try { localStorage.setItem('paperly_pending_clarify', JSON.stringify(APP_STATE.pendingClarify)); } catch (_) {}
 }
 
 function _hasAttachedFiles0() {
@@ -5897,6 +5898,7 @@ async function sendChatPromptToAI() {
 
     // Pending clarify continuation: the follow-up IS the topic/answer for
     // the original creation request — never re-route it as fresh chat.
+    if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
     const _pendingIntent = APP_STATE.pendingClarify && APP_STATE.pendingClarify.intent;
     APP_STATE.selectedCommands=(APP_STATE.selectedCommands||[]).filter(c=>c.category!=='intent');
     if (_pendingIntent && typeof attemptAddAtCommand === 'function') {
