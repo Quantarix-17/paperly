@@ -1,0 +1,236 @@
+// Paperly Markdown import: .md / .markdown file -> document editor HTML.
+// Self-contained (no CDN) so it works offline. Supports headings, paragraphs,
+// bold/italic/strike, inline code, links, images, nested + task lists,
+// blockquotes, horizontal rules, pipe tables, fenced code, and LaTeX math
+// ($...$ and $$...$$, kept as-is for the KaTeX math renderer).
+(function () {
+  'use strict';
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+  function safeUrl(url) {
+    var u = String(url || '').trim();
+    if (/^(https?:|mailto:|tel:|#|\/|\.)/i.test(u)) return u;
+    if (/^data:image\//i.test(u)) return u;
+    return '';
+  }
+
+  // Inline formatting. Code spans and math are stashed first so their
+  // contents are never reinterpreted as markdown.
+  function inline(text) {
+    var stash = [];
+    function keep(html) { stash.push(html); return '\u0001' + (stash.length - 1) + '\u0002'; }
+    var s = String(text == null ? '' : text);
+    s = s.replace(/`([^`\n]+)`/g, function (_, c) { return keep('<code>' + esc(c) + '</code>'); });
+    s = s.replace(/\$\$([\s\S]+?)\$\$/g, function (_, m) { return keep('$$' + m + '$$'); });
+    s = s.replace(/\$([^$\n]+?)\$/g, function (_, m) { return keep('$' + m + '$'); });
+    s = s.replace(/\\\(([\s\S]+?)\\\)/g, function (_, m) { return keep('\\(' + m + '\\)'); });
+    s = esc(s);
+    // images then links
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, function (_, alt, url) {
+      var u = safeUrl(url.replace(/&amp;/g, '&'));
+      return u ? '<img src="' + esc(u) + '" alt="' + alt + '" style="max-width:100%;height:auto;">' : alt;
+    });
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, function (_, label, url) {
+      var u = safeUrl(url.replace(/&amp;/g, '&'));
+      return u ? '<a href="' + esc(u) + '">' + label + '</a>' : label;
+    });
+    s = s.replace(/\*\*\*([^*]+)\*\*\*/g, '<b><i>$1</i></b>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    s = s.replace(/__([^_]+)__/g, '<b>$1</b>');
+    s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>');
+    s = s.replace(/(^|[^_\w])_([^_\n]+)_/g, '$1<i>$2</i>');
+    s = s.replace(/~~([^~]+)~~/g, '<s>$1</s>');
+    s = s.replace(/==([^=]+)==/g, '<mark>$1</mark>');
+    s = s.replace(/\u0001(\d+)\u0002/g, function (_, i) { return stash[+i] || ''; });
+    return s;
+  }
+
+  function splitRow(line) {
+    var t = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+    var cells = [], cur = '', i;
+    for (i = 0; i < t.length; i++) {
+      if (t[i] === '\\' && t[i + 1] === '|') { cur += '|'; i++; }
+      else if (t[i] === '|') { cells.push(cur.trim()); cur = ''; }
+      else cur += t[i];
+    }
+    cells.push(cur.trim());
+    return cells;
+  }
+  function isTableSep(line) {
+    return /^\s*\|?[\s:|-]+\|?\s*$/.test(line) && line.indexOf('-') >= 0 && line.indexOf('|') >= 0;
+  }
+
+  function markdownToHTML(md) {
+    var src = String(md == null ? '' : md).replace(/\r\n?/g, '\n');
+    var title = '';
+    // YAML front matter: keep title, drop the rest
+    var fm = src.match(/^---\n([\s\S]*?)\n---\n?/);
+    if (fm) {
+      var tm = fm[1].match(/^\s*title\s*:\s*["']?(.+?)["']?\s*$/im);
+      if (tm) title = tm[1].trim();
+      src = src.slice(fm[0].length);
+    }
+    var lines = src.split('\n');
+    var out = [];
+    if (title) out.push('<h1>' + inline(title) + '</h1>');
+    var i = 0, para = [];
+    function flushPara() {
+      if (!para.length) return;
+      out.push('<p>' + para.map(inline).join('<br>') + '</p>');
+      para = [];
+    }
+    while (i < lines.length) {
+      var line = lines[i];
+      var trimmed = line.trim();
+
+      // fenced code
+      var fence = trimmed.match(/^(```+|~~~+)\s*([\w+-]*)\s*$/);
+      if (fence) {
+        flushPara();
+        var marker = fence[1][0], buf = [];
+        i++;
+        while (i < lines.length && lines[i].trim().indexOf(marker.repeat(3)) !== 0) { buf.push(lines[i]); i++; }
+        i++; // closing fence
+        out.push('<pre><code' + (fence[2] ? ' class="language-' + esc(fence[2]) + '"' : '') + '>' + esc(buf.join('\n')) + '</code></pre>');
+        continue;
+      }
+      // display math block
+      if (/^\$\$/.test(trimmed)) {
+        flushPara();
+        var mbuf = [trimmed];
+        if (!/\$\$\s*$/.test(trimmed.slice(2))) {
+          i++;
+          while (i < lines.length) { mbuf.push(lines[i].trim()); if (/\$\$\s*$/.test(lines[i].trim())) break; i++; }
+        }
+        i++;
+        out.push('<p>' + esc(mbuf.join('\n')) + '</p>');
+        continue;
+      }
+      if (!trimmed) { flushPara(); i++; continue; }
+      // heading (ATX)
+      var h = trimmed.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
+      if (h) {
+        flushPara();
+        var lvl = Math.min(h[1].length, 6);
+        out.push('<h' + lvl + '>' + inline(h[2]) + '</h' + lvl + '>');
+        i++; continue;
+      }
+      // setext heading
+      if (para.length === 1 && /^(=+|-+)\s*$/.test(trimmed)) {
+        var sl = trimmed[0] === '=' ? 1 : 2;
+        out.push('<h' + sl + '>' + inline(para[0]) + '</h' + sl + '>');
+        para = []; i++; continue;
+      }
+      // horizontal rule
+      if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed.replace(/\s/g, ''))) {
+        flushPara(); out.push('<hr>'); i++; continue;
+      }
+      // table
+      if (trimmed.indexOf('|') >= 0 && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        flushPara();
+        var head = splitRow(line);
+        var aligns = splitRow(lines[i + 1]).map(function (c) {
+          return /^:-+:$/.test(c) ? 'center' : /^-+:$/.test(c) ? 'right' : 'left';
+        });
+        i += 2;
+        var rows = [];
+        while (i < lines.length && lines[i].trim() && lines[i].indexOf('|') >= 0) { rows.push(splitRow(lines[i])); i++; }
+        var th = head.map(function (c, j) { return '<th style="text-align:' + (aligns[j] || 'left') + '">' + inline(c) + '</th>'; }).join('');
+        var tb = rows.map(function (r) {
+          return '<tr>' + head.map(function (_, j) {
+            return '<td style="text-align:' + (aligns[j] || 'left') + '">' + inline(r[j] || '') + '</td>';
+          }).join('') + '</tr>';
+        }).join('');
+        out.push('<table><thead><tr>' + th + '</tr></thead><tbody>' + tb + '</tbody></table>');
+        continue;
+      }
+      // blockquote
+      if (/^>/.test(trimmed)) {
+        flushPara();
+        var q = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+        out.push('<blockquote>' + markdownToHTML(q.join('\n')) + '</blockquote>');
+        continue;
+      }
+      // lists (nested by indent, task items)
+      if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) {
+        flushPara();
+        var items = [];
+        while (i < lines.length) {
+          var m = lines[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+          if (m) { items.push({ indent: m[1].replace(/\t/g, '  ').length, ordered: /\d/.test(m[2]), text: m[3] }); i++; }
+          else if (lines[i].trim() && /^\s{2,}\S/.test(lines[i]) && items.length) {
+            items[items.length - 1].text += ' ' + lines[i].trim(); i++;
+          } else break;
+        }
+        var li = 0;
+        while (li < items.length) {
+          var part = renderList(items, li, items[li].indent);
+          out.push(part.html);
+          li = part.next;
+        }
+        continue;
+      }
+      para.push(trimmed);
+      i++;
+    }
+    flushPara();
+    return out.join('\n');
+  }
+
+  function renderList(items, start, baseIndent) {
+    var ordered = items[start].ordered;
+    var tag = ordered ? 'ol' : 'ul';
+    var html = '<' + tag + '>', i = start;
+    while (i < items.length && items[i].indent >= baseIndent) {
+      if (items[i].indent > baseIndent) break;
+      if (i > start && items[i].ordered !== ordered) break;
+      var text = items[i].text, task = text.match(/^\[( |x|X)\]\s+(.*)$/);
+      var inner = task
+        ? (task[1].toLowerCase() === 'x' ? '☑ ' : '☐ ') + inline(task[2])
+        : inline(text);
+      i++;
+      if (i < items.length && items[i].indent > baseIndent) {
+        var sub = renderList(items, i, items[i].indent);
+        inner += sub.html; i = sub.next;
+      }
+      html += '<li>' + inner + '</li>';
+    }
+    return { html: html + '</' + tag + '>', next: i };
+  }
+
+  function isMarkdownFile(name) {
+    return /\.(md|markdown|mdown|mkd)$/i.test(String(name || ''));
+  }
+
+  // Convert attached markdown file(s) into the document editor.
+  // Returns true when a document was built.
+  async function paperlyMarkdownToDocument(entries) {
+    var mdEntries = (entries || []).filter(function (e) { return e && isMarkdownFile(e.name) && e.content; });
+    if (!mdEntries.length) return false;
+    var html = mdEntries.map(function (e) {
+      var body = markdownToHTML(e.content);
+      // No heading in the file: use the file name as the title.
+      if (!/<h1[\s>]/.test(body)) {
+        var t = e.name.replace(/\.(md|markdown|mdown|mkd)$/i, '').replace(/[-_]+/g, ' ').trim();
+        if (t) body = '<h1>' + esc(t) + '</h1>\n' + body;
+      }
+      return body;
+    }).join('\n<hr>\n');
+    if (typeof setCreationMode === 'function') { try { setCreationMode('pdf'); } catch (_) {} }
+    if (typeof setDocumentHTMLAndPaginate === 'function') {
+      await setDocumentHTMLAndPaginate(html, true, true);
+    }
+    if (typeof setMobileView === 'function') setMobileView('editor');
+    if (typeof switchPreviewTabDesktop === 'function') switchPreviewTabDesktop('editor');
+    return true;
+  }
+
+  window.paperlyMarkdownToHTML = markdownToHTML;
+  window.paperlyIsMarkdownFile = isMarkdownFile;
+  window.paperlyMarkdownToDocument = paperlyMarkdownToDocument;
+})();

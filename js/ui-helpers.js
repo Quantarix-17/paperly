@@ -1852,7 +1852,7 @@ window.paperlyPlusMenu = function () {
       '<b>' + it[1] + '</b><div style="font-size:.82rem;opacity:.65">' + it[2] + '</div></button>';
   }).join('') +
     '<div style="padding:8px 12px 6px;border-top:1px solid var(--line,#e5e7eb);font-size:.78rem;line-height:1.5;opacity:.65">' +
-    'File: PDF, Word (.docx), ছবি (PNG/JPG/WebP/BMP), .txt। একসাথে কয়েকটা দেওয়া যায়; খুব বড় file হলে পড়তে সময় বেশি লাগবে।</div>';
+    'File: PDF, Word (.docx), Markdown (.md), ছবি (PNG/JPG/WebP/BMP), .txt। .md দিলে সরাসরি PDF বানানো যাবে। একসাথে কয়েকটা দেওয়া যায়; খুব বড় file হলে পড়তে সময় বেশি লাগবে।</div>';
   document.body.appendChild(box);
   box.querySelectorAll('[data-act]').forEach(function (b) {
     b.onclick = function () {

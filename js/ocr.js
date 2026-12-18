@@ -2271,13 +2271,17 @@ async function handleFileUploads(fileList) {
         }
         window.APP_STATE.attachedFiles[job.fileId] = {
           ...makeAttachedFileContent(file, extractedContent),
+          kind: (typeof paperlyIsMarkdownFile === 'function' && paperlyIsMarkdownFile(file.name)) ? 'markdown' : undefined,
+          markdownContent: (typeof paperlyIsMarkdownFile === 'function' && paperlyIsMarkdownFile(file.name)) ? String(extractedContent || '').slice(0, 500000) : undefined,
           status: extractedContent ? 'ready' : 'skipped', sourceMode: 'ocr', order: job.index,
           needsVision: job.ext === 'pdf' && Array.isArray(extractTextFromPDFWithOCRFallback.lastVisionDataUrls) && extractTextFromPDFWithOCRFallback.lastVisionDataUrls.length > 0,
           visionDataUrls: job.ext === 'pdf' && Array.isArray(extractTextFromPDFWithOCRFallback.lastVisionDataUrls) ? extractTextFromPDFWithOCRFallback.lastVisionDataUrls : [],
           figureTokens: job.ext === 'pdf' && Array.isArray(extractTextFromPDFWithOCRFallback.lastFigureTokens) ? extractTextFromPDFWithOCRFallback.lastFigureTokens : []
         };
         if (typeof displayToastNotification === 'function') {
-          displayToastNotification(`✅ লোড হয়েছে: ${file.name} — Studio OCR দিয়ে পড়া হয়ে গেছে`);
+          displayToastNotification((typeof paperlyIsMarkdownFile === 'function' && paperlyIsMarkdownFile(file.name))
+            ? `✅ লোড হয়েছে: ${file.name}`
+            : `✅ লোড হয়েছে: ${file.name} — Studio OCR দিয়ে পড়া হয়ে গেছে`);
         }
       } catch (error) {
         console.error(`Attachment read failed for ${file.name}:`, error);
@@ -2290,6 +2294,21 @@ async function handleFileUploads(fileList) {
         }
       }
     }
+    // Markdown upload -> straight into the document editor, ready for
+    // Download/Share as PDF. The file also stays attached for chat.
+    try {
+      const mdEntries = otherJobs
+        .map(j => window.APP_STATE.attachedFiles[j.fileId])
+        .filter(f => f && f.kind === 'markdown' && f.markdownContent)
+        .map(f => ({ name: f.name, content: f.markdownContent }));
+      if (mdEntries.length && typeof paperlyMarkdownToDocument === 'function') {
+        if (await paperlyMarkdownToDocument(mdEntries)) {
+          if (typeof displayToastNotification === 'function') {
+            displayToastNotification('Markdown থেকে ডকুমেন্ট তৈরি হয়েছে — PDF পেতে Download চাপো');
+          }
+        }
+      }
+    } catch (mdErr) { console.error('[md] convert failed', mdErr); }
   } finally {
     const input = document.getElementById('file-upload-input');
     if (input) input.value = '';
@@ -2325,6 +2344,24 @@ function renderAttachmentBar() {
     removeBtn.addEventListener('click', (e) => { e.stopPropagation(); removeAttachedFile(id); });
     tag.appendChild(removeBtn);
 
+    if (fileData.kind === 'markdown' || (typeof paperlyIsMarkdownFile === 'function' && paperlyIsMarkdownFile(fileData.name))) {
+      const pdfBtn = document.createElement('button');
+      pdfBtn.type = 'button';
+      pdfBtn.className = 'ai-vision-btn';
+      pdfBtn.textContent = 'PDF বানাও';
+      pdfBtn.title = 'এই Markdown ফাইল থেকে ডকুমেন্ট বানাও';
+      pdfBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const md = fileData.markdownContent || fileData.content || '';
+        if (md && typeof paperlyMarkdownToDocument === 'function' &&
+            await paperlyMarkdownToDocument([{ name: fileData.name, content: md }])) {
+          if (typeof displayToastNotification === 'function') {
+            displayToastNotification('Markdown থেকে ডকুমেন্ট তৈরি হয়েছে — PDF পেতে Download চাপো');
+          }
+        }
+      });
+      tag.appendChild(pdfBtn);
+    }
     const hasContent = fileData.content && fileData.content.length > 0;
     if (!hasContent) {
       const btn = document.createElement('button');

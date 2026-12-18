@@ -1,6 +1,6 @@
 // PaperLy — service worker (app shell offline cache).
 // Code update dile CACHE_VERSION ta bodle din (v1 -> v2), tahole purono cache muche jabe.
-const CACHE_VERSION = 'v64';
+const CACHE_VERSION = 'v65';
 const SHELL_CACHE = 'shell-' + CACHE_VERSION;
 const LIB_CACHE = 'libs-stable-v1';
 
@@ -9,7 +9,7 @@ const SHELL_FILES = [
   './css/styles.css',
   './js/config.js', './js/constants.js', './js/ui-helpers.js', './js/i18n.js', './js/tab-manager.js',
   './js/ai-models.js', './js/command-menu.js', './js/math-renderer.js',
-  './js/document-editor.js', './js/ocr.js', './js/pdf-export.js',
+  './js/document-editor.js', './js/markdown-import.js', './js/ocr.js', './js/pdf-export.js',
   './js/chart-library.js', './js/illustration-library.js',
   './js/element-library.js', './js/instruction-panel.js', './js/slide-studio.js', './js/word-export.js', './js/app.js',
   './js/firebase-config.js', './js/paperly-vault.js', './js/paperly-cloud.js',

@@ -6053,6 +6053,30 @@ async function sendChatPromptToAI() {
     let promptText = typeof parseAndStripInlineCommandTokens === 'function' ? parseAndStripInlineCommandTokens(rawInputValue).trim() : rawInputValue.trim();
     if (!promptText) promptText = APP_STATE.selectedCommands.length > 0 ? 'নির্বাচিত @ command-এর সেটিংস প্রয়োগ করো।' : '';
 
+    // "md থেকে PDF বানাও": convert the attached Markdown file directly,
+    // no AI call needed. Only when a .md is attached (or clearly asked).
+    const _mdAsk = /(\bmd\b|markdown|মার্কডাউন)/i.test(promptText) &&
+      /(pdf|পিডিএফ|বানাও|বানিয়ে|তৈরি|convert|কনভার্ট)/i.test(promptText);
+    if (_mdAsk && typeof paperlyMarkdownToDocument === 'function') {
+      const _mdEntries = Object.values(APP_STATE.attachedFiles || {})
+        .filter(f => f && (f.kind === 'markdown' || (typeof paperlyIsMarkdownFile === 'function' && paperlyIsMarkdownFile(f.name))))
+        .map(f => ({ name: f.name, content: f.markdownContent || f.content || '' }))
+        .filter(f => f.content);
+      if (_mdEntries.length) {
+        appendChatMessageToUI('user', promptText);
+        inputField.value = '';
+        if (typeof autoResizeTextarea === 'function') autoResizeTextarea(inputField);
+        if (await paperlyMarkdownToDocument(_mdEntries)) {
+          appendChatMessageToUI('ai', 'Markdown ফাইল থেকে ডকুমেন্ট তৈরি করে দিলাম। PDF পেতে উপরের Download বাটন চাপো, চাইলে Share-ও করতে পারো।');
+        }
+        return;
+      }
+      appendChatMessageToUI('user', promptText);
+      inputField.value = '';
+      appendChatMessageToUI('ai', 'আগে + বাটন চেপে .md ফাইলটা যোগ করো, তারপর আমি সেটা থেকে PDF বানিয়ে দেব।');
+      return;
+    }
+
     // Pending clarify continuation: the follow-up IS the topic/answer for
     // the original creation request — never re-route it as fresh chat.
     if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
