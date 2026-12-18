@@ -9481,3 +9481,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* Background toggle OFF: plain white page (theme colours stay on text/accents) */
 :root.paperly-bg-off:not(.dark) .doc-page-canvas[class]{ background:#ffffff !important; }
 :is(:where(html.paperly-bg-off:not(.editor-page-light)).dark, :where(html.paperly-bg-off:not(.editor-page-light) .dark)) .doc-page-canvas[class]:where(:not(.pdf-export-measure-page)){ background:#16171c !important; }
+
+/* Mobile: hide side scrollbar */
+@media (max-width:760px){
+  *{ scrollbar-width:none !important; }
+  *::-webkit-scrollbar{ display:none !important; width:0 !important; height:0 !important; }
+}
