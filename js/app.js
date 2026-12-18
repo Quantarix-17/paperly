@@ -6207,6 +6207,7 @@ async function _sendChatPromptInner() {
         manualChip: [_manualIntentChips.map(c => c.id).join(', '), APP_STATE._starterKind ? 'starter:' + APP_STATE._starterKind : ''].filter(Boolean).join(', ') || null,
         hasMarkdown: _mdEntries.length > 0,
         attachments: Object.values(APP_STATE.attachedFiles || {}).filter(Boolean).map(f => String(f.name || f.kind || 'file')).slice(0, 6),
+        recentUser: (APP_STATE.chatHistory || []).filter(m => m && m.role === 'user').slice(-3).map(m => String(m.content || '').slice(0, 200)),
         hasDocument: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'pdf'),
         hasDeck: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'slides')
       });

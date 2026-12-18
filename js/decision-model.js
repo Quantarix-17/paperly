@@ -156,6 +156,10 @@
       context.manualChip ? 'User picked this action in the + menu before typing: ' + context.manualChip +
         ' (a strong hint of intent: starter:exam-mcq/exam-creative/exam-mixed/exam-generic means a bare topic typed next is an exam request of that type; starter:note = create_pdf, starter:slides = create_slides, starter:explain = chat/explain; but a greeting/question typed with it is still chat, and an explicit different request in the message wins).' : 'No + menu action picked.'
     ];
+    if (context.recentUser && context.recentUser.length) {
+      ctxLines.push('Recent user messages (for follow-ups like "ওইটা দিয়ে স্লাইড বানাও" / "আগের topic-এ প্রশ্ন বানাও" — the topic may come from these): ' +
+        context.recentUser.map(function (m) { return '"' + String(m).slice(0, 200) + '"'; }).join(' | '));
+    }
     if (context.pendingClarify) {
       ctxLines.push('PENDING CLARIFY: Paperly previously asked a clarifying question for an unfinished ' +
         context.pendingClarify.intent + ' request. Original request: "' +
