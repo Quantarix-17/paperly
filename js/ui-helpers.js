@@ -1708,11 +1708,26 @@ window.paperlySyncModeToggle = function () {
 (function () {
   function hasFile() {
     try {
+      // 1) Slide deck (non-blank)
+      if (window.APP_STATE && APP_STATE.slideDeck && Array.isArray(APP_STATE.slideDeck.slides) &&
+          APP_STATE.slideDeck.slides.length &&
+          !(typeof _isBlankSlideDeck==='function'&&_isBlankSlideDeck(APP_STATE.slideDeck))) return true;
+      // 2) Live document DOM — generation writes here first; tab.htmlContent
+      //    only syncs on tab switch/save, so DOM is the reliable signal.
+      var pages=document.querySelectorAll('#document-view-container .doc-page-canvas, .doc-page-canvas:not(.pdf-export-measure-page)');
+      for(var i=0;i<pages.length;i++){
+        var t=(pages[i].innerText||'')
+          .replace(/Start typing here[^\n]*/g,'')
+          .replace(/Created by Tamim Hossen Emon|Department of Statistics and Data Science|Session:\s*2025-2026|Islamic University,?\s*Kushtia|Page \d+ of \d+/g,'')
+          .trim();
+        if(t.length>40) return true;
+        if(pages[i].querySelector('img,table,svg,canvas')) return true;
+      }
+      // 3) Active tab state (restored/loaded documents)
       if (typeof TAB_MANAGER!=='undefined' && typeof _tabHasGeneratedContent==='function') {
         var tab=(TAB_MANAGER.tabs||[]).find(function(t){return t.id===TAB_MANAGER.activeId;});
-        if(tab) return !!_tabHasGeneratedContent(tab).hasContent;
+        if(tab && _tabHasGeneratedContent(tab).hasContent) return true;
       }
-      if (window.APP_STATE && APP_STATE.slideDeck && !(typeof _isBlankSlideDeck==='function'&&_isBlankSlideDeck(APP_STATE.slideDeck))) return true;
     } catch(e){}
     return false;
   }

@@ -196,7 +196,7 @@
       '  font-size:.68rem;font-weight:800;background:var(--sk-accent);color:var(--sk-on-accent);}',
       /* ONE shared row: running @ command chips + skill chips sit together */
       '#chips-row{display:none;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 14px 2px;flex:0 0 auto;min-width:0;max-width:100%;}',
-      '#chips-row:has(.at-chip,.skill-chip){display:flex;}',
+      '#chips-row:has(.skill-chip){display:flex;}',
       '#chips-row #skill-chips{display:contents!important;padding:0!important;}',
       '.skill-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;border-radius:var(--radius-pill,999px);',
       '  font-size:.75rem;font-weight:700;color:var(--sk-text);background:var(--sk-accent-soft);',

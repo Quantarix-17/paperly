@@ -1037,6 +1037,10 @@ function renderSelectedCommandChips() {
   const wrap = document.getElementById('at-command-chips');
   if (!wrap) return;
   wrap.innerHTML = '';
+  // Command/intent/theme/format chips removed from UI (theme in header,
+  // format in PDF setup, intent routed by Decision model). Keep state only.
+  wrap.style.display = 'none';
+  return;
   const selectedCommands = window.APP_STATE?.selectedCommands || [];
   const commandButton = document.getElementById('at-command-btn');
   if (commandButton) {
