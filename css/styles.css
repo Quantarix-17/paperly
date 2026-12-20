@@ -1360,6 +1360,17 @@ html.dark #creation-mode-select,
 }
 .dark #send-message-btn.icon-btn.primary:not(:disabled):hover { background: rgba(var(--ink-rgb),0.14) !important; }
 #send-message-btn svg { display: block; width: 20px; height: 20px; }
+/* Stop button: visible for the whole generation run (decision phase too) */
+#stop-generation-btn {
+  align-items: center; gap: 5px; flex: 0 0 auto; width: auto; min-width: 44px;
+  padding: 0 12px; border-radius: 999px; font-weight: 700; font-size: .85rem;
+  color: #b91c1c; border: 1px solid rgba(185,28,28,.45);
+  background: rgba(185,28,28,.08); cursor: pointer;
+}
+#stop-generation-btn:not(:disabled):hover { background: rgba(185,28,28,.16); }
+#stop-generation-btn:disabled { opacity: .55; cursor: default; }
+#stop-generation-btn svg { display: block; }
+.dark #stop-generation-btn { color: #fca5a5; border-color: rgba(252,165,165,.45); background: rgba(185,28,28,.18); }
 #file-attach-btn svg {
   width: 20px !important;
   height: 20px !important;

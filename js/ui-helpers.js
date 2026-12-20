@@ -576,8 +576,12 @@ const ProgressUI = {
     this._startQuoteRotation();
 
     const cancel = document.getElementById('cancel-processing-btn');
-    if (cancel) cancel.disabled = false;
-    if (typeof resetCancellationState === 'function') resetCancellationState();
+    if (cancel) { cancel.disabled = false; cancel.textContent = 'বাতিল করো'; }
+    // A writer showing this overlay after the user already pressed Stop
+    // during the decision/clarify phase must not silently un-cancel the
+    // run. Outside a chat send (OCR etc.) show() still resets as before.
+    var _inSend = !!(window.APP_STATE && APP_STATE._sendInProgress);
+    if (!_inSend && typeof resetCancellationState === 'function') resetCancellationState();
 
     this._startTicker();
   },
@@ -1335,9 +1339,33 @@ function requestCancelProcessing() {
   const cancelBtn = document.getElementById('cancel-processing-btn');
   if (cancelBtn) { cancelBtn.disabled = true;
     cancelBtn.textContent = 'বাতিল করা হচ্ছে…'; }
+  const stopBtn = document.getElementById('stop-generation-btn');
+  if (stopBtn) { stopBtn.disabled = true;
+    stopBtn.setAttribute('aria-label', 'বাতিল করা হচ্ছে');
+    stopBtn.title = 'বাতিল করা হচ্ছে…'; }
+  // The typing bubble must not linger as a fake "still generating" state.
+  document.querySelectorAll('#chat-history .chat-message .loading-dots').forEach(function (el) {
+    const bubble = el.closest('.chat-message');
+    if (bubble) bubble.remove();
+  });
   if (ProgressUI && typeof ProgressUI.hide === 'function') ProgressUI.hide();
   displayToastNotification('বাতিল হয়েছে — কাজ এখনই থামানো হয়েছে।');
 }
+
+// Visible Stop button next to Send for the whole send (decision phase
+// included — before, only the progress overlay had a cancel button, so
+// the typing-bubble phase had no way to stop a run).
+function paperlySetStopVisible(visible) {
+  const stopBtn = document.getElementById('stop-generation-btn');
+  if (!stopBtn) return;
+  stopBtn.style.display = visible ? 'inline-flex' : 'none';
+  if (visible) {
+    stopBtn.disabled = false;
+    stopBtn.setAttribute('aria-label', 'থামাও');
+    stopBtn.title = 'থামাও';
+  }
+}
+window.paperlySetStopVisible = paperlySetStopVisible;
 
 function resetCancellationState() {
   isCancellationRequested = false;
@@ -1346,6 +1374,10 @@ function resetCancellationState() {
   const cancelBtn = document.getElementById('cancel-processing-btn');
   if (cancelBtn) { cancelBtn.disabled = false;
     cancelBtn.textContent = 'বাতিল করো'; }
+  const stopBtn = document.getElementById('stop-generation-btn');
+  if (stopBtn) { stopBtn.disabled = false;
+    stopBtn.setAttribute('aria-label', 'থামাও');
+    stopBtn.title = 'থামাও'; }
 }
 
 async function waitWhilePaused() {
@@ -1495,7 +1527,9 @@ function paperlyStarter(kind) {
     }
   } catch (_) {}
   if (t.mode && typeof setCreationMode === 'function') { try { setCreationMode(t.mode); } catch (_) {} }
-  try { if (window.APP_STATE) APP_STATE._starterKind = kind; } catch (_) {}
+  // Manual choice is FINAL over routing (see paperlyResolveManualChoice):
+  // record it for the next send; a later toggle tap replaces it.
+  try { if (window.APP_STATE) { APP_STATE._starterKind = kind; APP_STATE._manualToggleKind = null; } } catch (_) {}
   var row2 = document.getElementById('starter-exam-types');
   if (row2) row2.hidden = true;
   var chip2 = document.getElementById('starter-exam-chip');
@@ -2051,6 +2085,9 @@ window.paperlySetMode = function (mode) {
   var sel=document.getElementById('creation-mode-select');
   if(sel&&sel.disabled){ if(typeof displayToastNotification==='function') displayToastNotification('এই ফাইলটা তৈরি হয়ে গেছে, নতুন ফাইলের জন্য + চাপো'); return; }
   if (typeof setCreationMode === 'function') setCreationMode(mode);
+  // Explicit toggle tap: manual format choice for the next send, final
+  // over automatic routing (a bare topic then creates in this format).
+  try { if (window.APP_STATE) { APP_STATE._manualToggleKind = mode === 'slides' ? 'toggle-slides' : 'toggle-pdf'; APP_STATE._starterKind = null; } } catch (_) {}
   // Manual toggle is final: switching format abandons a pending clarify
   // for the other format, so it cannot flip the toggle back on next send.
   try {

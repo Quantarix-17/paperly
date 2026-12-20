@@ -472,6 +472,25 @@ function _documentHasRealContent(minChars) {
 }
 window._documentHasRealContent = _documentHasRealContent;
 
+// Deck equivalent: a placeholder/Untitled 1-slide deck is NOT a created
+// deck, and title-only slides with no body anywhere are not either.
+function _deckHasRealContent(deck) {
+  const d = deck || (typeof APP_STATE !== 'undefined' ? APP_STATE.slideDeck : null);
+  if (!d || !Array.isArray(d.slides) || !d.slides.length) return false;
+  if (typeof _isBlankSlideDeck === 'function' && _isBlankSlideDeck(d)) return false;
+  const bodyKeys = ['bullets', 'cards', 'stats', 'stat', 'steps', 'agenda', 'faq',
+    'comparison', 'profiles', 'blocks', 'columns', 'table', 'quote', 'items',
+    'rows', 'text', 'body', 'subtitle', 'caption', 'notes', 'visual',
+    'visualSVG', 'visualChartData', 'elements', 'image', 'chart'];
+  const hasVal = v => Array.isArray(v) ? v.some(hasVal)
+    : (v && typeof v === 'object') ? Object.keys(v).some(k => hasVal(v[k]))
+    : !!String(v == null ? '' : v).trim();
+  // A single title slide with a subtitle/body counts; a multi-slide deck
+  // needs body content on at least one slide beyond bare titles.
+  return d.slides.some(slide => slide && bodyKeys.some(k => hasVal(slide[k])));
+}
+window._deckHasRealContent = _deckHasRealContent;
+
 function updateCreationModeLockUI() {
   const select = document.getElementById('creation-mode-select');
   if (!select) return;
@@ -1393,7 +1412,12 @@ async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig
           signal: controller.signal
         }));
       } catch (netErr) {
-        if (netErr.name === 'AbortError') throw new Error('অনুরোধ বাতিল করা হয়েছে।');
+        if (netErr.name === 'AbortError' || isCancellationRequested) {
+          const cancelErr = new Error('অনুরোধ বাতিল করা হয়েছে।');
+          cancelErr.kind = 'cancelled';
+          cancelErr.name = 'AbortError';
+          throw cancelErr;
+        }
         throw new Error(`Network error — নেটওয়ার্ক সমস্যা: ${netErr.message}`);
       }
     }
@@ -1691,8 +1715,15 @@ function buildSharedRules(isMonochromeMode, outputLanguage, options) {
   const _capabilityRule = 'PAPERLY CAPABILITY RULE (MANDATORY, ALWAYS APPLIES — chat, PDF, slides and exam; never overridden): '
     + 'You are the AI inside Paperly, and Paperly CAN directly create PDF notes/documents, Word (.docx) documents, slide decks/presentations downloadable as PowerPoint (.pptx) and PDF, and exam/question papers (MCQ/OMR). '
     + 'NEVER claim you cannot create a PowerPoint (.pptx) file, slides, a presentation, a PDF, a Word file or an exam paper, and NEVER offer only the text/content for the user to copy into PowerPoint or another app instead. '
-    + 'When the user asks for slides/PPTX/PowerPoint/a presentation, the deck is created in the Slide tab/view and can be downloaded as PPTX or PDF from there — say so plainly (in Bangla, তুমি form, e.g. "হ্যাঁ, পারি — তোমার Slide deck Slide tab-এ তৈরি হবে, সেখান থেকে PPTX বা PDF Download করতে পারবে।") and ask for the topic only if none was given. '
+    + 'When the user asks for slides/PPTX/PowerPoint/a presentation, the deck is created in the Slide tab/view and can be downloaded as PPTX or PDF from there — in chat say only that it WILL be created there (future tense, Bangla তুমি form, e.g. "হ্যাঁ, পারি — topic দিলে Slide deck তৈরি হবে, সেখান থেকে PPTX বা PDF Download করতে পারবে।"), never that it already has been, and ask for the topic only if none was given. '
     + 'The same applies to PDF/Word/exam requests: Paperly creates the real file; never answer with content-only as a substitute.\n';
+  const _terminologyRule = 'TERMINOLOGY ACCURACY RULE (MANDATORY, ALWAYS APPLIES — chat, PDF, slides, exam): '
+    + 'Use the established standard term, spelled correctly. For a technical/scientific term, use its established Bangla term ONLY when you are sure of it (e.g. photosynthesis = সালোকসংশ্লেষণ); '
+    + 'when you are not sure of the Bangla term, keep the English term exactly as it is (Photosynthesis) and explain it in সহজ Bangla — never invent a Bangla translation, never guess a transliteration, and never drop or change letters of a term or proper noun (never ফটোসিনেসিস, never আলোকরসায়ন). '
+    + 'A correct English term with a clear Bangla explanation is always better than a made-up Bangla word.\n';
+  const _honestyRule = 'CREATION HONESTY RULE (MANDATORY, ALWAYS APPLIES): '
+    + 'Never claim a PDF, note, slide deck, presentation or exam paper has been created, is ready, or can be downloaded unless the app itself has verified the finished document/deck in the editor — in a chat reply you have NOT created any file in this turn, so never announce one as done. '
+    + 'If creation did not start or did not finish, say so plainly in Bangla (তুমি form) and say what the user should do next; do not cover it with a success claim.\n';
   const _tumiRule = 'ADDRESS RULE: In Bangla, ALWAYS address the user as তুমি (তুমি/তোমার/তোমাকে, verb forms চাও/করো/লেখো/দাও). NEVER use আপনি/আপনার or আপনি verb forms (চান/করুন/লিখুন) in chat replies, questions, summaries or document text addressed to the user.\n';
   const _skipStandingInstruction = !!(options && options.skipInstruction);
   // options.needs (from window.PromptNeeds.detect) = load only the modules this call needs.
@@ -2093,7 +2124,7 @@ function buildSharedRules(isMonochromeMode, outputLanguage, options) {
       solution: _modSolution
     });
   }
-  return _capabilityRule + _simpleLanguageRule + _tumiRule + _finalRules;
+  return _capabilityRule + _honestyRule + _terminologyRule + _simpleLanguageRule + _tumiRule + _finalRules;
 }
 
 // ===== PROMPT NEEDS HELPERS (modular prompts) =====
@@ -2973,6 +3004,17 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
     _accumulatedHTML = typeof getAllCanvasHTML === 'function' ? getAllCanvasHTML() : '';
     _updateLivePageNumberFromCurrentDocument();
 
+    if (!_documentHasRealContent()) {
+      // Sections ran but no real content landed (cover/title only):
+      // honest error here, and false so the caller cannot claim success.
+      if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
+      if (!isCancellationRequested && typeof appendChatMessageToUI === 'function') {
+        appendChatMessageToUI('error', 'নোট তৈরি হয়নি — document-এ আসল content আসেনি। আবার চেষ্টা করো।');
+      }
+      intentPayloadForGeneration = null;
+      _generationLockedModelConfig = null;
+      return false;
+    }
     if (allSectionsSuccess) {
       if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
       if (typeof ProgressUI !== 'undefined') { ProgressUI.finish();
@@ -2995,7 +3037,7 @@ async function generateComprehensiveDocumentStepByStep(promptText, fileContextSt
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
     if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
     intentPayloadForGeneration = null;
-    if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `ত্রুটি: ${error.message}`);
+    if (!isCancellationRequested && typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `ত্রুটি: ${error.message}`);
     return false;
   }
 }
@@ -3151,7 +3193,7 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
       const msg = 'AI কোনো ডকুমেন্ট কনটেন্ট তৈরি করেনি। আরও নির্দিষ্ট করে অনুরোধ করো, অথবা তোমার AI model সেটিংস দেখে নাও।';
       if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', msg);
       if (typeof displayToastNotification === 'function') displayToastNotification(msg);
-      return { ok: false, message: msg };
+      return { ok: false, message: msg, errorShown: true };
     }
 
     if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
@@ -3196,6 +3238,11 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
       // finish() with a delayed hide(); this path was missing it.
       setTimeout(() => { if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide(); }, 400);
     }
+    if (!_documentHasRealContent()) {
+      const msg = 'নোট তৈরি হয়নি — document-এ আসল content বসেনি। আবার চেষ্টা করো।';
+      if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', msg);
+      return { ok: false, message: msg, errorShown: true };
+    }
     return { ok: true };
   } catch (e) {
     // If the error happened before the first result came back, the chat
@@ -3203,6 +3250,10 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
     // ever gets shown after a confirmed non-clarify response) — clear it
     // here so an error doesn't leave a stuck "typing..." bubble.
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
+    if (isCancellationRequested || (e && e.kind === 'cancelled')) {
+      if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
+      return { ok: false, aborted: true, message: 'অনুরোধ বাতিল করা হয়েছে।' };
+    }
     console.error('[Default PDF Direct Mode] failed:', e);
     const errorMsg = (e && e.message) ? String(e.message) : 'অজানা ত্রুটি।';
     if (e && e.noModelConfigured) {
@@ -3218,7 +3269,7 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
       }
     }
     if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
-    return { ok: false, message: errorMsg };
+    return { ok: false, message: errorMsg, errorShown: true };
   }
 }
 
@@ -6133,8 +6184,21 @@ async function sendChatPromptToAI() {
   // without this guard a double-tap/Enter+click routes+generates twice.
   if (APP_STATE._sendInProgress) return;
   APP_STATE._sendInProgress = true;
+  // Fresh run: clear any stuck cancel flag from a previous run and show
+  // the Stop button for the WHOLE run (decision phase included). Only
+  // the flag — never the shared abort controller, which a background
+  // request may still own.
+  isCancellationRequested = false;
+  if (typeof paperlySetStopVisible === 'function') paperlySetStopVisible(true);
   try { await _sendChatPromptInner(); }
-  finally { APP_STATE._sendInProgress = false; }
+  finally {
+    APP_STATE._sendInProgress = false;
+    APP_STATE.isAIGenerating = false;
+    if (typeof paperlySetStopVisible === 'function') paperlySetStopVisible(false);
+    const _sendBtn = document.getElementById('send-message-btn');
+    if (_sendBtn) _sendBtn.disabled = false;
+    isCancellationRequested = false;
+  }
 }
 async function _sendChatPromptInner() {
   try {
@@ -6214,7 +6278,7 @@ async function _sendChatPromptInner() {
         pendingOutline: APP_STATE.pendingPDFOutline ? 'create_pdf'
           : APP_STATE.pendingExamOutline ? 'exam'
           : (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ? 'create_slides' : null,
-        manualAction: [_manualIntentOptions.map(c => c.id).join(', '), APP_STATE._starterKind ? 'starter:' + APP_STATE._starterKind : ''].filter(Boolean).join(', ') || null,
+        manualAction: [_manualIntentOptions.map(c => c.id).join(', '), APP_STATE._starterKind ? 'starter:' + APP_STATE._starterKind : '', APP_STATE._manualToggleKind ? APP_STATE._manualToggleKind.replace('toggle-', 'toggle:') : ''].filter(Boolean).join(', ') || null,
         hasMarkdown: _mdEntries.length > 0,
         attachments: Object.values(APP_STATE.attachedFiles || {}).filter(Boolean).map(f => String(f.name || f.kind || 'file')).slice(0, 6),
         recentUser: (APP_STATE.chatHistory || []).filter(m => m && m.role === 'user').slice(-3).map(m => String(m.content || '').slice(0, 200)),
@@ -6222,8 +6286,39 @@ async function _sendChatPromptInner() {
         hasDeck: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'slides')
       });
     }
+    // Stop pressed during the decision call: end the run here — never
+    // fall through into a chat/writer call after a cancel.
+    if (_decision.source === 'cancelled' || isCancellationRequested) {
+      APP_STATE._starterKind = null;
+      APP_STATE._manualToggleKind = null;
+      return;
+    }
+    // MANUAL CHOICE IS FINAL (Tamim rule): a starter chip / explicit
+    // toggle tap overrides automatic routing — decision may still pick
+    // clarify/wizard/outline, but cannot change the format or send a
+    // topic back to chat. See paperlyResolveManualChoice (decision-model.js).
+    const _manualKind = APP_STATE._starterKind || APP_STATE._manualToggleKind || null;
+    if (_manualKind && typeof paperlyResolveManualChoice === 'function') {
+      const _resolved = paperlyResolveManualChoice(_decision, _manualKind);
+      _decision = _resolved.decision;
+      if (_resolved.forcedIntent) {
+        // Fresh manual creation: stale clarify/outline state from an
+        // earlier request must not hijack this one.
+        if (!_decision.continuesClarify) {
+          APP_STATE.pendingClarify = null;
+          try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
+          APP_STATE.pendingPDFOutline = null;
+          APP_STATE.pendingExamOutline = null;
+          APP_STATE.pendingOutline = null;
+          if (typeof _setPendingSlideOutline === 'function') { try { _setPendingSlideOutline(null); } catch (_) {} }
+        }
+        if (_resolved.forcedIntent === 'create_slides' && typeof setCreationMode === 'function') setCreationMode('slides');
+        if (_resolved.forcedIntent === 'create_pdf' && typeof setCreationMode === 'function') setCreationMode('pdf');
+      }
+    }
     APP_STATE._lastDecision = _decision;
     APP_STATE._starterKind = null;
+    APP_STATE._manualToggleKind = null;
 
     // Markdown conversion is a decision outcome, not a keyword match.
     if (_decision.intent === 'convert_markdown' && typeof paperlyMarkdownToDocument === 'function') {
@@ -6235,7 +6330,11 @@ async function _sendChatPromptInner() {
       if (typeof autoResizeTextarea === 'function') autoResizeTextarea(inputField);
       if (_mdEntries.length) {
         if (await paperlyMarkdownToDocument(_mdEntries)) {
-          appendChatMessageToUI('ai', 'Markdown ফাইল থেকে ডকুমেন্ট তৈরি করে দিলাম। PDF পেতে উপরের Download বাটন চাপো।');
+          if (_documentHasRealContent()) {
+            appendChatMessageToUI('ai', 'Markdown ফাইল থেকে ডকুমেন্ট তৈরি করে দিলাম। PDF পেতে উপরের Download বাটন চাপো।');
+          } else {
+            appendChatMessageToUI('error', 'Markdown থেকে ডকুমেন্ট তৈরি হয়নি — editor-এ আসল content বসেনি। ফাইলটা আবার যোগ করে চেষ্টা করো।');
+          }
         }
       } else {
         appendChatMessageToUI('ai', 'আগে + বাটন চেপে .md ফাইলটা যোগ করো, তারপর আমি সেটা থেকে PDF বানিয়ে দেব।');
@@ -6368,7 +6467,7 @@ async function _sendChatPromptInner() {
       (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ||
       (typeof _isTypedOutlineApproval === 'function' && _isTypedOutlineApproval(promptText) &&
         (APP_STATE.pendingPDFOutline || APP_STATE.pendingExamOutline)));
-    if (!_continuesClarify && _decision.source === 'decision') APP_STATE._pdfSetupDoneChain = false;
+    if (!_continuesClarify && (_decision.source === 'decision' || _decision.manualOverride)) APP_STATE._pdfSetupDoneChain = false;
     const _setupHasFiles = !!(APP_STATE.attachedFiles && Object.keys(APP_STATE.attachedFiles).length > 0);
     if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !intentPayload.examDecision && !_decision.needsClarify && (_decision.hasTopic || _setupAfterClarify || _setupHasFiles) &&
         !APP_STATE._pdfSetupDoneChain &&
@@ -6553,6 +6652,15 @@ async function _sendChatPromptInner() {
     // planner gates must not ask one anyway.
     if (intentPayload && _decision.source === 'decision' && !_decision.needsClarify && !_decision.clarifyInvalid &&
         ['create_pdf', 'create_slides', 'exam'].includes(_decision.intent)) {
+      intentPayload.skipClarify = true;
+    }
+    // Manual chip/toggle creation (incl. decision-fallback workaround):
+    // the format is locked and creation must start — writer/planner
+    // clarify gates must not bounce it back into a question. The PDF
+    // fine-tune wizard and outline review still run. Exam keeps its
+    // deterministic class/count clarify.
+    if (intentPayload && _decision.manualOverride && !_decision.needsClarify &&
+        ['create_pdf', 'create_slides'].includes(_decision.intent)) {
       intentPayload.skipClarify = true;
     }
 
@@ -7117,7 +7225,7 @@ async function _sendChatPromptInner() {
           _clearPendingClarify();
           _rePinIntentForClarify('create_slides');
           appendSlideOutlineToUI(slideResult);
-        } else if (slideResult && slideResult.ok) {
+        } else if (slideResult && slideResult.ok && _deckHasRealContent(slideResult.deck)) {
           _clearPendingClarify();
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `Slide deck তৈরি হয়েছে (${slideResult.deck.slides.length}টি Slide)। Slide view-এর Download বোতামগুলো দিয়ে PowerPoint বা PDF হিসেবে export করো।`);
           // A slide deck is slide-shaped content, not an A4 document — show
@@ -7125,10 +7233,14 @@ async function _sendChatPromptInner() {
           // than leaving the A4 document editor showing.
           if (typeof switchPreviewTab === 'function') switchPreviewTab('slides');
           if (typeof updateCreationModeLockUI === 'function') updateCreationModeLockUI();
-        } else if (slideResult && !slideResult.aborted) {
+        } else if (slideResult && slideResult.ok && !_deckHasRealContent(slideResult.deck)) {
+          // Writer claimed success but the deck is blank/title-only:
+          // honest error, never a success message.
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'Slide deck তৈরি হয়নি — deck-এ আসল content আসেনি (শুধু খালি/title slide আছে)। আবার চেষ্টা করো।');
+        } else if (slideResult && !slideResult.aborted && !isCancellationRequested) {
           console.warn('[Slide Studio] unhandled slide result:', slideResult);
           const reason = (slideResult && slideResult.message) ? slideResult.message : `অজানা ত্রুটি (result keys: ${slideResult ? Object.keys(slideResult).join(', ') : 'নেই'})।`;
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Slide তৈরি ব্যর্থ হয়েছে: ${reason}`);
+          if (!slideResult.errorShown && typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Slide তৈরি ব্যর্থ হয়েছে: ${reason}`);
         }
         APP_STATE.suppressDocumentAIChat = false;
         APP_STATE.isAIGenerating = false;
@@ -7454,12 +7566,14 @@ async function _sendChatPromptInner() {
             });
             _rePinIntentForClarify('create_pdf');
             appendClarifyMessageToUI(examResult.clarify.question, examResult.clarify.options, examResult.clarify);
-          } else if (examResult && examResult.ok) {
+          } else if (examResult && examResult.ok && _documentHasRealContent()) {
             _clearPendingClarify();
             if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
             if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', typeof formatExamSummary === 'function' ? formatExamSummary(examResult) : examScopeTxt.summaryFallback);
             _updateLivePageNumberFromCurrentDocument();
-          } else if (!examResult || !examResult.aborted) {
+          } else if (examResult && examResult.ok && !_documentHasRealContent()) {
+            if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'প্রশ্নপত্র তৈরি হয়নি — document-এ আসল content বসেনি। আবার চেষ্টা করো।');
+          } else if ((!examResult || !examResult.aborted) && !isCancellationRequested) {
             const reason = (examResult && examResult.message) ? examResult.message : 'অজানা ত্রুটি।';
             if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', _getCreationConversationLanguage(intentPayload, promptText) === 'bn' ? `${examScopeTxt.failNoun} ব্যর্থ হয়েছে: ${reason}` : `${examScopeTxt.failNoun} ব্যর্থ হয়েছে: ${reason}`);
           }
@@ -7637,9 +7751,9 @@ async function _sendChatPromptInner() {
               appendChatMessageToUI('ai', formatAnalyticsChatMessage(analytics));
             }
           } catch (analyticsErr) { console.warn('Analytics failed:', analyticsErr); }
-        } else if (!directResult || !directResult.aborted) {
+        } else if ((!directResult || !directResult.aborted) && !isCancellationRequested) {
           const reason = (directResult && directResult.message) ? directResult.message : 'অজানা ত্রুটি।';
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `PDF তৈরি ব্যর্থ হয়েছে: ${reason}`);
+          if (!(directResult && directResult.errorShown) && typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `PDF তৈরি ব্যর্থ হয়েছে: ${reason}`);
         }
         APP_STATE.suppressDocumentAIChat = false;
         APP_STATE.isAIGenerating = false;
@@ -7676,7 +7790,7 @@ async function _sendChatPromptInner() {
               appendChatMessageToUI('ai', formatAnalyticsChatMessage(analytics));
             }
           } catch (analyticsErr) { console.warn('Analytics failed:', analyticsErr); }
-        } else {
+        } else if (!isCancellationRequested) {
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `${intentPayload.length === 'long_pdf' ? (intentPayload.extraDetail ? 'অতিরিক্ত বিস্তারিত' : 'বড়') : 'ছোট'} PDF তৈরি ব্যর্থ হয়েছে, কোনো উল্লেখযোগ্য কনটেন্ট বসানোর আগেই।`);
         }
         APP_STATE.suppressDocumentAIChat = false;
@@ -7699,6 +7813,14 @@ async function _sendChatPromptInner() {
           _setPendingClarifyState('create_pdf', _clarifyOriginalPromptForThisTurn, success.clarify.question);
           _rePinIntentForClarify('create_pdf');
           appendClarifyMessageToUI(success.clarify.question, success.clarify.options);
+          APP_STATE.suppressDocumentAIChat = false;
+          APP_STATE.isAIGenerating = false;
+          document.getElementById('send-message-btn').disabled = false;
+          inputField.focus();
+          return;
+        }
+        if (isCancellationRequested) {
+          if (loadingElement && loadingElement.isConnected) loadingElement.remove();
           APP_STATE.suppressDocumentAIChat = false;
           APP_STATE.isAIGenerating = false;
           document.getElementById('send-message-btn').disabled = false;
@@ -7736,8 +7858,14 @@ async function _sendChatPromptInner() {
 
       const strategyContextSingle = precomputedGenerationPlan ? `\n\nAI PLANNING RESULT: depth=${precomputedGenerationPlan.depth}, estimated_pages=${precomputedGenerationPlan.estimatedPages}, estimated_output_tokens=${precomputedGenerationPlan.estimatedTokens || 'not specified'}. This request was intentionally routed to ONE generation response. Write to the full planned depth; do not turn a detailed/comprehensive note into a short answer.` : (!sectionModeEnabled ? `\n\nDIRECT GENERATION MODE: Section Mode is OFF. Generate the complete requested document in ONE continuous AI response. Do not rely on a section planner or separate section requests. Use natural headings where useful, but preserve all requested detail.` : '');
 
+      const _decisionFallbackChat = intentPayload.intent === 'chat' && _decision.source === 'fallback';
+      const _fallbackNotice = _decisionFallbackChat && typeof paperlyDecisionFallbackNotice === 'function'
+        ? paperlyDecisionFallbackNotice(_decision) : '';
+      const _fallbackInstruction = _decisionFallbackChat
+        ? `\nDECISION ROUTING UNAVAILABLE THIS TURN: PDF/Slide/exam creation has NOT started and cannot start from this chat reply. If the user asked you to make a PDF, note, slides, presentation or exam paper, reply with action "chat_reply" and include this explanation (in Bangla, তুমি form): "${_fallbackNotice}" You may add a short helpful answer about the topic after it, but NEVER claim anything was created, is ready, or can be downloaded. If the user is only greeting, chatting or asking a question, answer normally and do not mention routing or API keys.\n`
+        : '';
       const systemPrompt =
-        `You are an AI Document Assistant. MODE: ${isMonochromeMode ? 'MONOCHROME' : 'COLORFUL'}.\n${typeof buildSharedRules === 'function' ? buildSharedRules(isMonochromeMode, outputLanguageSingle || 'en', { needs: _computePromptNeeds(promptText, { stage: 'write' }) }) : ''}${strategyContextSingle}\n` +
+        `You are an AI Document Assistant. MODE: ${isMonochromeMode ? 'MONOCHROME' : 'COLORFUL'}.\n${typeof buildSharedRules === 'function' ? buildSharedRules(isMonochromeMode, outputLanguageSingle || 'en', { needs: _computePromptNeeds(promptText, { stage: 'write' }) }) : ''}${strategyContextSingle}${_fallbackInstruction}\n` +
         `CRITICAL INSTRUCTION FOR FLOWCHARTS: NEVER EVER create decision branches with "Yes" / "No" labels or coding logic. Generate simple step-by-step process flow.\n` +
         `JSON STRUCTURE OPTIONS:\n1. Append (Add to end): {"action": "append_content", "html_content": "...", "chat_summary": "..."}\n2. Update Specific Section: {"action": "update_section", "target_heading": "Exact Heading from Canvas", "new_html": "...", "chat_summary": "..."}\n3. Prepend (Add to top): {"action": "prepend_content", "html_content": "...", "chat_summary": "..."}\n4. Replace ALL: {"action": "replace_all", "html_content": "...", "chat_summary": "..."}\n5. Update ONE specific page: {"action": "update_page", "page_number": <integer>, "new_html": "...", "chat_summary": "..."}\n6. Update MULTIPLE pages: {"action": "update_pages", "updates": [{"page_number": 1, "new_html": "..."}], "chat_summary": "..."}\n7. Just reply: {"action": "chat_reply", "message": "..."}\n${intentPayload.intent === 'create_pdf' ? `8. Ask ONE clarifying question with tick-style options INSTEAD of generating — use ONLY if the topic itself is missing or two completely different documents are equally likely. Otherwise generate directly with sensible defaults (audience=student, depth=normal); do not ask about audience/depth/tone/scope: {"action": "clarify", "question": "one short specific question", "options": ["short option A", "short option B", "short option C"]} — "options" is 2 to 5 short concrete phrases (not full sentences); do NOT add a "write my own"/"other" option yourself, the app adds that automatically. If this message already answers the ambiguity (including a prior clarifying question's answer folded into this request), generate the document directly instead.\n` : ''}${headingWarningSingle}${typeof buildIntentInstructionText === 'function' ? buildIntentInstructionText(intentPayload) : ''}`;
 
@@ -7826,20 +7954,43 @@ async function _sendChatPromptInner() {
 
       if (intentPayload.intent === 'chat') {
         let chatMessage = parsedJson.message || parsedJson.chat_summary || result.content || 'কীভাবে সাহায্য করতে পারি?';
-        // False creation claim guard: chat created nothing; if document is
-        // cover-only, never let the reply claim a note was made.
-        if (!_documentHasRealContent() && /(তৈরি করে দিয়েছি|তৈরি করা হয়েছে|Canvas-এ|নোটটি তৈরি|document তৈরি)/.test(String(chatMessage))) {
-          chatMessage = 'নোট তৈরি হয়নি — document-এ এখনো শুধু cover page আছে। বিষয়টা আবার পাঠাও, আমি তৈরি করে দিচ্ছি।';
+        chatMessage = String(chatMessage).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        // False creation claim guard: chat created nothing this turn.
+        // Unless a verified document/deck already exists, the AI's own
+        // claim ("PDF তৈরি হয়েছে", "deck ready, download করো") is never
+        // shown as success — claim sentences are dropped and replaced
+        // with the honest reason creation did not start.
+        const _hasVerifiedFile = _documentHasRealContent() || _deckHasRealContent();
+        let _claimStripped = false;
+        if (!_hasVerifiedFile && typeof paperlyStripFalseCreationClaims === 'function') {
+          const _guard = paperlyStripFalseCreationClaims(chatMessage);
+          _claimStripped = _guard.stripped;
+          if (_guard.stripped) chatMessage = _guard.text;
         }
-        parsedJson = {
-          action: 'chat_reply',
-          message: String(chatMessage).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
-        };
+        if (_decisionFallbackChat && _fallbackNotice && !chatMessage.includes('তৈরি শুরু হয়নি')) {
+          // Guarantee the explanation when the reply tried to claim
+          // success, or the user named a format (notice trigger only —
+          // this never routes creation, routing stays decision-only).
+          const _formatMentioned = /(pdf|slide|pptx|presentation|deck|নোট|স্লাইড|প্রশ্নপত্র|পিডিএফ)/i.test(_clarifyRawAnswer);
+          if (_claimStripped || _formatMentioned) {
+            chatMessage = (_fallbackNotice + (chatMessage ? ' ' + chatMessage : '')).trim();
+          }
+        } else if (_claimStripped && !chatMessage) {
+          chatMessage = 'তৈরি হয়নি — editor/deck-এ এখনো আসল content বসেনি। বিষয়টা আবার পাঠাও, অথবা উপরের PDF/স্লাইড toggle-এ format বেছে topic পাঠাও।';
+        }
+        parsedJson = { action: 'chat_reply', message: chatMessage || 'কীভাবে সাহায্য করতে পারি?' };
       }
 
       if (isDocumentRequest && parsedJson.action === 'chat_reply' && parsedJson.message) {
         const content = parsedJson.message;
-        if (/<[a-z][\s\S]*>/i.test(content)) {
+        const _claimOnly = typeof paperlyStripFalseCreationClaims === 'function'
+          ? paperlyStripFalseCreationClaims(String(content).replace(/<[^>]*>/g, ' '))
+          : { text: content, stripped: false };
+        if (_claimOnly.stripped && _claimOnly.text.trim().length < 120) {
+          // AI answered a creation request with a success claim instead
+          // of content: honest error, never insert the claim as a note.
+          parsedJson = { action: 'chat_reply', _honestError: true, message: 'তৈরি হয়নি — AI আসল content দেয়নি, শুধু তৈরি হয়েছে বলে দাবি করেছে। আবার চেষ্টা করো।' };
+        } else if (/<[a-z][\s\S]*>/i.test(content)) {
           parsedJson = { action: 'append_content', html_content: content, chat_summary: parsedJson.chat_summary || "Document generated!" };
         } else if (content.trim() && content.trim().length > 10) {
           parsedJson = { action: 'append_content', html_content: convertTextToDocumentHTML(content), chat_summary: parsedJson.chat_summary || "Document generated!" };
@@ -7959,7 +8110,7 @@ async function _sendChatPromptInner() {
           _updateLivePageNumberFromCurrentDocument();
         } else if (parsedJson.message) {
           chatReplyMessage = parsedJson.message;
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', chatReplyMessage);
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI(parsedJson._honestError ? 'error' : 'ai', chatReplyMessage);
         } else {
           const fallbackMsg = result.content || "তোমার অনুরোধটা প্রসেস করেছি, কিন্তু কী করতে হবে বুঝতে পারিনি।";
           chatReplyMessage = fallbackMsg;
@@ -7973,7 +8124,23 @@ async function _sendChatPromptInner() {
         _updateLivePageNumberFromCurrentDocument();
       }
 
-      if (documentWasUpdated && chatReplyMessage && typeof appendChatMessageToUI === 'function') {
+      // Honesty gate for single-shot creation: success message only
+      // after verified real content beyond the cover; the AI's own
+      // chat_summary claim is never the success evidence.
+      let _singleShotVerified = documentWasUpdated;
+      if (documentWasUpdated && intentPayload.intent === 'create_pdf') {
+        if (_documentHasRealContent()) {
+          chatReplyMessage = 'PDF সফলভাবে তৈরি হয়েছে।';
+          _clearPendingClarify();
+        } else {
+          _singleShotVerified = false;
+          documentWasUpdated = false;
+          chatReplyMessage = 'নোট তৈরি হয়নি — document-এ আসল content বসেনি (শুধু cover/ছোট লেখা আছে)। আবার চেষ্টা করো।';
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', chatReplyMessage);
+          chatReplyMessage = null;
+        }
+      }
+      if (_singleShotVerified && documentWasUpdated && chatReplyMessage && typeof appendChatMessageToUI === 'function') {
         appendChatMessageToUI('ai', chatReplyMessage);
       }
 

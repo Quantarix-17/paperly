@@ -1941,7 +1941,7 @@ async function _generateDeckDesignBrief(pending, artDir, fingerprints, autoBgMod
     `- "background_recipe" (content slides), "hero_recipe" (title slide, dark) and "section_recipe" (section dividers): choose ONLY from these recipe ids — ${_dcRecipeCatalogForPrompt()}. Prefer restrained recipes for professional topics. Use "background_recipe" and "hero_recipe" from DIFFERENT families.\n` +
     `- "density": airy (default for professional/academic), balanced, or rich (only for playful topics). "shape": corner style of cards and frames. "card_style": how boxes look; prefer "none" or "flat-border" — boxes should be the exception, not the look.\n` +
     `- Professional restraint: one idea of colour, one accent, no decoration soup. Avoid generic purple/blue-by-habit palettes unless the subject calls for them. Write "theme_name" and "style" in ${outputLanguage}; every other field in English.\n` +
-    `SIMPLE LANGUAGE (MANDATORY): write every title, bullet and caption in সহজ, clear, everyday language — short phrases, common words, no কঠিন/bookish wording. Keep the correct standard technical term when one is needed and add its সহজ অর্থ in a few words the first time. BALANCE: সহজ করা মানে মান নামানো নয় — keep full accuracy, standard terminology, facts, numbers and depth; simplify only the wording, never the content, and never sound childish. In Bangla address the reader as তুমি, never আপনি.\n` +
+    `SIMPLE LANGUAGE (MANDATORY): write every title, bullet and caption in সহজ, clear, everyday language — short phrases, common words, no কঠিন/bookish wording. Keep the correct standard technical term when one is needed and add its সহজ অর্থ in a few words the first time. TERMINOLOGY ACCURACY: use the established Bangla term only when sure of it (photosynthesis = সালোকসংশ্লেষণ); when unsure keep the English term exactly (Photosynthesis) and explain in Bangla — never invent a Bangla translation or guess a transliteration, never ফটোসিনেসিস or আলোকরসায়ন. BALANCE: সহজ করা মানে মান নামানো নয় — keep full accuracy, standard terminology, facts, numbers and depth; simplify only the wording, never the content, and never sound childish. In Bangla address the reader as তুমি, never আপনি.\n` +
     _slideContentCategoryRules() +
     buildDeckVarietyBlock(artDir, fingerprints, null);
   const outlineTitles = pending.outline && Array.isArray(pending.outline.slides)
@@ -4498,6 +4498,20 @@ async function _buildSlideDeckFromOutline(pending, env) {
 
     resolveAllSlideVisuals(deck);
 
+    // Honesty gate: ok:true only for a verified deck — non-blank, with
+    // body content beyond titles, and (from an approved outline) every
+    // approved slide present. Otherwise throw into the honest-error
+    // path below, which keeps the outline for a retry.
+    const _deckVerified = typeof _deckHasRealContent === 'function'
+      ? _deckHasRealContent(deck)
+      : !!(deck && Array.isArray(deck.slides) && deck.slides.length);
+    if (!_deckVerified) {
+      throw new Error('AI ব্যবহারযোগ্য Slide ডেক দেয়নি — deck-এ আসল content আসেনি।');
+    }
+    if (outline && deck.slides.length < outline.slides.length) {
+      throw new Error(`AI ${outline.slides.length}টির মধ্যে মাত্র ${deck.slides.length}টি Slide দিয়েছে।`);
+    }
+
     _setPendingSlideOutline(null);
     APP_STATE.slideDeck = deck;
     _slideDeckCurrentIndex = 0;
@@ -4513,8 +4527,11 @@ async function _buildSlideDeckFromOutline(pending, env) {
     }
     return { ok: true, deck };
   } catch (e) {
-    console.error('[Slide Studio] build from outline failed:', e);
     if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
+    if ((typeof isCancellationRequested !== 'undefined' && isCancellationRequested) || (e && e.kind === 'cancelled')) {
+      return { ok: false, aborted: true, message: 'অনুরোধ বাতিল করা হয়েছে।' };
+    }
+    console.error('[Slide Studio] build from outline failed:', e);
     if (e && e.noModelConfigured) throw e; // outer catch shows the "no model" message
     // Keep the approved outline pending so the user can just press
     // "Generate deck" again instead of starting over.
@@ -4643,6 +4660,10 @@ async function generateSlideDeckDirectMode(promptText, fileContextString, models
     _setPendingSlideOutline(pendingState);
     return { ok: false, outline, isBn: _slideIsBengali(promptText, outputLanguage) };
   } catch (e) {
+    if ((typeof isCancellationRequested !== 'undefined' && isCancellationRequested) || (e && e.kind === 'cancelled')) {
+      if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
+      return { ok: false, aborted: true, message: 'অনুরোধ বাতিল করা হয়েছে।' };
+    }
     console.error('[Slide Studio] generation failed:', e);
     const errorMsg = (e && e.message) ? String(e.message) : 'অজানা ত্রুটি।';
     if (e && e.noModelConfigured) {
@@ -4652,7 +4673,7 @@ async function generateSlideDeckDirectMode(promptText, fileContextString, models
       if (typeof displayToastNotification === 'function') displayToastNotification(`ত্রুটি: ${errorMsg}`);
     }
     if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
-    return { ok: false, message: errorMsg };
+    return { ok: false, message: errorMsg, errorShown: true };
   }
 }
 
@@ -4715,7 +4736,9 @@ async function handleCopyToSlidesFlow(attachedEntries, loadingElement, sendBtn, 
     let parsed = safeParseAIJson(result.content, null);
     if (!parsed) parsed = attemptRepairAndParse(result.content);
     const deck = sanitizeSlideDeckJSON(parsed, autoBgMode);
-    if (!deck) throw new Error('AI ব্যবহারযোগ্য Slide ডেক দেয়নি।');
+    if (!deck || (typeof _deckHasRealContent === 'function' && !_deckHasRealContent(deck))) {
+      throw new Error('AI ব্যবহারযোগ্য Slide ডেক দেয়নি — deck-এ আসল content আসেনি।');
+    }
 
     resolveAllSlideVisuals(deck);
     APP_STATE.slideDeck = deck;
@@ -4842,7 +4865,7 @@ function buildSingleSlideEditSystemPrompt(outputLanguage) {
     `Return ONLY a single JSON object — no markdown fences, no commentary outside the JSON.\n` +
     `Language: ${outputLanguage}.\n` +
     `- If ${outputLanguage} uses a complex script (Bengali, Devanagari, Arabic, Thai, Tamil, etc.), take extra care to write every word with the CORRECT characters and combining marks. Do not substitute visually-similar characters from other scripts.\n` +
-    `SIMPLE LANGUAGE (MANDATORY): write every title, bullet and caption in সহজ, clear, everyday language — short phrases, common words, no কঠিন/bookish wording. Keep the correct standard technical term when one is needed and add its সহজ অর্থ in a few words the first time. BALANCE: সহজ করা মানে মান নামানো নয় — keep full accuracy, standard terminology, facts, numbers and depth; simplify only the wording, never the content, and never sound childish. In Bangla address the reader as তুমি, never আপনি.\n` +
+    `SIMPLE LANGUAGE (MANDATORY): write every title, bullet and caption in সহজ, clear, everyday language — short phrases, common words, no কঠিন/bookish wording. Keep the correct standard technical term when one is needed and add its সহজ অর্থ in a few words the first time. TERMINOLOGY ACCURACY: use the established Bangla term only when sure of it (photosynthesis = সালোকসংশ্লেষণ); when unsure keep the English term exactly (Photosynthesis) and explain in Bangla — never invent a Bangla translation or guess a transliteration, never ফটোসিনেসিস or আলোকরসায়ন. BALANCE: সহজ করা মানে মান নামানো নয় — keep full accuracy, standard terminology, facts, numbers and depth; simplify only the wording, never the content, and never sound childish. In Bangla address the reader as তুমি, never আপনি.\n` +
     `JSON SHAPE: {"layout":"content","title":"...","bullets":["...","..."],"visual":null} plus, when the layout needs it, that layout's extra field(s) (columns/stat/quote/steps/subtitle/cards/stats/table/agenda/caption/icons/comparison/faq/profiles/blocks/elements) exactly as described in LAYOUTS.\n` +
     `LAYOUTS (each slide has one; pick whichever best fits what this slide now has to say):\n      ${layoutCatalog}\n` +
     `- Reach for "free" whenever none of the fixed layouts fits what this slide now needs to say.\n` +

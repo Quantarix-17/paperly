@@ -37,6 +37,24 @@
     }
     return cfg;
   }
+  // Why decision routing is unavailable — the chat reply must be able to
+  // tell the user honestly why PDF/Slide creation did not start (Batch A).
+  // A user with only an OpenAI/Anthropic key lands in 'no-gemini-key':
+  // chat still works on their model, typed creation routing does not.
+  function decisionUnavailableReason() {
+    if (optedOut()) return 'opted-out';
+    if (!decisionModelId()) return 'decision-disabled';
+    var base = typeof findGeminiModelConfig === 'function' ? findGeminiModelConfig() : null;
+    if (!base || !String(base.apiKey || '').trim()) return 'no-gemini-key';
+    return 'unavailable';
+  }
+  function _isCancelledError(e) {
+    try {
+      if (typeof isCancellationRequested !== 'undefined' && isCancellationRequested) return true;
+    } catch (_) {}
+    return !!(e && (e.kind === 'cancelled' || e.name === 'AbortError' ||
+      /বাতিল করা হয়েছে/.test(String(e.message || ''))));
+  }
 
   // Drop-in replacement for callAIAPI on decision-only calls.
   // Tries Decision 2 first; on any failure, the normal callAIAPI path.
@@ -61,6 +79,7 @@
         if (result && String(result.content||'').trim()) return result;
         _gateFailUntil = Date.now() + 30000;
       } catch (e) {
+        if (_isCancelledError(e)) throw e;
         _gateFailUntil=Date.now()+60000; console.warn('[Decision2] falling back:', e && e.message);
       }
     }
@@ -143,7 +162,8 @@
     context = context || {};
     var cfg = Date.now() < _routeFailUntil ? null : decisionConfig();
     if (!cfg && decisionConfig()) return _fallback('breaker');
-    if (!cfg || typeof callAIAPIRaw !== 'function' || !String(text || '').trim()) return _fallback();
+    if (!cfg) return _fallback(decisionUnavailableReason());
+    if (typeof callAIAPIRaw !== 'function' || !String(text || '').trim()) return _fallback('unavailable');
     var ctxLines = [
       'Manual format toggle selected in the app: ' + (context.manualMode === 'slides' ? 'SLIDE' : 'PDF') +
         ' (the toggle is FINAL for format: a generic make-request uses the toggle format; only if the user explicitly names the other format in this message may explicitFormat report it).',
@@ -153,8 +173,8 @@
       (context.attachments && context.attachments.length)
         ? 'Attached files: ' + context.attachments.join(', ') + ' (a request like "এই ফাইল থেকে নোট বানাও" HAS a topic — the attachment; hasTopic=true).'
         : 'No attached files.',
-      context.manualAction ? 'User picked this action in the + menu before typing: ' + context.manualAction +
-        ' (a strong hint of intent: starter:exam-mcq/exam-creative/exam-mixed/exam-generic means a bare topic typed next is an exam request of that type; starter:note = create_pdf, starter:slides = create_slides, starter:explain = chat/explain; but a greeting/question typed with it is still chat, and an explicit different request in the message wins).' : 'No + menu action picked.'
+      context.manualAction ? 'MANUAL CHOICE (FINAL — the user explicitly picked this before typing): ' + context.manualAction +
+        '. starter:note = create_pdf, starter:slides = create_slides, starter:exam-mcq/exam-creative/exam-mixed/exam-generic = exam of that type, starter:explain = chat/explain, toggle:pdf = create_pdf, toggle:slides = create_slides. A bare topic typed after this choice IS a creation request in the chosen format (hasTopic=true) — never ask which format, never send it back to chat. You still decide ONLY needsClarify/needsSetup/needsOutline for that creation. The manual choice loses ONLY when the message itself explicitly names a different format/request (report explicitFormat then) or is a pure greeting/small talk with no topic at all (chat, hasTopic=false).' : 'No manual chip/toggle choice picked.'
     ];
     if (context.recentUser && context.recentUser.length) {
       ctxLines.push('Recent user messages (for follow-ups like "ওইটা দিয়ে স্লাইড বানাও" / "আগের topic-এ প্রশ্ন বানাও" — the topic may come from these): ' +
@@ -259,8 +279,119 @@
         source: 'decision'
       };
     } catch (e) {
+      if (_isCancelledError(e)) {
+        var cancelled = _fallback('cancelled');
+        cancelled.source = 'cancelled';
+        return cancelled;
+      }
       _routeFailUntil = Date.now() + 60000; console.warn('[Decision2] intent failed:', e && e.message);
       return _fallback('error');
     }
+  };
+
+  // ===== MANUAL CHOICE OVERRIDE (Tamim rule, Batch A) =====
+  // A starter chip / explicit PDF-Slide toggle tap is the user's own
+  // choice and is FINAL over automatic routing: decision may still pick
+  // clarify/wizard/outline, but it cannot change the format or send a
+  // topic back to chat. It loses only to (a) the user explicitly naming
+  // the other format in this message (explicitFormat), (b) an explicit
+  // different request the decision recognised (edit/add/convert/exam),
+  // or (c) a pure greeting/topicless message the decision reported as
+  // chat with hasTopic=false. On decision fallback (no Gemini key /
+  // failure / low confidence) the manual choice still starts creation
+  // in the chosen format on the user's own writer model — that is the
+  // honest workaround the fallback chat message points to.
+  // Pure function (no keyword heuristics): routing stays decision-only.
+  var _MANUAL_INTENT = {
+    note: 'create_pdf', slides: 'create_slides', explain: 'chat',
+    'exam-generic': 'exam', 'exam-mcq': 'exam',
+    'exam-creative': 'exam', 'exam-mixed': 'exam',
+    'toggle-pdf': 'create_pdf', 'toggle-slides': 'create_slides'
+  };
+  window.paperlyResolveManualChoice = function (decision, manualKind) {
+    var d = Object.assign({}, decision || {});
+    var wanted = _MANUAL_INTENT[String(manualKind || '')] || null;
+    if (!wanted || d.continuesClarify || d.source === 'cancelled') {
+      return { decision: d, forcedIntent: null };
+    }
+    if (wanted === 'chat') return { decision: d, forcedIntent: null };
+    var wantedFormat = wanted === 'create_slides' ? 'slides'
+      : wanted === 'create_pdf' ? 'pdf' : null;
+    // User explicitly named the other format in this message: that wins.
+    if (wantedFormat && d.explicitFormat && d.explicitFormat !== wantedFormat) {
+      return { decision: d, forcedIntent: null };
+    }
+    if (wanted === 'exam' && d.explicitFormat) {
+      return { decision: d, forcedIntent: null };
+    }
+    var intent = d.intent || 'chat';
+    if (intent === wanted) return { decision: d, forcedIntent: null };
+    // An explicit different request (edit/add/convert, or exam when a
+    // note/slide chip was picked) is the user changing their mind in
+    // words — decision keeps it. Opposite create format without an
+    // explicitFormat, and chat, are exactly what manual choice overrides.
+    var overridable = intent === 'chat' ||
+      (wanted !== 'exam' && (intent === 'create_pdf' || intent === 'create_slides')) ||
+      (wanted === 'exam' && (intent === 'create_pdf' || intent === 'create_slides'));
+    if (!overridable) return { decision: d, forcedIntent: null };
+    // Pure greeting / topicless chat stays chat (no stored choice may
+    // hijack a greeting). Fallback has no hasTopic signal, so a manual
+    // choice + typed text is taken as the topic the chip asked for.
+    if (intent === 'chat' && d.source === 'decision' && !d.hasTopic) {
+      return { decision: d, forcedIntent: null };
+    }
+    d.intent = wanted;
+    d.hasTopic = true;
+    d.manualOverride = true;
+    d.manualKind = String(manualKind);
+    if (wanted === 'create_pdf') {
+      d.needsSetup = true;
+      if (intent === 'chat') { d.needsClarify = false; d.clarifyQuestion = null; d.clarifyOptions = []; }
+    } else {
+      d.needsSetup = false;
+      if (intent === 'chat') { d.needsClarify = false; d.clarifyQuestion = null; d.clarifyOptions = []; }
+    }
+    if (wanted === 'exam' && !d.examScope) d.examScope = 'exam';
+    return { decision: d, forcedIntent: wanted };
+  };
+
+  // Honest Bangla explanation for "creation did not start" chat replies.
+  // Routing is unchanged (fallback = chat only); the user must still
+  // understand why, and what to do — including OpenAI/Anthropic-only
+  // users, whose chat works but who have no Gemini decision key.
+  window.paperlyDecisionFallbackNotice = function (decision) {
+    var reason = decision && decision.reason;
+    var chip = 'অথবা উপরের PDF/স্লাইড toggle-এ (বা নতুন session-এর “নোট / PDF” / “স্লাইড” chip-এ) format বেছে topic-টা আবার পাঠাও — তাহলে বেছে নেওয়া format-এই তৈরি শুরু হবে।';
+    if (reason === 'no-gemini-key') {
+      return 'PDF/Slide তৈরি শুরু হয়নি, কারণ তৈরির সিদ্ধান্ত নেওয়ার জন্য Gemini API key পাওয়া যায়নি। ' +
+        'তোমার অন্য model (যেমন OpenAI/Anthropic) দিয়ে chat চলতে পারে, কিন্তু লিখে পাঠানো অনুরোধ থেকে PDF/Slide শুরু করতে ' +
+        'সেটিংস (⋮) → API key-তে একটা Gemini key বসাও। ' + chip;
+    }
+    if (reason === 'opted-out' || reason === 'decision-disabled') {
+      return 'PDF/Slide তৈরি শুরু হয়নি, কারণ Paperly-র সিদ্ধান্ত নেওয়ার model-টা বন্ধ করা আছে। ' +
+        'সেটিংসে model control চালু করো, অথবা ' + chip.charAt(0).toLowerCase() + chip.slice(1);
+    }
+    if (reason === 'lowconf') {
+      return 'PDF/Slide তৈরি শুরু হয়নি, কারণ তোমার অনুরোধটা কোন format-এ বানাতে হবে তা যথেষ্ট নিশ্চিতভাবে বোঝা যায়নি। ' +
+        '“PDF নোট তৈরি করো: <topic>” বা “স্লাইড তৈরি করো: <topic>” এভাবে স্পষ্ট করে আবার পাঠাও, ' + chip;
+    }
+    return 'PDF/Slide তৈরি শুরু হয়নি, কারণ সিদ্ধান্ত নেওয়ার model-টা এইবার উত্তর দিতে পারেনি ' +
+      '(Gemini key, quota বা network-এর সমস্যা হতে পারে)। সেটিংস (⋮) → API key-তে Gemini key-টা ঠিক আছে কিনা দেখে আবার চেষ্টা করো, ' + chip;
+  };
+
+  // False-creation-claim guard for chat replies: the chat model must
+  // never announce a file the app did not verify. Sentence-level: drop
+  // claim sentences, keep any real explanation. Caller only applies
+  // this when no verified document/deck exists.
+  var _CLAIM_RE = /(তৈরি\s*(হয়েছে|হয়ে\s*গেছে|করে\s*দিলাম|করে\s*দিয়েছি|করে\s*দিচ্ছি|করা\s*হয়েছে|সম্পন্ন)|বানিয়ে\s*(দিলাম|দিয়েছি|ফেলেছি)|বানানো\s*হয়েছে|রেডি\s*(আছে|হয়ে)|download\s*(করো|করতে\s*পারবে|বাটন)|ডাউনলোড\s*(করো|করতে\s*পারবে)|canvas-এ|editor-এ\s*(দেখো|আছে|পাবে)|slide\s*view-তে\s*(দেখো|আছে)|\b(pdf|slide|deck|note|document|presentation|pptx)\b[^.!?।]{0,40}\b(ready|created|generated|done|complete)\b|\b(created|generated|made)\b[^.!?।]{0,40}\b(pdf|slide|deck|note|document|presentation|pptx)\b|download\s+(it|the|your)\b)/i;
+  window.paperlyStripFalseCreationClaims = function (text) {
+    var raw = String(text || '');
+    if (!_CLAIM_RE.test(raw)) return { text: raw, stripped: false };
+    var parts = raw.match(/[^।.!?\n]+[।.!?]?/g) || [raw];
+    var kept = parts.filter(function (part) { return part.trim() && !_CLAIM_RE.test(part); });
+    return { text: kept.join(' ').trim(), stripped: true };
+  };
+  window.paperlyHasCreationClaim = function (text) {
+    return _CLAIM_RE.test(String(text || ''));
   };
 })();
