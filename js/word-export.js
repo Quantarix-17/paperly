@@ -1064,20 +1064,25 @@
       .filter(n => !(n.parentElement && n.parentElement.closest('svg')))
       .filter(n => n.classList.contains('katex-eq') || !n.parentElement || !n.parentElement.closest('.katex-eq, .katex'));
     let uneditable = 0;
+    // Visuals that could not be embedded at all (dropped from the .docx).
+    // Counted per node, once, and re-checked at the end: a node counted on
+    // timeout that later finished embedding is not reported as dropped.
+    const droppedNodes = [];
+    const countDrop = (n) => { if (n && !droppedNodes.includes(n)) droppedNodes.push(n); };
     let doneCount = 0;
     const step = Math.max(1, Math.ceil(nodes.length / 4));
     const deadline = Date.now() + MEDIA_TOTAL_TIMEOUT;
     let timedOutNodes = 0;
     const processNode = async (n) => {
       try {
-        if (Date.now() > deadline) { timedOutNodes++; return; }   // out of time: skip the rest, keep what we have
+        if (Date.now() > deadline) { timedOutNodes++; countDrop(n); return; }   // out of time: skip the rest, keep what we have
         if (!n.isConnected || isHidden(n)) return;
         if (n.closest('.katex-mathml, .katex-html')) return;
         const tag = tagOf(n);
         if (n.classList.contains('katex-eq')) {
           if (mathOmml(n)) return;   // native Word equation, no picture needed
           const mm = await rasterizeMathNode(n);
-          if (mm) media.set(n, mm);
+          if (mm) media.set(n, mm); else countDrop(n);
           return;
         }
         if (n.classList.contains('fc-wrapper')) {
@@ -1090,7 +1095,7 @@
           if (n.querySelector('table') && !n.querySelector('svg')) return;
           if (!(n.textContent || '').trim() && !n.querySelector('svg, img, canvas')) return;
           let rect = n.getBoundingClientRect();
-          if (rect.width < 2 || rect.height < 2) return;
+          if (rect.width < 2 || rect.height < 2) { countDrop(n); return; }
 
           const fcSvg = n.querySelector('svg.fc-svg, svg');
           const boxes = fcSvg ? extractFlowchartBoxes(fcSvg) : null;
@@ -1124,12 +1129,16 @@
             Object.assign(m, { w: rect.width, h: rect.height });
             if (boxes && boxes.length && vb) { m.diagramLabels = boxes; m.diagramViewBox = vb; }
             media.set(n, m);
-          }
+          } else countDrop(n);
           return;
         }
         if (tag === 'img' && n.decode) { try { await withTimeout(n.decode(), 5000, 'image decode'); } catch (_) { /* keep going */ } }
         const rect = n.getBoundingClientRect();
-        if (rect.width < 1 || rect.height < 1) return;
+        if (rect.width < 1 || rect.height < 1) {
+          // Only count a real visual (not a 0-size decorative node).
+          if ((tag === 'img' && n.getAttribute('src')) || (tag === 'svg' && n.childElementCount) || (tag === 'canvas' && n.width > 0)) countDrop(n);
+          return;
+        }
         let m = null;
         let mediaRect = rect;
         if (tag === 'img') m = await rasterizeImgElement(n);
@@ -1172,7 +1181,9 @@
           if (cd) m.chart = cd; else uneditable++;
         }
         if (m) media.set(n, Object.assign(m, { w: mediaRect.width, h: mediaRect.height, alt: altTextOf(n) }));
+        else countDrop(n);
       } catch (e) {
+        countDrop(n);
         console.warn('[WordExport] skipping visual that could not be embedded:', e);
       } finally {
         if (++doneCount % step === 0) toast(`⏳ Visual তৈরি হচ্ছে ${Math.round(100 * doneCount / nodes.length)}%`);
@@ -1181,11 +1192,13 @@
     await mapLimit(nodes, 6, async (n) => {
       // one stuck visual is skipped instead of freezing the export
       try { await withTimeout(processNode(n), MEDIA_NODE_TIMEOUT, 'visual'); }
-      catch (e) { timedOutNodes++; console.warn('[WordExport] skipped a visual:', e); }
+      catch (e) { timedOutNodes++; countDrop(n); console.warn('[WordExport] skipped a visual:', e); }
     });
-    if (timedOutNodes) { console.warn('[WordExport] ' + timedOutNodes + ' visual(s) skipped (timeout).'); uneditable += timedOutNodes; }
+    if (timedOutNodes) console.warn('[WordExport] ' + timedOutNodes + ' visual(s) skipped (timeout).');
     if (isMono()) await withTimeout(grayMedia(made), 30000, 'grayscale', undefined).catch(() => {});
-    return uneditable;
+    const dropped = droppedNodes.filter(n => !media.has(n)).length;
+    if (dropped) console.warn('[WordExport] ' + dropped + ' visual(s) dropped from the .docx.');
+    return { uneditable, dropped };
   }
 
   function imageRun(el, st, maxWidthPx) {
@@ -2938,7 +2951,7 @@
       await jszipReady;   // already loading in parallel; needed for native charts/equations; non-fatal
       const kalpurushBytes = await withTimeout(fontReady, 25000, 'font', null).catch(() => null);
       st.fontEmbedded = !!kalpurushBytes;
-      const uneditableCount = await withTimeout(prepareMedia(stage, st.media), MEDIA_TOTAL_TIMEOUT + 15000, 'media preparation', 0);  // equations, charts, images -> sharp embedded media
+      const mediaReport = await withTimeout(prepareMedia(stage, st.media), MEDIA_TOTAL_TIMEOUT + 15000, 'media preparation', null);  // equations, charts, images -> sharp embedded media
 
       _lap('media prepared (images/equations/charts)');
       const rootCtx = { indentLeft: 0, indentRight: 0, shading: null, border: null, list: null, listDepth: 0, width: contentTw };
@@ -3000,9 +3013,18 @@
       _lap('finalized — total');
       downloadBlob(blob, name + '.docx');
       const fontNote = kalpurushBytes ? '' : ' (Kalpurush font যোগ করা যায়নি: fonts/kalpurush.ttf যোগ করো)';
-      toast(uneditableCount
-        ? `⚠️ সেভ হয়েছে। ${uneditableCount}টি chart/figure ছবি হিসেবে export হয়েছে, তাই এগুলোর text edit করা যাবে না।${fontNote}`
-        : '✅ Word ডকুমেন্ট সেভ হয়েছে' + fontNote);
+      const droppedCount = mediaReport ? mediaReport.dropped : 0;
+      const uneditableCount = mediaReport ? mediaReport.uneditable : 0;
+      if (!mediaReport) {
+        toast(`⚠️ Word ডকুমেন্ট সেভ হয়েছে, কিন্তু visual তৈরিতে সময় শেষ হয়ে গিয়েছিল — কিছু ছবি/figure বাদ পড়তে পারে। PDF Download করে মিলিয়ে দেখো।${fontNote}`);
+      } else if (droppedCount) {
+        toast(`⚠️ Word ডকুমেন্ট সেভ হয়েছে, কিন্তু ${droppedCount}টি ছবি/figure যোগ করা যায়নি — সেগুলো ফাইলে নেই।` +
+          (uneditableCount ? ` আর ${uneditableCount}টি chart/figure ছবি হিসেবে আছে, text edit করা যাবে না।` : '') + fontNote);
+      } else if (uneditableCount) {
+        toast(`⚠️ সেভ হয়েছে। ${uneditableCount}টি chart/figure ছবি হিসেবে export হয়েছে, তাই এগুলোর text edit করা যাবে না।${fontNote}`);
+      } else {
+        toast('✅ Word ডকুমেন্ট সেভ হয়েছে' + fontNote);
+      }
     } catch (e) {
       failed = e;
       console.error('[WordExport] native .docx build failed:', e);

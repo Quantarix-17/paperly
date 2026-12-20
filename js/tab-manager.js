@@ -362,7 +362,11 @@ window.getTextFigurePolicy = function () {
       '[data-studio-gap="flat"],[data-studio-gap="flat"] *{margin-top:0 !important;margin-bottom:0 !important;padding-top:0 !important;padding-bottom:0 !important;border-top-width:0 !important;border-bottom-width:0 !important;min-height:0 !important;height:auto !important;max-height:none !important;}',
       '[data-studio-top="1"]{margin-top:0 !important;padding-top:0 !important;border-top-width:0 !important;}',
       /* ---- blue design language: active tab, focus, selection ---- */
-      '.settings-tab-bar [data-tab].active,.settings-tab-bar [data-tab][aria-selected="true"]{background:' + GA + ' !important;color:var(--primary-color) !important;border-color:' + G + ' !important;box-shadow:inset 0 -2px 0 ' + G + ' !important;}',
+      /* Selected tab text: --primary-color (#2563EB) on the tinted track
+         was low-contrast, worst in dark mode on the navy sheet. Light
+         uses the darker secondary blue; dark uses a light blue. */
+      '.settings-tab-bar [data-tab].active,.settings-tab-bar [data-tab][aria-selected="true"]{background:' + GA + ' !important;color:var(--c-secondary,#0F3D91) !important;border-color:' + G + ' !important;box-shadow:inset 0 -2px 0 ' + G + ' !important;font-weight:700;}',
+      'html.dark .settings-tab-bar [data-tab].active,html.dark .settings-tab-bar [data-tab][aria-selected="true"],body.dark .settings-tab-bar [data-tab].active,body.dark .settings-tab-bar [data-tab][aria-selected="true"]{color:#93C5FD !important;}',
       '.settings-tab-bar [data-tab]:focus-visible,.settings-tab-panel :is(button,a,input,select,textarea,[role="switch"]):focus-visible{outline:2px solid ' + G + ' !important;outline-offset:2px;}',
       '.settings-tab-panel :is(input,select,textarea):focus{border-color:' + G + ' !important;box-shadow:0 0 0 3px rgba(var(--ink-rgb),.14) !important;outline:none;}',
       '.settings-tab-panel{accent-color:' + G + ';}',
@@ -1452,7 +1456,11 @@ const TAB_MANAGER = {
       }
     } catch (e) { console.warn('[TabManager] could not restore pending outline bubble:', e); }
 
-    const _tabIsSlideDeck = !!(tab.slideDeck && Array.isArray(tab.slideDeck.slides) && tab.slideDeck.slides.length && !this._isBlankDeck(tab.slideDeck));
+    // Blank slide tab (placeholder deck) is still slides mode: showing the
+    // PDF editor while the header says স্লাইড was the 2026-12-20 mismatch.
+    const _tabIsSlideDeck = !!(tab.slideDeck && Array.isArray(tab.slideDeck.slides) && tab.slideDeck.slides.length &&
+      (!this._isBlankDeck(tab.slideDeck) ||
+       (window.APP_STATE && window.APP_STATE.creationMode === 'slides')));
     const _isMobileLayout = typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout();
     const _prevMobileView = (window.APP_STATE && window.APP_STATE.currentMobileView) || 'chat';
     if (typeof switchPreviewTab === 'function') switchPreviewTab(_tabIsSlideDeck ? 'slides' : 'editor');
@@ -1463,6 +1471,10 @@ const TAB_MANAGER = {
 
     if (window.APP_STATE) window.APP_STATE.selectedPage = null;
     _resetTransientChatState();
+    // Every mode indicator re-derives from the same truth after a load
+    // (new session included): header toggle, placeholder, lock state.
+    if (typeof updateCreationModeLockUI === 'function') { try { updateCreationModeLockUI(); } catch (_) {} }
+    if (typeof paperlySyncModeIndicators === 'function') { try { paperlySyncModeIndicators(); } catch (_) {} }
     if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
     if (typeof forceRenderAllEquations === 'function') forceRenderAllEquations();
 
@@ -1740,7 +1752,10 @@ const TAB_MANAGER = {
   },
 
   createBlankTab() {
+    // A blank PDF tab IS pdf mode — header/placeholder must say so too.
+    try { localStorage.setItem('aiStudioCreationMode_v1', 'pdf'); } catch (_) {}
     if (window.APP_STATE) {
+      window.APP_STATE.creationMode = 'pdf';
       window.APP_STATE.activeSessionId = (window.APP_STATE.activeSessionId || 0) + 1;
       window.APP_STATE.fileObjects = {};
     }
@@ -1752,7 +1767,9 @@ const TAB_MANAGER = {
   },
 
   createBlankSlideTab() {
+    try { localStorage.setItem('aiStudioCreationMode_v1', 'slides'); } catch (_) {}
     if (window.APP_STATE) {
+      window.APP_STATE.creationMode = 'slides';
       window.APP_STATE.activeSessionId = (window.APP_STATE.activeSessionId || 0) + 1;
       window.APP_STATE.fileObjects = {};
     }

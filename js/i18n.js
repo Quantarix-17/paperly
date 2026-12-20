@@ -16,7 +16,7 @@
     // header / topbar / menus
     'সেটিংস': 'Settings', 'নতুন': 'New', 'থিম': 'Theme', 'চ্যাট': 'Chat',
     'লেখা': 'Document', 'স্লাইড': 'Slide', 'সাদা-কালো': 'Black & white',
-    'রঙিন': 'Colour', 'শেয়ার করো': 'Share', 'আরো অপশন': 'More options',
+    'রঙিন': 'Colour', 'আরো অপশন': 'More options',
     'ফাইল নামাও': 'Download file', 'সেভ করো': 'Save', 'ফাইল খোলো': 'Open file',
     'আসল PDF': 'Real PDF', 'ছবির PDF': 'Image PDF', 'PDF (ধীরে)': 'PDF (slow)',
     'PDF (দ্রুত)': 'PDF (fast)', 'PDF / ডকুমেন্ট': 'PDF / Document',
@@ -36,7 +36,6 @@
     'স্লাইডগুলো আসল PDF হিসেবে নামাও, স্লাইডের নিজের মাপে (A4 নয়)':
       'Download the slides as a real PDF, at slide size (not A4)',
     'তৈরি স্লাইডগুলো দেখো': 'View the created slides',
-    'শেয়ার করো (Messenger / WhatsApp)': 'Share (Messenger / WhatsApp)',
     'Word ফাইল (.docx)': 'Word file (.docx)',
     'PDF (দ্রুত, print দিয়ে)': 'PDF (fast, via print)',
     'Project সেভ করো (.aipdf)': 'Save project (.aipdf)',
@@ -84,9 +83,8 @@
     'ফাইল যোগ করো': 'Add a file', 'যোগ করো': 'Add', 'পাঠাও': 'Send',
     'কী করতে চাও, বেছে নাও': 'Choose what to do',
     'মেনু বন্ধ করো': 'Close menu', 'বন্ধ করো': 'Close',
-    'এখনো স্লাইড তৈরি হয়নি। চ্যাটে': 'No slides yet. In chat, pick',
-    'বেছে নিয়ে বানাও।': 'to create them.',
-    '@স্লাইড তৈরি করো': '@Create slides',
+    'এখনো কোনো Slide ডেক নেই। উপরে স্লাইড বেছে নিয়ে চ্যাটে টপিক লেখো।':
+      'No slide deck yet. Pick Slides above and write your topic in chat.',
     'এখনো কিছু নেই। বাঁয়ের চ্যাটে AI-কে বলো, নোট বানিয়ে দেবে।':
       'Nothing here yet. Ask the AI in the chat and it will make your note.',
     'File attach করো, বা লেখা paste করে পাঠাও': 'Attach a file, or paste text and send',
@@ -114,6 +112,34 @@
     'ডানে সাজাও': 'Align right', 'দুই পাশ মিলিয়ে সাজাও': 'Justify',
     '• তালিকা': '• List', '১. তালিকা': '1. List', '← চ্যাট': '← Chat',
     'PDF তৈরি হচ্ছে': 'Creating PDF', 'পৃষ্ঠা সাজানো হচ্ছে…': 'Arranging pages…',
+    'স্বাভাবিক': 'Normal', 'আরো ▾': 'More ▾', 'কম ▴': 'Less ▴',
+    // slide toolbar (Batch B: Bangla labels, English mode via this dict)
+    'স্লাইড এডিটর': 'Slide editor', 'আগের স্লাইড': 'Previous slide',
+    'পরের স্লাইড': 'Next slide', 'প্রেজেন্ট': 'Present',
+    'পুরো স্ক্রিনে প্রেজেন্ট করো (বের হতে Esc)': 'Present full screen (Esc to exit)',
+    'লেআউট': 'Layout', 'এই স্লাইডের লেআউট বেছে নাও': 'Choose this slide layout',
+    '+ স্লাইড': '+ Slide', 'এর পরে নতুন স্লাইড যোগ করো': 'Add a new slide after this one',
+    'এই স্লাইডটা মুছে ফেলো (ফিরিয়ে আনা যাবে)': 'Delete this slide (undo available)',
+    '+ পয়েন্ট': '+ Point', 'নতুন পয়েন্ট যোগ করো': 'Add a bullet point',
+    '+ ছবি': '+ Image',
+    'এই স্লাইডে ছবি যোগ করো (PNG/JPG/SVG)': 'Add an image (PNG/JPG/SVG) to this slide',
+    'লেখা সাজানো': 'Text alignment', 'ব্যাকগ্রাউন্ড': 'Background',
+    'স্লাইডের ব্যাকগ্রাউন্ড বেছে নাও': 'Choose slide background',
+    'ডেকের থিম বদলাও: রঙ, font, ব্যাকগ্রাউন্ড': 'Change deck theme: colour, font, background',
+    'অটো ব্যাকগ্রাউন্ড: বন্ধ': 'Auto background: Off',
+    'অটো ব্যাকগ্রাউন্ড: একটি': 'Auto background: Single',
+    'অটো ব্যাকগ্রাউন্ড: বিভিন্ন': 'Auto background: Varied',
+    'অটো ব্যাকগ্রাউন্ড: বন্ধ / একটি / বিভিন্ন (পরের ডেকের জন্য)':
+      'Auto background: Off / Single / Varied (for the next deck)',
+    'Wheel দিয়ে স্লাইড বদল: চালু': 'Wheel slide change: On',
+    'Wheel দিয়ে স্লাইড বদল: বন্ধ': 'Wheel slide change: Off',
+    'চালু থাকলে mouse wheel দিয়ে স্লাইড বদলাবে; বন্ধ থাকলে page স্বাভাবিকভাবে scroll হবে':
+      'When on, mouse wheel changes slides; when off, page scrolls normally',
+    'প্যানেল বন্ধ করো': 'Close panel',
+    'এখন চলছে': 'Active now', 'Paperly-র model': 'Paperly model',
+    'ধাপ ১ / ৩': 'Step 1 / 3', 'ধাপ ২ / ৩': 'Step 2 / 3', 'ধাপ ৩ / ৩': 'Step 3 / 3',
+    'ধাপ ১ / ৪': 'Step 1 / 4', 'ধাপ ২ / ৪': 'Step 2 / 4',
+    'ধাপ ৩ / ৪': 'Step 3 / 4', 'ধাপ ৪ / ৪': 'Step 4 / 4',
     'PDF প্রিভিউ': 'PDF preview',
     // progress overlay
     'কাজ চলছে…': 'Working…', 'কাজ চলছে': 'Working',
@@ -373,15 +399,16 @@
     'Paperly-তে স্বাগতম!': 'Welcome to Paperly!',
     'নোট, স্লাইড আর প্রশ্নপত্র বানানো এখন খুব সহজ। মাত্র ৩ ধাপ।':
       'Making notes, slides and question papers is now very easy. Just 3 steps.',
-    'ধাপ ১: API key বসাও': 'Step 1: Add your API key',
-    'সেটিংস (⋮) → API key-তে গিয়ে ফ্রি Gemini key-টা বসিয়ে সেভ করো। একবারই লাগবে।':
-      'Go to Settings (⋮) → API key, paste your free Gemini key and save. Only needed once.',
+    'স্বাগতম! ধাপ ১: API key বসাও': 'Welcome! Step 1: Add your API key',
+    'key আনো / ছবি দেখো': 'Get a key / see pictures',
+    'উপরে সেটিংস বাটনে চাপ দাও (মোবাইলে ⋮ মেনুতে পাবে) → API key-তে গিয়ে ফ্রি Gemini key-টা বসিয়ে সেভ করো। একবারই লাগবে।':
+      'Tap the Settings button at the top (on mobile it is in the ⋮ menu) → API key, paste your free Gemini key and save. Only needed once.',
     'ধাপ ২: লিখো কী চাও': 'Step 2: Write what you want',
     'নিচের ঘরে সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"।':
       'Write in plain words in the box below, e.g. "Make a note on Probability".',
     'ধাপ ৩: Download করো': 'Step 3: Download',
-    'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস!':
-      'When it is ready, tap the Download button at the top and the PDF downloads. Done!',
+    'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস — মাত্র এই ৩ ধাপ!':
+      'When it is ready, tap the Download button at the top and the PDF downloads. That is it — just these 3 steps!',
     'বাদ দাও': 'Skip', 'শুরু করি': 'Let’s start',
     // side panel / drawer / account
     'অ্যাকাউন্ট আর ইতিহাস': 'Account & history', 'নতুন সেশন': 'New session',
@@ -509,18 +536,16 @@
     'চাপ দিলে পুরো লেখা দেখতে ও বদলাতে পারবে':
       'Tap to view and edit the full text',
     'লেখাটা খালি, তাই chip-টা সরানো হলো': 'The text was empty, so the chip was removed',
-    'শেয়ারের জন্য PDF তৈরি হচ্ছে…': 'Creating PDF for sharing…',
-    'শেয়ার করা গেল না, Download করে পাঠাও': 'Could not share — Download and send it',
     'ফাইল download হলো, এখন Messenger/WhatsApp-এ পাঠাও':
       'File downloaded — now send it on Messenger/WhatsApp',
     'একটা export চলছে, একটু অপেক্ষা করো': 'An export is running, please wait',
     'এই ফাইলটা তৈরি হয়ে গেছে, নতুন ফাইলের জন্য + চাপো':
       'This file is ready — tap + for a new file',
     'নিজের নির্দেশনা যোগ করো': 'Add your own instruction',
-    'আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।':
-      'Add an API key first: Settings (⋮) → API key → paste the key and Save.',
-    'কোনো AI model যোগ করা নেই — সেটিংস (⋮) → API key-তে key বসাও।':
-      'No AI model added — add a key in Settings (⋮) → API key.',
+    'আগে API key বসাও: সেটিংস → API key → key বসিয়ে Save করো।':
+      'Add an API key first: Settings → API key → paste the key and Save.',
+    'কোনো AI model যোগ করা নেই — সেটিংস → API key-তে key বসাও।':
+      'No AI model added — add a key in Settings → API key.',
     'Paperly দিয়ে বানানো:': 'Made with Paperly:',
     'খালি': 'Empty', '(কপি)': '(copy)', 'শুধু': 'Only',
     'Paperly — নোট, স্লাইড ও প্রশ্নপত্র': 'Paperly — Notes, Slides & Question Papers',
@@ -536,8 +561,6 @@
     'পৃষ্ঠা সাজাও [N]': 'Arrange page [N]', 'পৃষ্ঠা [N ...]': 'Pages [N ...]',
     'ভাষা [X]': 'Language [X]', 'স্লাইড বেছে নাও': 'Choose slides',
     'PDF বেছে নাও': 'Choose PDF', 'তৈরি করেছেন তামিম': 'Created by Tamim',
-    'এখনো ফাইল তৈরি হয়নি, তাই @যোগ করো এখন @তৈরি করো হয়ে গেল।':
-      'No file created yet, so @Add became @Create.',
     'নতুন অ্যাকাউন্ট': 'New account', 'আবার চেষ্টা করো': 'Try again',
     'সেটআপ দরকার': 'Setup needed',
     '👤 অতিথি হিসেবে চালাও': '👤 Continue as guest',
@@ -631,10 +654,8 @@
       'Fast, but the browser print window opens — choose “Save as PDF” there.',
     'এক চাপেই PDF নেমে যাবে, print জানালা আসবে না। একটু সময় লাগতে পারে।':
       'One tap downloads the PDF, no print window. May take a little while.',
-    'শেয়ারের জন্য PDF তৈরি হচ্ছে…': 'Making the PDF to share…',
     'ফাইল download হলো — এখন Messenger/WhatsApp-এ পাঠাও।':
       'File downloaded — now send it on Messenger/WhatsApp.',
-    'শেয়ার করা গেল না — Download করে পাঠাও।': 'Sharing failed — download it and send it.',
     'PowerPoint তৈরি হচ্ছে…': 'Making PowerPoint…',
     'Word তৈরি হচ্ছে…': 'Making Word file…',
     'উত্তরমালা আলাদা পেজে': 'Answer key on a separate page',
@@ -669,7 +690,7 @@
     'অন্য model-এ key আছে, এখনকারটায় নেই': 'another model has a key, this one does not',
     'key নেই — সেটিংসে key বসাও': 'no key — add one in Settings',
     'অ্যাকাউন্ট ও আগের কাজ — key ঠিক আছে': 'Account & previous work — key is set',
-    // upload / share toasts
+    // upload toasts
     'লোড হয়েছে': 'Loaded',
     'ডকুমেন্টের লেখা বের করা হয়েছে': 'document text extracted',
     'Studio OCR দিয়ে পড়া হয়ে গেছে': 'read with Studio OCR',
@@ -678,7 +699,6 @@
     'অনেক বড়': 'too large', 'সর্বোচ্চ ২৫ MB পর্যন্ত ফাইল চলবে।': 'Files up to 25 MB are allowed.',
     'ফাঁকা ফাইল — এতে কিছু নেই।': 'empty file — nothing in it.',
     'থেকে কোনো লেখা পাওয়া যায়নি।': 'contained no readable text.',
-    'শেয়ারের জন্য PDF তৈরি হচ্ছে…': 'Preparing PDF to share…',
     'পেস্ট করা লেখাটা সরানো হলো': 'Pasted text removed',
     // plus menu descriptions
     'PDF, ছবি বা ডকুমেন্ট': 'PDF, image or document',
@@ -743,6 +763,7 @@
     '#page-range-modal', '#edit-page-modal', '#ai-models-modal',
     '#paperly-gate', '#paperly-drawer', '#paperly-tour', '#paperly-pdf-setup', '#paperly-theme-picker',
     '#paperly-plus-menu', '#paperly-toolbar-more', '#paperly-modal', '#paperly-key-guide',
+    '#slide-edit-toolbar', '.slide-studio-sheet-head', '#paperly-confirm-dialog',
     '#paperly-instruction', '#skill-modal', '.ai-models-dialog-overlay',
     '#paste-chip-modal', '#progress-activity', '.pa-wrap',
     '.clarify-confirm-bar', '.clarify-option-cancel', '.clarify-option-custom',

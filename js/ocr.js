@@ -2332,7 +2332,7 @@ async function handleFileUploads(fileList) {
       }
     }
     // Markdown upload -> straight into the document editor, ready for
-    // Download/Share as PDF. The file also stays attached for chat.
+    // Download as PDF. The file also stays attached for chat.
     try {
       const mdEntries = otherJobs
         .map(j => window.APP_STATE.attachedFiles[j.fileId])

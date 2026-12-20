@@ -276,6 +276,17 @@
   async function paperlyMarkdownToDocument(entries) {
     var mdEntries = (entries || []).filter(function (e) { return e && isMarkdownFile(e.name) && e.content; });
     if (!mdEntries.length) return false;
+    // An AI JSON envelope handed over as markdown unwraps to its inner
+    // content; a broken envelope is refused, never rendered raw.
+    if (typeof paperlyUnwrapAiEnvelope === 'function') {
+      var _badEnvelope = false;
+      mdEntries = mdEntries.map(function (e) {
+        var u = paperlyUnwrapAiEnvelope(String(e.content || ''));
+        if (!u.ok) { _badEnvelope = true; return e; }
+        return u.envelope ? Object.assign({}, e, { content: u.text }) : e;
+      });
+      if (_badEnvelope) return false;
+    }
     var html = mdEntries.map(function (e) {
       var body = markdownToHTML(e.content);
       // No heading in the file: use the file name as the title.
@@ -285,7 +296,8 @@
       }
       return body;
     }).join('\n<div class="manual-page-break"></div>\n');
-    if (typeof setCreationMode === 'function') { try { setCreationMode('pdf'); } catch (_) {} }
+    if (typeof paperlySwitchCreationMode === 'function') { try { paperlySwitchCreationMode('pdf'); } catch (_) {} }
+    else if (typeof setCreationMode === 'function') { try { setCreationMode('pdf'); } catch (_) {} }
     if (typeof setDocumentHTMLAndPaginate === 'function') {
       await setDocumentHTMLAndPaginate(html, true, true);
     }

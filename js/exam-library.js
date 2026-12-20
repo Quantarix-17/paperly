@@ -1020,7 +1020,14 @@ IMPORTANT — when suggesting a follow-up action button related to exams, use th
     user += `Return the JSON for ${n} new questions now.`;
     const res = await callAIAPI([{ role: 'system', content: system }, { role: 'user', content: user }], { forceJson: true, modelsUsedSet });
     const raw = String(res && res.content || '');
-    return safeParseAIJson(raw, null) || attemptRepairAndParse(raw) || null;
+    let parsedExam = safeParseAIJson(raw, null) || attemptRepairAndParse(raw) || null;
+    // Nested action envelope: inner content holds the questions JSON.
+    if (parsedExam && typeof parsedExam === 'object' && !Array.isArray(parsedExam) &&
+        typeof parsedExam.content === 'string' && !parsedExam.questions) {
+      const inner = safeParseAIJson(parsedExam.content, null) || attemptRepairAndParse(parsedExam.content);
+      if (inner && typeof inner === 'object') parsedExam = inner;
+    }
+    return parsedExam;
   }
 
   // ======================================================================

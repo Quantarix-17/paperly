@@ -112,12 +112,17 @@
     _cardSignature = cardSignature();
     var on = enabled() && !!controlledModelId();
     var n = geminiCount();
+    var fallbacks = (remote && remote.gemini && Array.isArray(remote.gemini.fallbackModels))
+      ? remote.gemini.fallbackModels.map(function (x) { return String(x || '').trim(); }).filter(Boolean) : [];
     card.innerHTML =
       '<div style="font-weight:800;font-size:.98rem;margin-bottom:4px">Paperly model ঠিক করে দেয়</div>' +
       '<div style="font-size:.86rem;line-height:1.55;opacity:.85">' +
       (on
-        ? 'Gemini model এখন Paperly থেকে ঠিক করা: <b>' + controlledModelId() + '</b>' +
-          (n ? ' (' + n + 'টা Gemini model-এ চালু)' : ' (Gemini model যোগ করলেই চালু হবে)') +
+        ? 'Gemini-র প্রধান model এখন Paperly থেকে ঠিক করা: <b>' + controlledModelId() + '</b>' +
+          (fallbacks.length ? '<br>ওটা কাজ না করলে fallback হিসেবে <b>' + fallbacks.join('</b>, <b>') + '</b> চেষ্টা হবে।' : '') +
+          (n > 1
+            ? '<br>তোমার ' + n + 'টা Gemini entry-র সবগুলোতেই এখন এগুলোর একটাই চলছে, তাই তালিকায় একই model একবারই দেখানো হচ্ছে — তোমার entry গুলো মোছা হয়নি, “সরাও” চাপ দিলে সবগুলোই দেখবে।'
+            : n === 1 ? '' : '<br>Gemini model যোগ করলেই এটা চালু হবে।') +
           '<br>তোমার API key তোমার device-এই থাকে — Paperly শুধু model-টা ঠিক করে দেয়, যাতে সবসময় সবচেয়ে ভালো/সাশ্রয়ী model চলে।'
         : 'তুমি নিজের পছন্দের model ব্যবহার করছো। চাইলে Paperly-র সুপারিশ করা model-এ ফিরতে পারো।') +
       '</div>' +
@@ -250,13 +255,15 @@ window.paperlyShowKeyGuide = function () {
   var wrap = document.createElement('div');
   wrap.id = 'paperly-key-guide';
   wrap.style.cssText = 'position:fixed;inset:0;z-index:200001;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+  var BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  function bnNum(x) { return String(x).replace(/[0-9]/g, function (d) { return BN_DIGITS[+d]; }); }
   function render() {
     var n = i + 1;
     wrap.innerHTML =
       '<div style="background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);border-radius:20px;padding:16px;max-width:880px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)">' +
       '<img src="' + window.PAPERLY_GUIDE_IMAGES[(window.innerWidth >= 760 ? 'desktop-' : 'mobile-') + n] +
-      '" alt="API key ধাপ ' + n + '" style="max-width:100%;max-height:68dvh;border-radius:14px">' +
-      '<div style="margin:12px 0 4px;font-weight:700">ধাপ ' + n + ' / ' + total + '</div>' +
+      '" alt="API key ধাপ ' + bnNum(n) + '" style="max-width:100%;max-height:68dvh;border-radius:14px">' +
+      '<div style="margin:12px 0 4px;font-weight:700">ধাপ ' + bnNum(n) + ' / ' + bnNum(total) + '</div>' +
       '<div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap">' +
       (i > 0 ? '<button type="button" class="topbar-btn" id="pkg-prev">← আগের</button>' : '') +
       '<button type="button" class="topbar-btn" id="pkg-close">বন্ধ করো</button>' +

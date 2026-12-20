@@ -221,7 +221,7 @@
     } catch (e) {
       var msg = String((e && e.message) || e || '');
       if (/api key|no model|not configured|key/i.test(msg) && msg.length < 160) {
-        msg = t('আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।');
+        msg = t('আগে API key বসাও: সেটিংস → API key → key বসিয়ে Save করো।');
       }
       setError(msg || t('বদলানো গেল না, আরেকবার চেষ্টা করো।'));
     } finally {

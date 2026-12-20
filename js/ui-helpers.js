@@ -47,6 +47,50 @@ function displayToastNotification(msg) {
   }, true);
 })();
 
+// ===== In-app confirmation dialog =====
+// Native confirm() is invisible in some embedded/automated browsers
+// (auto-dismissed, returns false), so actions guarded by it looked
+// completely dead — e.g. "Remove page" with 2 pages did nothing and
+// showed no toast or confirmation. This dialog is always visible,
+// closes on Escape/backdrop (cancel), and resolves true only on an
+// explicit tap of the confirm button.
+window.paperlyConfirmDialog = function (title, body, confirmLabel) {
+  return new Promise(function (resolve) {
+    var old = document.getElementById('paperly-confirm-dialog');
+    if (old) old.remove();
+    var wrap = document.createElement('div');
+    wrap.id = 'paperly-confirm-dialog';
+    wrap.setAttribute('role', 'alertdialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:200002;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px';
+    wrap.innerHTML =
+      '<div style="background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);border-radius:18px;padding:22px;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35)">' +
+      '<div data-role="title" style="font-weight:800;font-size:1.02rem;line-height:1.45"></div>' +
+      (body ? '<div data-role="body" style="font-size:.9rem;line-height:1.55;opacity:.8;margin-top:8px"></div>' : '') +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap">' +
+      '<button type="button" class="topbar-btn" data-act="cancel">বাদ দাও</button>' +
+      '<button type="button" class="topbar-btn btn-primary" data-act="ok"></button></div></div>';
+    wrap.querySelector('[data-role="title"]').textContent = title || '';
+    if (body) wrap.querySelector('[data-role="body"]').textContent = body;
+    wrap.querySelector('[data-act="ok"]').textContent = confirmLabel || 'ঠিক আছে';
+    var done = false;
+    function finish(v) {
+      if (done) return;
+      done = true;
+      if (wrap._popEsc) wrap._popEsc();
+      wrap.remove();
+      resolve(v);
+    }
+    wrap.querySelector('[data-act="cancel"]').onclick = function () { finish(false); };
+    wrap.querySelector('[data-act="ok"]').onclick = function () { finish(true); };
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) finish(false); });
+    document.body.appendChild(wrap);
+    if (window.paperlyPushEsc) wrap._popEsc = window.paperlyPushEsc(function () { finish(false); });
+    var okBtn = wrap.querySelector('[data-act="ok"]');
+    if (okBtn) okBtn.focus();
+  });
+};
+
 // ============================================================
 // QUOTES — এখন সব উক্তি ai-quotes.js (AIQuote) থেকে আসে।
 // প্রতিবার নতুন করে AI তৈরি করে; কিছুই সেভ/ক্যাশ হয় না।
@@ -1526,7 +1570,10 @@ function paperlyStarter(kind) {
       if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
     }
   } catch (_) {}
-  if (t.mode && typeof setCreationMode === 'function') { try { setCreationMode(t.mode); } catch (_) {} }
+  // Chip choice is final and always switches mode — even after a PDF/deck
+  // session (a blank tab of the chosen format opens, old file untouched).
+  if (t.mode && typeof paperlySwitchCreationMode === 'function') { try { paperlySwitchCreationMode(t.mode); } catch (_) {} }
+  else if (t.mode && typeof setCreationMode === 'function') { try { setCreationMode(t.mode); } catch (_) {} }
   // Manual choice is FINAL over routing (see paperlyResolveManualChoice):
   // record it for the next send; a later toggle tap replaces it.
   try { if (window.APP_STATE) { APP_STATE._starterKind = kind; APP_STATE._manualToggleKind = null; } } catch (_) {}
@@ -1581,8 +1628,8 @@ window.paperlyUndoToast = function (msg, undoFn) {
 
 
 // ===== Editor ribbon: desktop shows the full ribbon; mobile compact
-// (Bold/Italic/List up front, rest behind More). Ribbon labels are always
-// English, whatever the UI language. =====
+// (Bold/Italic/List up front, rest behind আরো). Labels are Bangla;
+// English mode translates them via js/i18n.js (#editor-toolbar root). =====
 (function () {
   function isMobile() { return window.matchMedia('(max-width: 760px)').matches; }
   function init() {
@@ -1604,11 +1651,11 @@ window.paperlyUndoToast = function (msg, undoFn) {
     bar.querySelectorAll('[data-paperly-advanced]').forEach(function (g) { g.style.display = 'none'; });
     btn = document.createElement('button');
     btn.id = 'paperly-toolbar-more';
-    btn.type = 'button'; btn.className = 'tool-btn'; btn.textContent = 'More ▾';
+    btn.type = 'button'; btn.className = 'tool-btn'; btn.textContent = 'আরো ▾';
     btn.onclick = function () {
       var show = btn.dataset.open !== '1';
       btn.dataset.open = show ? '1' : '';
-      btn.textContent = show ? 'Less ▴' : 'More ▾';
+      btn.textContent = show ? 'কম ▴' : 'আরো ▾';
       bar.querySelectorAll('[data-paperly-advanced]').forEach(function (g) {
         g.style.display = show ? '' : 'none';
       });
@@ -1624,7 +1671,7 @@ window.paperlyUndoToast = function (msg, undoFn) {
 (function () {
   var KEY = 'paperly_tour_done_v1';
   var steps = [
-    { icon: '', title: 'স্বাগতম! ধাপ ১: API key বসাও', text: 'সেটিংস (⋮) → API key-তে গিয়ে ফ্রি Gemini key-টা বসিয়ে সেভ করো। একবারই লাগবে।', action: 'key আনো / ছবি দেখো' },
+    { icon: '', title: 'স্বাগতম! ধাপ ১: API key বসাও', text: 'উপরে সেটিংস বাটনে চাপ দাও (মোবাইলে ⋮ মেনুতে পাবে) → API key-তে গিয়ে ফ্রি Gemini key-টা বসিয়ে সেভ করো। একবারই লাগবে।', action: 'key আনো / ছবি দেখো' },
     { icon: '', title: 'ধাপ ২: লিখো কী চাও', text: 'নিচের ঘরে সাধারণ ভাষায় লিখো, যেমন: "Probability-র উপর নোট বানাও"।' },
     { icon: '↓', title: 'ধাপ ৩: Download করো', text: 'তৈরি হয়ে গেলে উপরের Download বাটনে চাপ দিলেই PDF নেমে যাবে। ব্যস — মাত্র এই ৩ ধাপ!' }
   ];
@@ -1658,7 +1705,7 @@ window.paperlyUndoToast = function (msg, undoFn) {
       '<div style="font-size:.94rem;line-height:1.6;opacity:.85">' + st.text + '</div>' +
       (st.action ? '<div style="margin-top:14px"><button type="button" class="topbar-btn" id="paperly-tour-action">' + st.action + '</button></div>' : '') +
       '<div style="margin:16px 0 4px">' + dots + '</div>' +
-      '<div style="font-size:.8rem;opacity:.6">ধাপ ' + (i + 1) + ' / ' + steps.length + '</div>' +
+      '<div style="font-size:.8rem;opacity:.6">ধাপ ' + ['১', '২', '৩'][i] + ' / ৩</div>' +
       '<div style="display:flex;gap:8px;justify-content:center;margin-top:14px">' +
       '<button type="button" class="topbar-btn" id="paperly-tour-skip">বাদ দাও</button>' +
       '<button type="button" class="topbar-btn btn-primary" id="paperly-tour-next">' +
@@ -2082,9 +2129,11 @@ window.paperlyPlusMenu = function () {
 
 // ===== Manual PDF / Slide toggle in header =====
 window.paperlySetMode = function (mode) {
-  var sel=document.getElementById('creation-mode-select');
-  if(sel&&sel.disabled){ if(typeof displayToastNotification==='function') displayToastNotification('এই ফাইলটা তৈরি হয়ে গেছে, নতুন ফাইলের জন্য + চাপো'); return; }
-  if (typeof setCreationMode === 'function') setCreationMode(mode);
+  // Toggle click always works, content or not: with opposite-format
+  // content loaded a blank tab of the chosen format opens (old file
+  // stays in its tab, honest toast) — never a silent no-op.
+  if (typeof paperlySwitchCreationMode === 'function') paperlySwitchCreationMode(mode);
+  else if (typeof setCreationMode === 'function') setCreationMode(mode);
   // Explicit toggle tap: manual format choice for the next send, final
   // over automatic routing (a bare topic then creates in this format).
   try { if (window.APP_STATE) { APP_STATE._manualToggleKind = mode === 'slides' ? 'toggle-slides' : 'toggle-pdf'; APP_STATE._starterKind = null; } } catch (_) {}
@@ -2097,6 +2146,11 @@ window.paperlySetMode = function (mode) {
       if (window.APP_STATE) APP_STATE.pendingClarify = null;
     }
   } catch (_) {}
+  // Placeholder follows the mode: switching PDF→Slide used to leave
+  // "নোটের topic লেখো…" in slide mode (only starter chips set the hint).
+  var _ta = document.getElementById('chat-input-textarea');
+  if (_ta) _ta.placeholder = mode === 'slides' ? 'স্লাইডের topic লেখো…' : 'নোটের topic লেখো…';
+  if (typeof paperlySyncModeIndicators === 'function') paperlySyncModeIndicators();
   window.paperlySyncModeToggle();
 };
 window.paperlySyncModeToggle = function () {
@@ -2118,7 +2172,7 @@ window.paperlySyncModeToggle = function () {
   else init();
 })();
 
-// ===== Header sync: PDF/Slide toggle, Download/Share, avatar key status =====
+// ===== Header sync: PDF/Slide toggle, Download, avatar key status =====
 // Breakpoint একটাই: 760 (CSS-এর সাথেও মিলিয়ে)। Polling-এর বদলে DOM change
 // (MutationObserver, debounce) + resize/click; ধীর fallback শুধু tab বদলের জন্য।
 // State না বদলালে DOM ছোঁয়া হয় না, তাই layout shift হয় না।
@@ -2188,27 +2242,28 @@ window.paperlySyncModeToggle = function () {
     var slidesMode = deck || (window.APP_STATE && APP_STATE.creationMode === 'slides');
     var av0 = document.getElementById('paperly-avatar-btn');
     var mono = document.body.classList.contains('photocopy-mode');
-    var state = [mobile, made, deck, key, slidesMode, mono, av0 ? av0.title : ''].join('|');
+    var creationMode = (window.APP_STATE && APP_STATE.creationMode) || '';
+    var state = [mobile, made, deck, key, slidesMode, creationMode, mono, av0 ? av0.title : ''].join('|');
     window.__paperlyHeaderMade = made;
     if (state === lastState) return;
     lastState = state;
-    var sh = document.getElementById('paperly-share-btn');
-    if (sh) sh.remove(); // Share সরানো হয়েছে — cached DOM থাকলেও নয়
     if (mobile) {
       // Mobile: ফাইল বানানোর আগে PDF/স্লাইড toggle, পরে icon-only Download।
       toggle.style.display = made ? 'none' : 'inline-flex';
     } else {
       toggle.style.display = 'inline-flex';
     }
-    // Empty/new session (home empty state): Share/Download লুকানো থাকবে,
+    // Empty/new session (home empty state): Download লুকানো থাকবে,
     // PDF|স্লাইড toggle-ই দেখাবে — desktop-এও disabled Download নয়।
     dl.style.display = made ? 'inline-flex' : 'none';
     dl.disabled = !made;
     dl.title = made ? 'Download' : 'আগে ফাইল বানাও, তারপর Download করতে পারবে';
     dl.setAttribute('aria-disabled', made ? 'false' : 'true');
     // ⋮ menu: যা এখন প্রযোজ্য নয় তা hide/disable।
+    // Slide mode-এ আলাদা "স্লাইড" button duplicate (toggle-ই যথেষ্ট);
+    // PDF mode-এ deck থাকলেই শুধু দেখাও, যাতে deck-এ ফেরা যায়।
     var viewSlides = document.getElementById('view-slides-btn');
-    if (viewSlides) viewSlides.style.display = deck ? '' : 'none';
+    if (viewSlides) viewSlides.style.display = (deck && creationMode !== 'slides') ? '' : 'none';
     var bw = document.getElementById('mode-toggle-btn');
     if (bw) {
       // Preference: document না থাকলেও/slide mode-এও সবসময় বেছে রাখা যায়,
@@ -2362,71 +2417,38 @@ setTimeout(function () {
 }, 6000);
 
 
-// Global export lock: one export at a time
+// Global export lock: one export at a time (PDF / Word / PPTX / slide PDF).
+// A second export started while one is running is refused with a Bangla
+// toast instead of racing it (both mutate the same editor/export state).
+// The ONLY re-entry allowed is an internal fallback that passes the
+// __paperlyExportInternal token as its last argument (pdf-export.js:
+// vector/server PDF failure -> Image PDF). A user click can never carry
+// that token, so concurrent user exports cannot slip through.
 (function(){
   var busy=false;
+  window.__paperlyExportInternal = window.__paperlyExportInternal || { internalExportFallback: true };
   ['exportToHighQualityPDF','exportToPDFSlow','exportToPDFFast','exportToImagePDF','exportToWordDocument','exportSlideDeckToPptx','exportSlideDeckToPdf'].forEach(function(name){
     var tries=0;
     (function wrap(){
       var fn=window[name];
       if(typeof fn==='function' && !fn._paperlyLocked){
-        var locked=async function(){ if(busy && window._paperlyExportDepth){ /* internal fallback: allow */ } else if(busy){ if(typeof displayToastNotification==='function') displayToastNotification('একটা export চলছে, একটু অপেক্ষা করো'); return; } busy=true; window._paperlyExportDepth=(window._paperlyExportDepth||0)+1; try{ return await fn.apply(this,arguments);} finally{ window._paperlyExportDepth--; if(!window._paperlyExportDepth) busy=false; } };
+        var locked=async function(){
+          var internal = arguments.length > 1 && arguments[arguments.length-1] === window.__paperlyExportInternal;
+          if(busy && !internal){
+            if(typeof displayToastNotification==='function') displayToastNotification('একটা export চলছে, একটু অপেক্ষা করো — শেষ হলে আবার চাপ দাও।');
+            return;
+          }
+          if(internal) return fn.apply(this, Array.prototype.slice.call(arguments,0,-1));
+          busy=true;
+          try{ return await fn.apply(this,arguments); }
+          finally{ busy=false; }
+        };
         locked._paperlyLocked=true; window[name]=locked;
-      } else if(++tries<20) setTimeout(wrap,500);
+      } else if(++tries<40) setTimeout(wrap,500);
     })();
   });
 })();
 
-
-// ===== Share file (Messenger/WhatsApp via Web Share API) =====
-window.paperlyShareFile = async function (btn) {
-  if (window.__paperlyShareInFlight) return;
-  window.__paperlyShareInFlight = true;
-  if (btn) btn.disabled = true;
-  var toast = function (m) { if (typeof displayToastNotification === 'function') displayToastNotification(m); };
-  try {
-    toast('শেয়ারের জন্য PDF তৈরি হচ্ছে…');
-    var captured = await Promise.race([new Promise(function (resolve) {
-      window.__paperlyShareCapture = resolve;
-      var isSlides = window.APP_STATE && APP_STATE.creationMode === 'slides' &&
-        APP_STATE.slideDeck && APP_STATE.slideDeck.slides && APP_STATE.slideDeck.slides.length;
-      var run = (isSlides && typeof exportSlideDeckToPdf === 'function')
-        ? exportSlideDeckToPdf(btn) : exportToHighQualityPDF(btn);
-      Promise.resolve(run).then(function () {
-        setTimeout(function () {
-          if (window.__paperlyShareCapture) { window.__paperlyShareCapture = null; resolve(null); }
-        }, 300);
-      }).catch(function () {
-        if (window.__paperlyShareCapture) { window.__paperlyShareCapture = null; resolve(null); }
-      });
-    }), new Promise(function (resolve) {
-      setTimeout(function () { window.__paperlyShareCapture = null; resolve(null); }, 180000);
-    })]);
-    if (!captured || !captured.blob) { toast('শেয়ার করা গেল না, Download করে পাঠাও'); return; }
-    var name = captured.filename || 'Paperly.pdf';
-    var file = new File([captured.blob], name, { type: captured.blob.type || 'application/pdf' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: name.replace(/\.pdf$/i, ''), text: 'Paperly দিয়ে বানানো' });
-      return;
-    }
-    // Fallback: download + copy text/link
-    var url = URL.createObjectURL(captured.blob);
-    var a = document.createElement('a'); a.href = url; a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 15000);
-    try { await navigator.clipboard.writeText(location.href); } catch (e) {}
-    if (navigator.share) {
-      try { await navigator.share({ title: name, text: 'Paperly দিয়ে বানানো: ' + name, url: location.href }); return; } catch (e) {}
-    }
-    toast('ফাইল download হলো, এখন Messenger/WhatsApp-এ পাঠাও');
-  } catch (e) {
-    if (e && e.name === 'AbortError') return;
-    toast('শেয়ার করা গেল না, Download করে পাঠাও');
-  } finally {
-    window.__paperlyShareInFlight = false;
-    if (btn) btn.disabled = false;
-  }
-};
 
 // ============================================================
 // বড় paste -> ছোট chip (modern chat apps-এর মতো)

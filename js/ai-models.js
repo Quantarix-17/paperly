@@ -87,14 +87,23 @@ function setActiveAIModel(id) {
   if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
   if (typeof renderAIModelsListInModal === 'function') renderAIModelsListInModal();
   const m = getActiveAIModel();
-  if (m && typeof displayToastNotification === 'function') displayToastNotification(`এখন এই model চলবে: ${m.name}`);
+  if (m && typeof displayToastNotification === 'function') {
+    const dn = aiModelDisplayName(m);
+    displayToastNotification(`এখন এই model চলবে: ${dn}${m.modelId && m.modelId !== dn ? ' (' + m.modelId + ')' : ''}`);
+  }
 }
 
 // ===== DELETE MODEL =====
-function deleteAIModel(id) {
+async function deleteAIModel(id) {
   const m = AI_MODELS_STATE.models.find(x => x.id === id);
   if (!m) return;
-  if (!confirm(`"${m.name}" model-টা মুছে ফেলবে?`)) return;
+  // In-app confirmation, not native confirm(): the native dialog is
+  // invisible in some embedded/automated browsers, so the tap looked
+  // like it did nothing at all.
+  const ok = typeof window.paperlyConfirmDialog === 'function'
+    ? await window.paperlyConfirmDialog(`"${m.name}" model-টা মুছে ফেলবে?`, 'মুছে ফেললে এই entry-র API key-ও চলে যাবে।', 'মুছে ফেলো')
+    : confirm(`"${m.name}" model-টা মুছে ফেলবে?`);
+  if (!ok) return;
   AI_MODELS_STATE.models = AI_MODELS_STATE.models.filter(x => x.id !== id);
   if (AI_MODELS_STATE.activeModelId === id) {
     AI_MODELS_STATE.activeModelId = AI_MODELS_STATE.models.length ? AI_MODELS_STATE.models[0].id : null;
@@ -778,7 +787,8 @@ function openAIModelEditDialog(id) {
     <input type="text" id="edit-ai-name" value="${escapeHTML(m.name)}" style="${_AI_DLG_INPUT}">
 
     <label style="${_AI_DLG_LABEL}">Model ID (না দিলেও চলবে — খালি রাখলে server ঠিক করবে)</label>
-    <input type="text" id="edit-ai-modelid" value="${escapeHTML(m.modelId)}" style="${_AI_DLG_INPUT}">
+    <input type="text" id="edit-ai-modelid" value="${escapeHTML(m._remoteControlled ? (m._userModelId || '') : m.modelId)}" style="${_AI_DLG_INPUT}">
+    ${m._remoteControlled ? `<div style="font-size:.8rem;color:var(--text-secondary);margin-top:6px;line-height:1.5;">Paperly model চালু আছে — এখন <b>${escapeHTML(m.modelId)}</b> চলছে। উপরের ঘরে তোমার নিজের পছন্দটা থাকবে; নিজের model চালাতে চাইলে তালিকার উপরে “নিজে বেছে নাও” চাপ দাও, তখন এই পছন্দটাই ফিরে আসবে।</div>` : ''}
 
     <label style="${_AI_DLG_LABEL}">API URL (বদলানো যাবে না)</label>
     <div style="${_AI_DLG_INPUT}opacity:.65;word-break:break-all;">${escapeHTML(m.apiUrl)}</div>
@@ -855,15 +865,23 @@ function openAIModelEditDialog(id) {
     const newAuth = $('#edit-ai-auth').value || 'auto';
     const newJson = $('#edit-ai-json').checked;
     const newKey = $('#edit-ai-key').value.trim();
-    const coreChanged = modelId !== m.modelId || newType !== type || newJson !== (m.supportsJson !== false) || newAuth !== auth || hdrs !== (m.extraHeaders || '') || bdy !== (m.extraBody || '') || newKey !== (m.apiKey || '');
+    const coreChanged = modelId !== (m._remoteControlled ? (m._userModelId || '') : m.modelId) || newType !== type || newJson !== (m.supportsJson !== false) || newAuth !== auth || hdrs !== (m.extraHeaders || '') || bdy !== (m.extraBody || '') || newKey !== (m.apiKey || '');
     m.apiKey = newKey;
     m.name = name;
-    m.modelId = modelId;
+    if (m._remoteControlled) {
+      // Paperly model stays in force; the edit is the user's own choice,
+      // restored when they opt out. (Before, the edit overwrote modelId
+      // and was then silently lost on opt-out.)
+      m._userModelId = modelId;
+      m.modelId = m._remoteControlled;
+    } else {
+      m.modelId = modelId;
+    }
     m.apiType = newType;
     m.authType = newAuth;
     m.extraHeaders = hdrs;
     m.extraBody = bdy;
-    { const f = normalizeAIModelApiUrl(m.apiUrl, newType, modelId); if (f.changed) m.apiUrl = f.url; }
+    { const f = normalizeAIModelApiUrl(m.apiUrl, newType, m.modelId); if (f.changed) m.apiUrl = f.url; }
     m.supportsJson = newJson;
     m.enableGoogleSearch = $('#edit-ai-search').checked;
     if (coreChanged) { m.status = 'idle'; m.statusMessage = 'সেটিং বদলেছে — আবার test করো'; }
@@ -1480,10 +1498,23 @@ function handleModelDragOver(evt) {
 function moveAIModel(id, dir) {
   const models = AI_MODELS_STATE.models;
   const i = models.findIndex(m => m.id === id);
-  const j = i + dir;
-  if (i < 0 || j < 0 || j >= models.length) return;
-  const [moved] = models.splice(i, 1);
-  models.splice(j, 0, moved);
+  if (i < 0) return;
+  // Move past the neighbouring VISIBLE card, not a hidden identical
+  // duplicate (swapping with one of those changed nothing on screen).
+  const groups = aiModelDisplayGroups(models, AI_MODELS_STATE.activeModelId);
+  const gi = groups.findIndex(g => g.rep.id === id);
+  const target = groups[gi + dir];
+  if (!target) return;
+  // Move the whole identical-entry group together: group order follows
+  // the first member, so moving only the representative could leave a
+  // hidden duplicate behind and the visible order would not change.
+  const memberIds = new Set(groups[gi].members.map(m => m.id));
+  const block = models.filter(m => memberIds.has(m.id));
+  const rest = models.filter(m => !memberIds.has(m.id));
+  let insertAt = rest.findIndex(m => m.id === target.members[0].id);
+  if (dir > 0) insertAt += target.members.length;
+  rest.splice(insertAt, 0, ...block);
+  AI_MODELS_STATE.models = rest;
   saveAIModelsState();
   renderAIModelsListInModal();
   if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
@@ -1510,13 +1541,79 @@ function handleModelDrop(evt, targetId) {
   if (typeof renderAIModelSelectBar === 'function') renderAIModelSelectBar();
 }
 
+// ===== DISPLAY NAME + DE-DUPLICATION (Batch B, 2026-12-20) =====
+// Root cause of the confusing Settings list: remote model control
+// (js/remote-model-control.js) rewrites modelId on EVERY Gemini entry,
+// so a user with many saved Gemini entries saw 14 cards whose names
+// ("Gemini 2.5 Flash") no longer matched the model actually running
+// (gemini-3.5-flash-lite), including exact duplicates. The entries
+// themselves are the user's and must never be deleted or merged in
+// state — so de-duplication is display-only:
+//   * a remote-controlled entry is titled by the model really running,
+//     with the user's own entry name / chosen model shown underneath;
+//   * entries that are identical in every functional field (same
+//     effective model, URL, key and options) render as ONE card with a
+//     count note; "সরাও" (remove) mode still lists every entry, so
+//     nothing becomes unreachable or lost.
+function paperlyPrettyModelName(modelId) {
+  const id = String(modelId || '').trim();
+  if (!id) return 'Model';
+  const known = {
+    'gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
+    'gemini-3.1-flash-lite': 'Gemini 3.1 Flash Lite',
+    'gemini-3-flash-preview': 'Gemini 3 Flash Preview',
+    'gemini-2.5-flash': 'Gemini 2.5 Flash',
+    'gemini-2.5-pro': 'Gemini 2.5 Pro',
+    'gemini-decision-2': 'Gemini Decision 2'
+  };
+  if (known[id]) return known[id];
+  return id.split(/[-_]+/).filter(Boolean).map(w =>
+    /^[0-9]/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+function aiModelDisplayName(m) {
+  if (m && m._remoteControlled) return paperlyPrettyModelName(m.modelId);
+  return (m && m.name) || paperlyPrettyModelName(m && m.modelId);
+}
+function _aiModelGroupKey(m) {
+  return [
+    m.apiType || '', String(m.apiUrl || '').trim().replace(/\/+$/, ''),
+    m.apiKey || '', m.modelId || '', m.authType || 'auto',
+    m.supportsJson === false ? '0' : '1',
+    m.supportsVision === false ? '0' : '1',
+    m.enableGoogleSearch === false ? '0' : '1',
+    m.extraHeaders || '', m.extraBody || ''
+  ].join('\n');
+}
+// Groups in list order; the representative is the active entry when the
+// group contains it (so "এখন চলছে" and the select bar always point at a
+// visible card), otherwise the first entry of the group.
+function aiModelDisplayGroups(models, activeModelId) {
+  const groups = [];
+  const byKey = new Map();
+  (models || []).forEach(m => {
+    const key = _aiModelGroupKey(m);
+    let g = byKey.get(key);
+    if (!g) { g = { rep: m, members: [] }; byKey.set(key, g); groups.push(g); }
+    g.members.push(m);
+    if (m.id === activeModelId) g.rep = m;
+  });
+  return groups;
+}
+if (typeof window !== 'undefined') {
+  window.paperlyPrettyModelName = paperlyPrettyModelName;
+  window.aiModelDisplayName = aiModelDisplayName;
+  window.aiModelDisplayGroups = aiModelDisplayGroups;
+}
+
 // ===== STATUS BADGE HTML =====
 function aiModelStatusBadgeHTML(m) {
   if (m.status === 'testing') {
     return `<span class="ai-model-badge testing"><span class="ai-model-mini-spinner"></span>Test হচ্ছে</span>`;
   }
   if (m.status === 'ok') {
-    return `<span class="ai-model-badge ok" title="${(m.statusMessage || '').replace(/"/g, '&quot;')}">চলছে</span>`;
+    // "ঠিক আছে" = connection tested OK. "চলছে" alone read as "this is the
+    // active model", which is the separate এখন চলছে badge on the card.
+    return `<span class="ai-model-badge ok" title="${(m.statusMessage || '').replace(/"/g, '&quot;')}">ঠিক আছে</span>`;
   }
   if (m.status === 'error') {
     return `<span class="ai-model-badge error" title="${(m.statusMessage || '').replace(/"/g, '&quot;')}">সমস্যা</span>`;
@@ -1573,7 +1670,7 @@ function renderAIModelsListInModal() {
         <span class="ai-model-order-badge">${idx + 1}</span>
         <div class="ai-model-card-main">
           <div class="ai-model-card-title"><strong>${escapeHTML(m.name)}</strong> ${aiModelStatusBadgeHTML(m)}</div>
-          <div class="ai-model-card-sub">${escapeHTML(m.modelId)}</div>
+          <div class="ai-model-card-sub">${escapeHTML(m.modelId)}${m._remoteControlled ? ' · Paperly-র model' : ''}${m.id === AI_MODELS_STATE.activeModelId ? ' · এখন চলছে' : ''}</div>
         </div>
       </div>`;
       }).join('');
@@ -1582,7 +1679,8 @@ function renderAIModelsListInModal() {
 
   const editIcon = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14 7 3 3"/></svg>`;
   const keyIcon = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3"/><path d="m16 7 3 3"/></svg>`;
-  listEl.innerHTML = _testAllBar + AI_MODELS_STATE.models.map((m, idx) => `
+  const _groups = aiModelDisplayGroups(AI_MODELS_STATE.models, AI_MODELS_STATE.activeModelId);
+  listEl.innerHTML = _testAllBar + _groups.map((g, idx) => { const m = g.rep; return `
     <div class="ai-model-card ${m.id === AI_MODELS_STATE.activeModelId ? 'active' : ''}"
       draggable="true"
       data-model-id="${m.id}"
@@ -1595,11 +1693,17 @@ function renderAIModelsListInModal() {
       <div class="ai-model-card-main">
         <div class="ai-model-card-title">
           ${m.id === AI_MODELS_STATE.activeModelId ? '<span class="ai-model-active-dot" title="এখন এই model চলছে"></span>' : ''}
-          <strong>${escapeHTML(m.name)}</strong>
+          <strong>${escapeHTML(aiModelDisplayName(m))}</strong>
+          ${m.id === AI_MODELS_STATE.activeModelId ? '<span class="ai-model-badge ok">এখন চলছে</span>' : ''}
+          ${m._remoteControlled ? '<span class="ai-model-badge idle" title="Paperly থেকে ঠিক করা model">Paperly-র model</span>' : ''}
           ${aiModelStatusBadgeHTML(m)}
           <button class="ai-model-info-btn" onclick="toggleModelInfoPopover('${m.id}')" title="Model-এর তথ্য" aria-label="Model-এর তথ্য">${infoIcon}</button>
         </div>
         <div class="ai-model-card-sub">${escapeHTML(m.modelId)}</div>
+        ${m._remoteControlled && (m.name !== aiModelDisplayName(m) || (m._userModelId && m._userModelId !== m.modelId)) ?
+          `<div class="ai-model-card-sub" style="opacity:.75">তোমার entry: ${escapeHTML(m.name)}${m._userModelId && m._userModelId !== m.modelId ? ' · তোমার বাছাই: ' + escapeHTML(m._userModelId) : ''}</div>` : ''}
+        ${g.members.length > 1 ?
+          `<div class="ai-model-card-sub" style="opacity:.75">আরো ${g.members.length - 1}টা হুবহু একই entry আছে — সবগুলো দেখতে উপরের “সরাও” চাপ দাও। কোনোটাই মোছা হয়নি।</div>` : ''}
         <div class="ai-model-info-popover" id="popover-${m.id}">
           <span class="info-label">Model ID</span><span class="info-value">${escapeHTML(m.modelId)}</span>
           <span class="info-label">API URL</span><span class="info-value">${escapeHTML(m.apiUrl)}</span>
@@ -1610,17 +1714,17 @@ function renderAIModelsListInModal() {
       </div>
       <div class="ai-model-card-actions">
         <button type="button" class="topbar-btn" data-move="-1" ${idx === 0 ? 'disabled' : ''} onclick="moveAIModel('${m.id}',-1)" title="আগে নাও (আগে চেষ্টা হবে)" aria-label="আগে নাও">↑</button>
-        <button type="button" class="topbar-btn" data-move="1" ${idx === AI_MODELS_STATE.models.length - 1 ? 'disabled' : ''} onclick="moveAIModel('${m.id}',1)" title="পরে নাও" aria-label="পরে নাও">↓</button>
+        <button type="button" class="topbar-btn" data-move="1" ${idx === _groups.length - 1 ? 'disabled' : ''} onclick="moveAIModel('${m.id}',1)" title="পরে নাও" aria-label="পরে নাও">↓</button>
         <button type="button" class="topbar-btn" onclick="openAIModelEditDialog('${m.id}')" title="API key বদলাও">${keyIcon}<span class="label-desktop">key বদলাও</span></button>
         ${m.id !== AI_MODELS_STATE.activeModelId ?
           `<button type="button" class="topbar-btn" onclick="setActiveAIModel('${m.id}')">${checkIcon}<span class="label-desktop">ব্যবহার করো</span></button>` :
-          `<span class="topbar-btn" style="opacity:.65;cursor:default;">${checkIcon}<span class="label-desktop">চলছে</span></span>`}
+          `<span class="topbar-btn" style="opacity:.65;cursor:default;">${checkIcon}<span class="label-desktop">এখন চলছে</span></span>`}
         <button type="button" class="topbar-btn" onclick="handleTestExistingModel('${m.id}')">${testIcon}<span class="label-desktop">Test করো</span></button>
         <button type="button" class="topbar-btn" onclick="openAIModelEditDialog('${m.id}')">${editIcon}<span class="label-desktop">বদলাও</span></button>
         <button type="button" class="topbar-btn" style="color:var(--danger-color);" onclick="deleteAIModel('${m.id}')">${trashIcon}<span class="label-desktop">মুছে ফেলো</span></button>
       </div>
     </div>
-  `).join('');
+  `; }).join('');
 }
 
 // ===== MODEL INFO POPOVER =====
@@ -1695,8 +1799,10 @@ function renderAIModelSelectBar() {
   if (AI_MODELS_STATE.models.length === 0) {
     select.innerHTML = `<option value="">কোনো model যোগ করা হয়নি</option>`;
   } else {
-    select.innerHTML = AI_MODELS_STATE.models.map(m =>
-      `<option value="${m.id}" ${m.id === AI_MODELS_STATE.activeModelId ? 'selected' : ''}>${escapeHTML(m.name)}</option>`
+    // Same de-duplication as the Settings list: one option per distinct
+    // effective model, labelled by the model really running.
+    select.innerHTML = aiModelDisplayGroups(AI_MODELS_STATE.models, AI_MODELS_STATE.activeModelId).map(g =>
+      `<option value="${g.rep.id}" ${g.rep.id === AI_MODELS_STATE.activeModelId ? 'selected' : ''}>${escapeHTML(aiModelDisplayName(g.rep))}</option>`
     ).join('');
   }
   sizeAIModelSelect();
@@ -1758,10 +1864,20 @@ function closeAIModelsInfoDialog() {
 // MODAL OPEN/CLOSE
 // The main models modal also auto-closes when the user clicks its backdrop.
 // ========================================================================
+let _settingsEscPop = null;
 function openAIModelsModal() {
   const modal = document.getElementById('ai-models-modal');
   if (!modal) return;
   modal.style.display = 'flex';
+  // Escape closes Settings. Goes through the shared escape stack, so a
+  // dialog opened on top of Settings (edit/add/info) still closes first
+  // and Settings only closes on the next Escape.
+  if (!_settingsEscPop && typeof window !== 'undefined' && window.paperlyPushEsc) {
+    _settingsEscPop = window.paperlyPushEsc(function () {
+      _settingsEscPop = null;
+      closeAIModelsModal();
+    });
+  }
 
   // Bind outside-click → close. Idempotent, so re-opening never double-binds.
   if (!modal.dataset.outsideClickBound) {
@@ -1789,6 +1905,7 @@ function openAIModelsModal() {
 }
 
 function closeAIModelsModal() {
+  if (_settingsEscPop) { const pop = _settingsEscPop; _settingsEscPop = null; pop(); }
   _removeMode.active = false; _removeMode.selected.clear();
   closeAIModelsInfoDialog();
   closeAIModelAddDialog();

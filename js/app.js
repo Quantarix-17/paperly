@@ -394,7 +394,7 @@ function _syncBlankActiveTabToCreationMode(mode) {
 // just so the Slides view has something to render — this is the slide-deck
 // equivalent of the A4 editor's "Start typing here..." placeholder and must
 // NOT count as real generated content, or the format dropdown locks itself
-// the instant such a tab is created, Share/Download appear on the home
+// the instant such a tab is created, Download appears on the home
 // empty state, and the PDF|স্লাইড toggle disappears. The placeholder title
 // differs by creation path ('শিরোনামহীন Slide' from tab-manager's
 // _defaultSlideDeck, 'Untitled Deck' from _syncBlankActiveTabToCreationMode,
@@ -430,7 +430,7 @@ function _tabHasGeneratedContent(tab) {
     return { hasContent: true, type: 'slides' };
   }
   const html = tab.htmlContent || '';
-  // Cover-only / placeholder page is NOT a created file (Share/Download
+  // Cover-only / placeholder page is NOT a created file (Download
   // must stay hidden, mode must stay unlocked until real content exists).
   // Strip only the cover element itself: cover + real pages IS a file, and
   // real text that merely mentions the cover lines is content too. A
@@ -507,11 +507,84 @@ function updateCreationModeLockUI() {
     if (APP_STATE) APP_STATE.creationMode = loadStoredCreationMode();
   }
   applyCreationModeVisibility();
+  if (typeof paperlySyncModeIndicators === 'function') paperlySyncModeIndicators();
 }
 
 window.applyCreationModeVisibility = applyCreationModeVisibility;
 window.setCreationMode = setCreationMode;
 window.updateCreationModeLockUI = updateCreationModeLockUI;
+
+// ===== MODE SINGLE SOURCE OF TRUTH (2026-12-20 live bug) =====
+// Header toggle, starter chip, editor/deck view and chat placeholder all
+// derive from ONE effective mode: a tab with real content dictates its
+// format; a blank tab follows the stored/manual choice. Indicators are
+// re-synced from that truth, never left contradicting each other.
+function paperlyEffectiveMode() {
+  const tab = (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER && Array.isArray(TAB_MANAGER.tabs))
+    ? TAB_MANAGER.tabs.find(t => t.id === TAB_MANAGER.activeId) : null;
+  const info = tab ? _tabHasGeneratedContent(tab) : { hasContent: false, type: null };
+  if (info.hasContent && info.type) return info.type;
+  return (APP_STATE && APP_STATE.creationMode === 'slides') ? 'slides' : 'pdf';
+}
+function paperlySyncModeIndicators() {
+  const mode = paperlyEffectiveMode();
+  if (APP_STATE) APP_STATE.creationMode = mode;
+  const select = document.getElementById('creation-mode-select');
+  if (select && select.value !== mode) select.value = mode;
+  applyCreationModeVisibility();
+  if (typeof window.paperlySyncModeToggle === 'function') window.paperlySyncModeToggle();
+  const ta = document.getElementById('chat-input-textarea');
+  const kind = APP_STATE && APP_STATE._starterKind;
+  if (ta && !(kind && (String(kind).startsWith('exam') || kind === 'explain'))) {
+    const hint = mode === 'slides' ? 'স্লাইডের topic লেখো…' : 'নোটের topic লেখো…';
+    const known = ['নোটের topic লেখো…', 'স্লাইডের topic লেখো…', 'Paperly-কে জিজ্ঞেস করো…'];
+    if (known.includes(ta.placeholder)) ta.placeholder = hint;
+  }
+  return mode;
+}
+// Manual chip/toggle choice is FINAL and always works, even when the
+// active tab already holds content of the other format: the old file
+// stays untouched in its tab and a blank tab of the chosen format opens
+// (honest toast), instead of the click silently doing nothing or the
+// request silently becoming the wrong format.
+function paperlySwitchCreationMode(mode, opts) {
+  mode = (mode === 'slides') ? 'slides' : 'pdf';
+  const tab = (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER && Array.isArray(TAB_MANAGER.tabs))
+    ? TAB_MANAGER.tabs.find(t => t.id === TAB_MANAGER.activeId) : null;
+  const info = tab ? _tabHasGeneratedContent(tab) : { hasContent: false, type: null };
+  if (info.hasContent && info.type && info.type !== mode &&
+      typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER) {
+    const carry = {
+      attachedFiles: APP_STATE.attachedFiles, fileObjects: APP_STATE.fileObjects,
+      decisionOptions: APP_STATE.decisionOptions
+    };
+    // Stored choice first, so blank-tab load/lock sync reads the new mode.
+    APP_STATE.creationMode = mode;
+    try { localStorage.setItem(CREATION_MODE_STORAGE_KEY, mode); } catch (_) {}
+    if (mode === 'slides' && typeof TAB_MANAGER.createBlankSlideTab === 'function') TAB_MANAGER.createBlankSlideTab();
+    else if (typeof TAB_MANAGER.createBlankTab === 'function') TAB_MANAGER.createBlankTab();
+    Object.assign(APP_STATE, carry);
+    if (typeof renderAttachmentBar === 'function') renderAttachmentBar();
+    if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
+    setCreationMode(mode);
+    paperlySyncModeIndicators();
+    if (!(opts && opts.silent) && typeof displayToastNotification === 'function') {
+      displayToastNotification(mode === 'slides'
+        ? 'আগের PDF-টা আগের tab-এই আছে — স্লাইডের জন্য নতুন tab খুললাম'
+        : 'আগের স্লাইডটা আগের tab-এই আছে — PDF-এর জন্য নতুন tab খুললাম');
+    }
+    return true;
+  }
+  setCreationMode(mode);
+  // setCreationMode no-ops on a format-locked tab; when the lock already
+  // matches the chosen mode that is fine, but indicators must still sync.
+  if (APP_STATE) APP_STATE.creationMode = paperlyEffectiveMode();
+  paperlySyncModeIndicators();
+  return paperlyEffectiveMode() === mode;
+}
+window.paperlyEffectiveMode = paperlyEffectiveMode;
+window.paperlySyncModeIndicators = paperlySyncModeIndicators;
+window.paperlySwitchCreationMode = paperlySwitchCreationMode;
 
 // ===== RUNTIME STATE ACCESS LAYER =====
 function getActiveTabIdSafe() {
@@ -965,7 +1038,11 @@ function _normalizeFastEditUpdates(parsed, expectedPages, rawText) {
     else if (Array.isArray(parsed.pages)) list = parsed.pages;
     else if (htmlOf(parsed)) list = [parsed];
   }
-  let out = list.map(u => ({ page_number: numOf(u), new_html: htmlOf(u) }))
+  let out = list.map(u => {
+      const rawHtml = htmlOf(u);
+      const unwrapped = rawHtml ? paperlyUnwrapAiEnvelope(rawHtml) : { ok: false, text: '' };
+      return { page_number: numOf(u), new_html: unwrapped.ok ? unwrapped.text : '' };
+    })
     .filter(u => u.new_html);
   // single selected page: model may omit/mis-number page_number
   if (expectedPages.length === 1 && out.length === 1) out[0].page_number = expectedPages[0];
@@ -1004,6 +1081,47 @@ function attemptRepairAndParse(rawText) {
   try { return JSON.parse(repaired); } catch (e) {}
   return safeParseAIJson(repaired, null);
 }
+
+// ===== JSON ENVELOPE LEAK GUARD (2026-12-20 live bug) =====
+// A model sometimes answers a generation request with an action envelope
+// in a shape the caller did not ask for, e.g.
+// {"action":"replace_all","content":"<h1>..."} where {"html_content":...}
+// was expected — or with broken JSON that still starts like an envelope.
+// Raw envelope text must NEVER become user-visible content: unwrap the
+// inner content when it can be recovered, otherwise fail honestly.
+function paperlyLooksLikeJsonEnvelope(text) {
+  if (typeof text !== 'string') return false;
+  const t = text.replace(/^```(?:json)?\s*/i, '').trim();
+  if (!t.startsWith('{')) return false;
+  const head = t.slice(0, 600);
+  return /"action"\s*:\s*"(replace_all|append_content|prepend_content|update_page|update_pages|update_section|chat_reply|clarify)"/.test(head) ||
+    /"(html_content|new_html|chat_summary)"\s*:/.test(head) ||
+    /^\{\s*"(content|message|text|html)"\s*:\s*"</.test(head) ||
+    /^\{\s*"(slides|sections|questions)"\s*:/.test(head);
+}
+// Returns {ok, text, envelope}. Non-envelope text passes through as-is.
+// Envelope text is unwrapped recursively (html_content/content/new_html/
+// html/message/text); an envelope with no recoverable inner content is
+// ok:false so the caller shows an honest error instead of raw JSON.
+function paperlyUnwrapAiEnvelope(raw, _depth) {
+  const depth = _depth || 0;
+  if (typeof raw !== 'string') return { ok: false, text: '', envelope: false };
+  if (!paperlyLooksLikeJsonEnvelope(raw)) return { ok: true, text: raw, envelope: false };
+  if (depth > 3) return { ok: false, text: '', envelope: true };
+  const parsed = safeParseAIJson(raw, null) || attemptRepairAndParse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, text: '', envelope: true };
+  }
+  for (const k of ['html_content', 'content', 'new_html', 'html', 'message', 'text']) {
+    if (typeof parsed[k] === 'string' && parsed[k].trim()) {
+      const inner = paperlyUnwrapAiEnvelope(parsed[k], depth + 1);
+      return inner.ok ? { ok: true, text: inner.text, envelope: true } : inner;
+    }
+  }
+  return { ok: false, text: '', envelope: true };
+}
+window.paperlyLooksLikeJsonEnvelope = paperlyLooksLikeJsonEnvelope;
+window.paperlyUnwrapAiEnvelope = paperlyUnwrapAiEnvelope;
 
 function isJsonModeUnsupportedError(status, detail) {
   return status === 400 || status === 422;
@@ -1131,7 +1249,7 @@ function _cleanApiKeyForHeader(cfg) {
   const raw = String((cfg && cfg.apiKey) || '');
   const cleaned = raw.replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '');
   if (/[^\x21-\x7E]/.test(cleaned)) {
-    const err = new Error(`"${(cfg && cfg.name) || 'এই model'}"-এর জন্য সেভ করা API key-তে অবৈধ (non-English/special) অক্ষর আছে। সেটিংস (⋮) → API key-তে গিয়ে key-টা মুছে আবার paste করো।`);
+    const err = new Error(`"${(cfg && cfg.name) || 'এই model'}"-এর জন্য সেভ করা API key-তে অবৈধ (non-English/special) অক্ষর আছে। সেটিংস → API key-তে গিয়ে key-টা মুছে আবার paste করো।`);
     err.kind = 'config';
     throw err;
   }
@@ -1236,11 +1354,118 @@ function _gateUserPrompt(userPrompt, fileContextString, maxChars = 3500) {
   } catch (_) { return userPrompt; }
 }
 
+// ===== SECTION ATTACHMENT SLICING (token saving, writing path) =====
+// A sectioned note used to resend the FULL attachment (up to 100k chars)
+// with every section call. Now each section call gets a bounded excerpt:
+// the positional part of the source that matches this section's place in
+// the outline (sections normally follow source order) PLUS the chunks
+// whose words overlap the section title most, in original order, with a
+// heading index of the whole source. Small attachments (<= budget) and
+// single-shot generation still send everything; the plan call also still
+// sees the full source, so coverage decisions are unchanged. On any
+// surprise the original text is returned untouched (never lose content
+// to a slicing bug).
+// [SECTION-SLICE-BEGIN]
+const _SECTION_ATTACHMENT_BUDGET = 30000;
+function _sliceAttachmentForSection(originalText, titles, startIndex, span, totalSections) {
+  try {
+    const text = String(originalText || '');
+    const first = text.indexOf('[SOURCE FILE ');
+    if (first === -1) return text;
+    const rulesIdx = text.indexOf('[SOURCE-CONTENT INTERPRETATION RULES]', first);
+    const attachEnd = rulesIdx === -1 ? text.length : rulesIdx;
+    const attachment = text.slice(first, attachEnd);
+    if (attachment.length <= _SECTION_ATTACHMENT_BUDGET) return text;
+
+    // Chunk by paragraph, merging small ones; hard-split huge paragraphs.
+    const chunks = [];
+    let cur = '';
+    const flush = () => { if (cur.trim()) chunks.push(cur); cur = ''; };
+    for (const para of attachment.split(/\n{2,}/)) {
+      let p = para;
+      while (p.length > 2400) { flush(); chunks.push(p.slice(0, 2400)); p = p.slice(2400); }
+      if (cur && cur.length + p.length > 1400) flush();
+      cur += (cur ? '\n\n' : '') + p;
+    }
+    flush();
+    if (chunks.length < 2) return text;
+
+    const stop = new Set(['the','and','for','with','from','this','that','section','part','chapter','introduction','conclusion','overview','summary','এবং','এর','একটি','জন্য','থেকে','হলো','করে']);
+    const terms = new Set();
+    for (const t of (Array.isArray(titles) ? titles : [titles])) {
+      for (const w of String(t || '').toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []) {
+        if (!stop.has(w)) terms.add(w);
+      }
+    }
+    const scores = chunks.map(c => {
+      if (!terms.size) return 0;
+      const low = c.toLowerCase();
+      let sc = 0;
+      for (const w of terms) {
+        let i = 0, hits = 0;
+        while (hits < 4 && (i = low.indexOf(w, i)) !== -1) { hits++; i += w.length; }
+        sc += hits;
+      }
+      return sc;
+    });
+
+    const picked = new Set([0]);   // file metadata + opening always
+    let used = chunks[0].length;
+    const take = (i) => {
+      if (i < 0 || i >= chunks.length || picked.has(i)) return false;
+      if (used + chunks[i].length > _SECTION_ATTACHMENT_BUDGET) return false;
+      picked.add(i); used += chunks[i].length; return true;
+    };
+    // Positional window: this section's proportional slice of the source.
+    const total = Math.max(1, totalSections || 1);
+    const spanN = Math.max(1, span || 1);
+    const centerFrac = Math.min(1, Math.max(0, (startIndex + spanN / 2) / total));
+    const starts = []; let acc = 0;
+    for (const c of chunks) { starts.push(acc); acc += c.length; }
+    const centerChar = centerFrac * attachment.length;
+    let centerIdx = chunks.findIndex((c, i) => starts[i] + c.length >= centerChar);
+    if (centerIdx === -1) centerIdx = chunks.length - 1;
+    const positionalBudget = Math.floor(_SECTION_ATTACHMENT_BUDGET * 0.55);
+    take(centerIdx);
+    for (let d = 1; used < positionalBudget && (centerIdx - d >= 0 || centerIdx + d < chunks.length); d++) {
+      take(centerIdx - d); take(centerIdx + d);
+    }
+    // Relevance fill: highest title-overlap chunks first.
+    const byScore = chunks.map((c, i) => i).filter(i => scores[i] > 0)
+      .sort((a, b) => scores[b] - scores[a]);
+    for (const i of byScore) take(i);
+    // Any room left: widen the positional window.
+    for (let d = 1; centerIdx - d >= 0 || centerIdx + d < chunks.length; d++) {
+      const a = take(centerIdx - d), b = take(centerIdx + d);
+      if (!a && !b && used >= _SECTION_ATTACHMENT_BUDGET - 1400) break;
+    }
+
+    const headingLines = [];
+    let headingChars = 0;
+    for (const line of attachment.split('\n')) {
+      const l = line.trim();
+      if (l.length < 4 || l.length > 90) continue;
+      if (/^(chapter|section|unit|part|topic|অধ্যায়|পরিচ্ছেদ|একক)\b/i.test(l) || /^\d+(\.\d+){0,2}[.)]?\s+\S/.test(l)) {
+        if (headingChars + l.length > 2500) break;
+        headingLines.push(l); headingChars += l.length + 1;
+      }
+    }
+    const excerpt = [...picked].sort((a, b) => a - b).map(i => chunks[i]).join('\n\n[…]\n\n');
+    const note = '[SOURCE EXCERPT FOR THIS SECTION — the full attached source is ' + attachment.length +
+      ' chars; below are the parts matching this section\'s place in the outline plus the parts most ' +
+      'relevant to its title (' + used + ' chars). Other sections receive their own parts. Do not claim ' +
+      'the source lacks something only because it is outside this excerpt.]\n' +
+      (headingLines.length ? 'SOURCE HEADING INDEX (whole source):\n' + headingLines.join('\n') + '\n\n' : '');
+    return text.slice(0, first) + note + excerpt + '\n' + text.slice(attachEnd);
+  } catch (_) { return originalText; }
+}
+// [SECTION-SLICE-END]
+
 async function callAIAPI(messages, opts = {}) {
   const { modelConfig, modelsUsedSet } = opts;
   const startCfg = modelConfig || getActiveAIModel();
   if (!startCfg) {
-    const err = new Error('আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।');
+    const err = new Error('আগে API key বসাও: সেটিংস → API key → key বসিয়ে Save করো।');
     err.noModelConfigured = true;
     throw err;
   }
@@ -1338,7 +1563,7 @@ function _fastReasoningParams(cfg) {
 async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig, modelsUsedSet, bypassThinkingCooldown = false, temperature, fast = false } = {}) {
   const cfg = modelConfig || getActiveAIModel();
   if (!cfg) {
-    const err = new Error('এখনো কোনো AI model যোগ করা হয়নি। আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।');
+    const err = new Error('এখনো কোনো AI model যোগ করা হয়নি। আগে API key বসাও: সেটিংস → API key → key বসিয়ে Save করো।');
     err.noModelConfigured = true;
     throw err;
   }
@@ -2674,7 +2899,7 @@ async function generateNextSection(sectionIndex, sectionTitle, modelsUsedSet) {
     `The section title must appear as the first heading, as a plain <h2> with NO serial number (the numbers in the outline are only for ordering; never write them in the heading). Sub-topic headings (<h3>) may be numbered. Do not include chat_summary, commentary, metadata, or explanations outside the document content.` +
     (deepSeekMode ? `\n\nDEEPSEEK COMPATIBILITY MODE: Output ONLY the raw HTML fragment for this single section. Do NOT wrap it in JSON. Do NOT use markdown fences. Keep all HTML valid and complete.` : `\n\nReturn JSON exactly in this shape: {"html_content":"<full HTML fragment for this section>"}. Do not add any other keys or prose.`);
 
-  const _origText=Array.isArray(originalUser)?originalUser.filter(p=>p.type==='text').map(p=>p.text).join('\n'):originalUser; const _origImages=Array.isArray(originalUser)?originalUser.filter(p=>p.type!=='text'):[]; const messages = [{ role: 'system', content: systemContent }, { role: 'user', content: [{type:'text',text:`Original request:\n${_origText}\n\nAPPROVED DOCUMENT OUTLINE:\n${outlineContext}\n\nCURRENT SECTION:\n${sectionTitle}\n\n${sectionPrompt}`},..._origImages] },
+  const _origTextRaw=Array.isArray(originalUser)?originalUser.filter(p=>p.type==='text').map(p=>p.text).join('\n'):originalUser; const _origText=_sliceAttachmentForSection(_origTextRaw,[sectionTitle],sectionIndex,1,totalSections); const _origImages=Array.isArray(originalUser)?originalUser.filter(p=>p.type!=='text'):[]; const messages = [{ role: 'system', content: systemContent }, { role: 'user', content: [{type:'text',text:`Original request:\n${_origText}\n\nAPPROVED DOCUMENT OUTLINE:\n${outlineContext}\n\nCURRENT SECTION:\n${sectionTitle}\n\n${sectionPrompt}`},..._origImages] },
     ...(sectionIndex > 0 && _lastModelResponse ? [{ role: 'assistant', content: `Previous section tail for continuity only. Do not repeat it:\n${_lastModelResponse.slice(-1200)}` }] : [])
   ];
 
@@ -2691,14 +2916,23 @@ async function generateNextSection(sectionIndex, sectionTitle, modelsUsedSet) {
   if (!parsed && result.content && result.finishReason === 'length') parsed = attemptRepairAndParse(result.content);
   if (parsed && typeof parsed.html_content === 'string') {
     sectionHtml = parsed.html_content;
+  } else if (parsed && typeof parsed.content === 'string') {
+    // Action envelope in the wrong shape ({"action":...,"content":...}):
+    // take the inner content, never the raw envelope.
+    sectionHtml = parsed.content;
   } else {
     sectionHtml = String(result.content || '').trim();
   }
   sectionHtml = sectionHtml.replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/i, '').trim();
-  if (!sectionHtml.startsWith('<') && /"html_content"\s*:/.test(sectionHtml)) {
-    const recovered = attemptRepairAndParse(sectionHtml);
-    if (recovered && typeof recovered.html_content === 'string') sectionHtml = recovered.html_content.trim();
+  // Envelope guard: unwrap nested envelopes; an unrecoverable envelope is
+  // an honest malformed-response error, never editor content.
+  const _unwrappedSection = paperlyUnwrapAiEnvelope(sectionHtml);
+  if (!_unwrappedSection.ok) {
+    const err = new Error(`"${sectionTitle}" সেকশনের উত্তরটা ত্রুটিপূর্ণ JSON ছিল, পড়া যায়নি। আবার চেষ্টা করো।`);
+    err.kind = 'malformed_response';
+    throw err;
   }
+  sectionHtml = _unwrappedSection.text.trim();
   sectionHtml = normalizeGeneratedSectionHTML(sectionHtml, sectionTitle);
   if (!sectionHtml || sectionHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length < 100) {
     const err = new Error(`"${sectionTitle}" সেকশনে ব্যবহারযোগ্য কনটেন্ট খুব কম এসেছে।`);
@@ -2739,7 +2973,11 @@ async function generateSectionBatch(startIndex, batchTitles, modelsUsedSet) {
     longPageTargetRule + shortPageTargetRule + standardPageTargetRule +
     `\n{"sections":[{"title":"<exact section title as given>","html_content":"<full HTML fragment for that section>"}, ...]} — one object per requested section, in the same order they were requested.`;
 
-  const messages = [{ role: 'system', content: batchSystemPrompt }, { role: 'user', content: `Original request:\n${_originalUserMessages.find(m => m.role === 'user')?.content || ''}\n\nAPPROVED DOCUMENT OUTLINE:\n${outlineContext}` },
+  const _batchOrigRaw = _originalUserMessages.find(m => m.role === 'user')?.content || '';
+  const _batchOrigText = _sliceAttachmentForSection(
+    Array.isArray(_batchOrigRaw) ? _batchOrigRaw.filter(p => p.type === 'text').map(p => p.text).join('\n') : _batchOrigRaw,
+    batchTitles, startIndex, batchTitles.length, totalSections);
+  const messages = [{ role: 'system', content: batchSystemPrompt }, { role: 'user', content: `Original request:\n${_batchOrigText}\n\nAPPROVED DOCUMENT OUTLINE:\n${outlineContext}` },
     { role: 'assistant', content: `I have written ${startIndex} of ${totalSections} sections so far. Here is the last part of what I wrote (for continuity):\n\n${_lastModelResponse.slice(-1500)}` },
     { role: 'user', content: `Now write these ${batchTitles.length} section(s) in full:\n${requestedList}` }
   ];
@@ -2754,7 +2992,10 @@ async function generateSectionBatch(startIndex, batchTitles, modelsUsedSet) {
   if (parsed && Array.isArray(parsed.sections) && parsed.sections.length) {
     sectionsOut = batchTitles.map((title, k) => {
       const match = parsed.sections[k];
-      const html = match && typeof match.html_content === 'string' ? normalizeGeneratedSectionHTML(match.html_content, title) : '';
+      const _rawSection = match && typeof match.html_content === 'string' ? match.html_content
+        : (match && typeof match.content === 'string' ? match.content : '');
+      const _unwrapped = _rawSection ? paperlyUnwrapAiEnvelope(_rawSection) : { ok: false, text: '' };
+      const html = _unwrapped.ok && _unwrapped.text ? normalizeGeneratedSectionHTML(_unwrapped.text, title) : '';
       return { title, html };
     });
     batchWasComplete = sectionsOut.every(s => s.html && s.html.length > 250);
@@ -2767,12 +3008,14 @@ async function generateSectionBatch(startIndex, batchTitles, modelsUsedSet) {
   if (!batchWasComplete) {
     if (batchTitles.length === 1 && !batchWasComplete) {
       const retryMessages = [{ role: 'system', content: _swapRulesInPrompt(_originalSystemPrompt, _originalRulesFull, _originalRulesLean) +
-          `\n\nRECOVERY MODE: The previous structured response was malformed or truncated. Write ONLY the complete raw HTML fragment for this ONE section. Do not output JSON, markdown fences, chat_summary, commentary, or any wrapper. In LONG MODE, make this section deeply developed (normally about 2–3 A4 pages of substantive material) with full subtopics, explanations, examples/applications and useful visuals where relevant. Never compress merely because this is a recovery request. Fully complete the requested section before stopping.` }, { role: 'user', content: `Original request:\n${_originalUserMessages.find(m => m.role === 'user')?.content || ''}\n\nSection to write:\n${batchTitles[0]}\n\nApproved outline:\n${outlineContext}` }];
+          `\n\nRECOVERY MODE: The previous structured response was malformed or truncated. Write ONLY the complete raw HTML fragment for this ONE section. Do not output JSON, markdown fences, chat_summary, commentary, or any wrapper. In LONG MODE, make this section deeply developed (normally about 2–3 A4 pages of substantive material) with full subtopics, explanations, examples/applications and useful visuals where relevant. Never compress merely because this is a recovery request. Fully complete the requested section before stopping.` }, { role: 'user', content: `Original request:\n${_batchOrigText}\n\nSection to write:\n${batchTitles[0]}\n\nApproved outline:\n${outlineContext}` }];
       try {
         const retryResult = await callAIAPI(retryMessages, { forceJson: false, modelsUsedSet: modelsUsedSet, modelConfig: result.modelConfig || _generationLockedModelConfig || undefined, maxTokens: undefined });
         if (retryResult && retryResult.modelConfig) _generationLockedModelConfig = retryResult.modelConfig;
-        const rawHtml = (retryResult.content || '').replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/i, '').trim();
-        if (/<[a-z][\s\S]*>/i.test(rawHtml) && rawHtml.length > 100) {
+        const _rawRecovery = (retryResult.content || '').replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/i, '').trim();
+        const _unwrappedRecovery = paperlyUnwrapAiEnvelope(_rawRecovery);
+        const rawHtml = _unwrappedRecovery.ok ? _unwrappedRecovery.text.trim() : '';
+        if (rawHtml && /<[a-z][\s\S]*>/i.test(rawHtml) && rawHtml.length > 100) {
           return [{ title: batchTitles[0], html: rawHtml }];
         }
       } catch (recoveryErr) { console.warn('[StepByStep] Raw HTML recovery failed:', recoveryErr); }
@@ -2837,7 +3080,10 @@ async function expandLongDocumentUntilMinimumPages(promptText, modelsUsedSet, mi
       const result = await callAIAPI(messages, { forceJson: true, modelsUsedSet, maxTokens: undefined });
       let parsed = safeParseAIJson(result.content, null);
       if (!parsed && result.content && result.finishReason === 'length') parsed = attemptRepairAndParse(result.content);
-      const html = parsed && typeof parsed.html_content === 'string' ? parsed.html_content.trim() : '';
+      const _rawExpand = parsed && typeof parsed.html_content === 'string' ? parsed.html_content
+        : (parsed && typeof parsed.content === 'string' ? parsed.content : '');
+      const _unwrappedExpand = _rawExpand ? paperlyUnwrapAiEnvelope(_rawExpand) : { ok: false, text: '' };
+      const html = _unwrappedExpand.ok ? _unwrappedExpand.text.trim() : '';
       const modelSaysComplete = !!(parsed && parsed.complete === true);
 
       if (!html || html.length < 300) {
@@ -3258,7 +3504,7 @@ async function generateDefaultPDFDirectMode(promptText, fileContextString, isMon
     const errorMsg = (e && e.message) ? String(e.message) : 'অজানা ত্রুটি।';
     if (e && e.noModelConfigured) {
       if (typeof appendChatMessageToUI === 'function') {
-        appendChatMessageToUI('error', 'আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।');
+        appendChatMessageToUI('error', 'আগে API key বসাও: সেটিংস → API key → key বসিয়ে Save করো।');
       }
     } else {
       if (typeof appendChatMessageToUI === 'function') {
@@ -4658,7 +4904,7 @@ function _buildCopyLanguageConversionRules(fmt) {
 
 function _shouldCopyCreateSlides(fromTypedText) {
   // The Format dropdown (creationMode) is the source of truth, for typed text AND attached files.
-  // The explicit @Create Slides chip still works as before.
+  // An explicit create_slides decision option also counts.
   return (APP_STATE.decisionOptions || []).some(c => c.id === 'create_slides') ||
     APP_STATE.creationMode === 'slides';
 }
@@ -4899,9 +5145,9 @@ async function handleCopyStyleFlow(inputField, opts = {}) {
   }
 
   // "copy" restyles the attached file(s) into whichever output mode is
-  // currently active: a slide deck when @Create Slides is the selected
-  // chip, otherwise the original PDF/document restyle below. This must be
-  // read BEFORE the chip gets cleared a few lines down.
+  // currently active: a slide deck when Slides mode / a create_slides
+  // decision option is selected, otherwise the original PDF/document
+  // restyle below. This must be read BEFORE the option gets cleared.
   const wantsSlides = _shouldCopyCreateSlides(fromTypedText);
   const _rawCopyLanguageFormat = _getCopyLanguageFormat();
 
@@ -5179,8 +5425,8 @@ async function handleCopyTextMode(inputField) {
 // UX: the question renders as a normal AI chat bubble, followed by a row of
 // tappable option buttons (2-5 AI-written options + one "write my own"
 // option that the app always adds). Picking an option sends it straight
-// back as the next message; while this is unanswered, the @Create PDF /
-// @Create Slides chip is kept pinned so the ONLY thing the next message can
+// back as the next message; while this is unanswered, the create intent
+// is kept pinned so the ONLY thing the next message can
 // do is answer that question or continue the same creation request — it
 // cannot silently fall back to open-ended chat.
 
@@ -6255,7 +6501,12 @@ async function _sendChatPromptInner() {
     // convert_markdown. Decision unavailable = safe chat fallback.
     // Legacy chat-mode state auto-clear: it must never block creation.
     APP_STATE.decisionOptions = (APP_STATE.decisionOptions || []).filter(c => c.id !== 'chat');
-    const _manualMode = APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf';
+    // A starter chip already picked the format: that pick, not the tab's
+    // current mode, is the manual mode for this send.
+    const _starterFormat = APP_STATE._starterKind === 'slides' || APP_STATE._manualToggleKind === 'toggle-slides' ? 'slides'
+      : (APP_STATE._starterKind === 'note' || String(APP_STATE._starterKind || '').startsWith('exam') ||
+         APP_STATE._manualToggleKind === 'toggle-pdf') ? 'pdf' : null;
+    const _manualMode = _starterFormat || (APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf');
     if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
     APP_STATE.pendingClarify = _validatePendingClarify(APP_STATE.pendingClarify);
     if (!APP_STATE.pendingClarify) { try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {} }
@@ -6312,8 +6563,8 @@ async function _sendChatPromptInner() {
           APP_STATE.pendingOutline = null;
           if (typeof _setPendingSlideOutline === 'function') { try { _setPendingSlideOutline(null); } catch (_) {} }
         }
-        if (_resolved.forcedIntent === 'create_slides' && typeof setCreationMode === 'function') setCreationMode('slides');
-        if (_resolved.forcedIntent === 'create_pdf' && typeof setCreationMode === 'function') setCreationMode('pdf');
+        if (_resolved.forcedIntent === 'create_slides') paperlySwitchCreationMode('slides');
+        if (_resolved.forcedIntent === 'create_pdf') paperlySwitchCreationMode('pdf');
       }
     }
     APP_STATE._lastDecision = _decision;
@@ -6358,11 +6609,20 @@ async function _sendChatPromptInner() {
     // explicitFormat) may flip it.
     if (!_continuesClarify && _decision.explicitFormat === 'slides' && _autoIntent === 'create_pdf') _autoIntent = 'create_slides';
     if (!_continuesClarify && _decision.explicitFormat === 'pdf' && _autoIntent === 'create_slides') _autoIntent = 'create_pdf';
-    if (_autoIntent === 'create_slides' && _manualMode === 'pdf' && _decision.explicitFormat !== 'slides') _autoIntent = 'create_pdf';
-    if (_autoIntent === 'create_pdf' && _manualMode === 'slides' && _decision.explicitFormat !== 'pdf' && _autoIntent !== 'exam') _autoIntent = 'create_slides';
-    if (_autoIntent === 'create_slides' && _decision.explicitFormat === 'slides' && typeof setCreationMode === 'function') setCreationMode('slides');
-    if (_autoIntent === 'create_pdf' && _decision.explicitFormat === 'pdf' && typeof setCreationMode === 'function') setCreationMode('pdf');
-    if (_pendingIntent === 'create_slides' && typeof setCreationMode === 'function') setCreationMode('slides');
+    // MANUAL CHOICE IS FINAL: a chip/toggle pick can never be flipped back
+    // by the tab's previous mode (2026-12-20: স্লাইড chip in a PDF session
+    // silently became a PDF here). Only explicitly naming the other
+    // format in the message itself overrides the pick.
+    const _manualFormatFinal = (_starterFormat && !_continuesClarify &&
+      !(_decision.explicitFormat && _decision.explicitFormat !== _starterFormat)) ? _starterFormat : null;
+    if (_manualFormatFinal && (_autoIntent === 'create_pdf' || _autoIntent === 'create_slides')) {
+      _autoIntent = _manualFormatFinal === 'slides' ? 'create_slides' : 'create_pdf';
+    }
+    if (!_manualFormatFinal && _autoIntent === 'create_slides' && _manualMode === 'pdf' && _decision.explicitFormat !== 'slides') _autoIntent = 'create_pdf';
+    if (!_manualFormatFinal && _autoIntent === 'create_pdf' && _manualMode === 'slides' && _decision.explicitFormat !== 'pdf' && _autoIntent !== 'exam') _autoIntent = 'create_slides';
+    if (_autoIntent === 'create_slides' && (_decision.explicitFormat === 'slides' || _manualFormatFinal === 'slides')) paperlySwitchCreationMode('slides');
+    if (_autoIntent === 'create_pdf' && (_decision.explicitFormat === 'pdf' || _manualFormatFinal === 'pdf')) paperlySwitchCreationMode('pdf');
+    if (_pendingIntent === 'create_slides') paperlySwitchCreationMode('slides');
     const _slideOption = _manualIntentOptions.find(c => c.id === 'edit_slide' || c.id === 'custom_background');
     const _useSlideOption = !!(_slideOption && ['edit', 'add'].includes(_autoIntent));
     const _cmdId = _useSlideOption ? _slideOption.id
@@ -6422,7 +6682,7 @@ async function _sendChatPromptInner() {
         if (_wantMode === 'slides' && typeof TAB_MANAGER.createBlankSlideTab === 'function') TAB_MANAGER.createBlankSlideTab();
         else if (typeof TAB_MANAGER.createBlankTab === 'function') TAB_MANAGER.createBlankTab();
         Object.assign(APP_STATE, _carry);
-        if (typeof setCreationMode === 'function') setCreationMode(_wantMode);
+        paperlySwitchCreationMode(_wantMode, { silent: true });
         if (typeof renderAttachmentBar === 'function') renderAttachmentBar();
         if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
         const _rebuilt = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
@@ -7096,7 +7356,7 @@ async function _sendChatPromptInner() {
           } else {
             const reason = (slideEditResult && slideEditResult.message) ? slideEditResult.message : 'অজানা ত্রুটি।';
             if (slideEditResult && slideEditResult.noModelConfigured) {
-              if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।');
+              if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'আগে API key বসাও: সেটিংস → API key → key বসিয়ে Save করো।');
             } else {
               if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Slide edit ব্যর্থ হয়েছে: ${reason}`);
             }
@@ -7148,7 +7408,7 @@ async function _sendChatPromptInner() {
           } else {
             const reason = (bgResult && bgResult.message) ? bgResult.message : 'অজানা ত্রুটি।';
             if (bgResult && bgResult.noModelConfigured) {
-              if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।');
+              if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', 'আগে API key বসাও: সেটিংস → API key → key বসিয়ে Save করো।');
             } else {
               if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('error', `Background তৈরি ব্যর্থ হয়েছে: ${reason}`);
             }
@@ -7211,8 +7471,8 @@ async function _sendChatPromptInner() {
           appendCategoryClarifyMessageToUI(slideResult.clarifyCategory.question, slideResult.clarifyCategory.categories);
         } else if (slideResult && slideResult.clarify) {
           // The AI needs one quick answer before it can generate — pin the
-          // @Create Slides chip back on (it was cleared a moment ago as a
-          // one-shot command) so the next message stays scoped to THIS
+          // create_slides intent pinned back on (it was cleared a moment
+          // ago as a one-shot command) so the next message stays scoped to THIS
           // request, and show the question as tappable options.
           _setPendingClarifyState('create_slides', _clarifyOriginalPromptForThisTurn, slideResult.clarify.question);
           _rePinIntentForClarify('create_slides');
@@ -7220,18 +7480,21 @@ async function _sendChatPromptInner() {
         } else if (slideResult && slideResult.outline) {
           // Outline is awaiting review (or a revision / failed-build retry).
           // Clear clarify state so the user's next message is handled as
-          // outline feedback, and keep the @Create Slides chip pinned so it
+          // outline feedback, and keep the create_slides intent pinned so it
           // routes back into generateSlideDeckDirectMode().
           _clearPendingClarify();
           _rePinIntentForClarify('create_slides');
           appendSlideOutlineToUI(slideResult);
         } else if (slideResult && slideResult.ok && _deckHasRealContent(slideResult.deck)) {
           _clearPendingClarify();
-          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', `Slide deck তৈরি হয়েছে (${slideResult.deck.slides.length}টি Slide)। Slide view-এর Download বোতামগুলো দিয়ে PowerPoint বা PDF হিসেবে export করো।`);
+          if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', slideResult.switchedAway
+            ? `Slide deck তৈরি হয়েছে (${slideResult.deck.slides.length}টি Slide) — তুমি অন্য tab-এ চলে গেছো বলে ডেকটা আগের tab-এই সংরক্ষিত আছে। ওই tab-এ গেলেই দেখতে পাবে।`
+            : `Slide deck তৈরি হয়েছে (${slideResult.deck.slides.length}টি Slide)। Slide view-এর Download বোতামগুলো দিয়ে PowerPoint বা PDF হিসেবে export করো।`);
           // A slide deck is slide-shaped content, not an A4 document — show
           // it in the dedicated Slides view (16:9 pages) immediately rather
-          // than leaving the A4 document editor showing.
-          if (typeof switchPreviewTab === 'function') switchPreviewTab('slides');
+          // than leaving the A4 document editor showing. (Not when the user
+          // switched tabs mid-generation: their current tab stays untouched.)
+          if (!slideResult.switchedAway && typeof switchPreviewTab === 'function') switchPreviewTab('slides');
           if (typeof updateCreationModeLockUI === 'function') updateCreationModeLockUI();
         } else if (slideResult && slideResult.ok && !_deckHasRealContent(slideResult.deck)) {
           // Writer claimed success but the deck is blank/title-only:
@@ -7932,7 +8195,40 @@ async function _sendChatPromptInner() {
         }
       }
 
-      if (!parsedJson) parsedJson = { action: 'chat_reply', message: result.content || "তোমার অনুরোধটা প্রসেস করেছি, কিন্তু কী করতে হবে বুঝতে পারিনি।" };
+      if (!parsedJson) {
+        // Never show a raw JSON envelope as a chat reply.
+        const _unwrappedReply = paperlyUnwrapAiEnvelope(String(result.content || ''));
+        parsedJson = { action: 'chat_reply', message: _unwrappedReply.ok && _unwrappedReply.text
+          ? _unwrappedReply.text
+          : 'AI-এর উত্তরটা ত্রুটিপূর্ণ JSON ছিল, পড়া যায়নি। আবার চেষ্টা করো।' };
+      }
+      // Envelope in a variant shape: {"action":"replace_all","content":...}
+      // (no html_content) must use the inner content — falling through to
+      // the raw result.content below is exactly how the envelope leaked
+      // into the editor on 2026-12-20.
+      if (parsedJson && typeof parsedJson === 'object') {
+        if (!parsedJson.html_content && !parsedJson.new_html && typeof parsedJson.content === 'string' &&
+            ['replace_all', 'append_content', 'prepend_content', 'update_section', 'update_page'].includes(parsedJson.action)) {
+          if (parsedJson.action === 'update_page' || parsedJson.action === 'update_section') parsedJson.new_html = parsedJson.content;
+          else parsedJson.html_content = parsedJson.content;
+        }
+        for (const _k of ['html_content', 'new_html', 'message']) {
+          if (typeof parsedJson[_k] === 'string' && paperlyLooksLikeJsonEnvelope(parsedJson[_k])) {
+            const _u = paperlyUnwrapAiEnvelope(parsedJson[_k]);
+            parsedJson[_k] = _u.ok ? _u.text : '';
+            if (!_u.ok) parsedJson._envelopeBroken = true;
+          }
+        }
+        if (Array.isArray(parsedJson.updates)) {
+          parsedJson.updates.forEach(u => {
+            if (u && typeof u.new_html === 'string' && paperlyLooksLikeJsonEnvelope(u.new_html)) {
+              const _u = paperlyUnwrapAiEnvelope(u.new_html);
+              u.new_html = _u.ok ? _u.text : '';
+              if (!_u.ok) parsedJson._envelopeBroken = true;
+            }
+          });
+        }
+      }
 
       // ===== CLARIFYING QUESTION (Create PDF only) =====
       // See JSON STRUCTURE OPTIONS #8 above. Only "create_pdf" may use this —
@@ -7997,8 +8293,13 @@ async function _sendChatPromptInner() {
         }
       }
 
-      if (isDocumentRequest && !parsedJson.html_content && !parsedJson.new_html && result.content && /<[a-z][\s\S]*>/i.test(result.content)) {
+      if (isDocumentRequest && !parsedJson.html_content && !parsedJson.new_html && result.content &&
+          !paperlyLooksLikeJsonEnvelope(result.content) && /<[a-z][\s\S]*>/i.test(result.content)) {
         parsedJson = { action: 'append_content', html_content: result.content, chat_summary: "ডকুমেন্ট তৈরি হয়েছে!" };
+      }
+      if (isDocumentRequest && parsedJson._envelopeBroken && !parsedJson.html_content && !parsedJson.new_html) {
+        parsedJson = { action: 'chat_reply', _honestError: true,
+          message: 'তৈরি হয়নি — AI-এর উত্তরটা ত্রুটিপূর্ণ JSON ছিল, পড়া যায়নি। আবার চেষ্টা করো।' };
       }
 
       if (result.finishReason === 'length') {
@@ -8112,7 +8413,10 @@ async function _sendChatPromptInner() {
           chatReplyMessage = parsedJson.message;
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI(parsedJson._honestError ? 'error' : 'ai', chatReplyMessage);
         } else {
-          const fallbackMsg = result.content || "তোমার অনুরোধটা প্রসেস করেছি, কিন্তু কী করতে হবে বুঝতে পারিনি।";
+          const _unwrappedFallback = paperlyUnwrapAiEnvelope(String(result.content || ''));
+          const fallbackMsg = _unwrappedFallback.ok && _unwrappedFallback.text
+            ? _unwrappedFallback.text
+            : 'AI-এর উত্তরটা ত্রুটিপূর্ণ JSON ছিল, পড়া যায়নি। আবার চেষ্টা করো।';
           chatReplyMessage = fallbackMsg;
           if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', fallbackMsg);
         }
@@ -8171,7 +8475,7 @@ async function _sendChatPromptInner() {
       APP_STATE.suppressDocumentAIChat = false;
       let userFriendlyMsg = error.message || 'অজানা ত্রুটি।';
       if (error.noModelConfigured) {
-        userFriendlyMsg = 'আগে API key বসাও: সেটিংস (⋮) → API key → key বসিয়ে Save করো।';
+        userFriendlyMsg = 'আগে API key বসাও: সেটিংস → API key → key বসিয়ে Save করো।';
       } else if (error.kind === 'network') {
         userFriendlyMsg = (error.message && /Hint|server|CORS|Local network/i.test(error.message)) ? error.message : 'Network error — তোমার internet connection আর AI model-এর API URL-টা দেখে নাও।';
       } else if (error.kind === 'empty_response') {
@@ -8351,6 +8655,8 @@ window.sanitizeHTML = sanitizeHTML;
 window.isSafeHTMLUrl = isSafeHTMLUrl;
 window.sanitizeAttributeUrl = sanitizeAttributeUrl;
 window.safeParseAIJson = safeParseAIJson;
+window.paperlyLooksLikeJsonEnvelope = paperlyLooksLikeJsonEnvelope;
+window.paperlyUnwrapAiEnvelope = paperlyUnwrapAiEnvelope;
 window.attemptRepairAndParse = attemptRepairAndParse;
 window.normalizeAIContent = normalizeAIContent;
 window.callAIAPI = callAIAPI;

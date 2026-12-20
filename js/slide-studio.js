@@ -1,5 +1,5 @@
 // ========================================================================
-// SLIDE STUDIO — @Create Slides / PowerPoint export (MVP)
+// SLIDE STUDIO — Create Slides / PowerPoint export
 // ========================================================================
 // Self-contained module for the "Create Slides" feature, following the
 // same pattern as diagram-library.js / chart-library.js: a focused file
@@ -217,7 +217,7 @@ function _resolveSlideBackground(slide, deck) {
 const SLIDE_AUTO_BG_STORAGE_KEY = 'aipdf_slide_auto_background_mode';
 const SLIDE_AUTO_BG_LEGACY_KEY = 'aipdf_slide_auto_background_enabled';
 const SLIDE_AUTO_BG_MODES = ['off', 'single', 'varied'];
-const SLIDE_AUTO_BG_MODE_LABELS = { off: 'Off', single: 'Single', varied: 'Varied' };
+const SLIDE_AUTO_BG_MODE_LABELS = { off: 'বন্ধ', single: 'একটি', varied: 'বিভিন্ন' };
 
 function getSlideAutoBackgroundMode() {
   try {
@@ -3662,6 +3662,20 @@ function _purposeForRequest(text) {
 }
 
 function sanitizeSlideDeckJSON(raw, autoBgMode) {
+  // Nested action envelope ({"action":...,"content":"{\"slides\":[...]}"})
+  // unwraps to the inner deck; a broken envelope yields no deck (honest
+  // error upstream), never envelope text on a slide.
+  if (raw && typeof raw === 'object' && !Array.isArray(raw) && !Array.isArray(raw.slides) &&
+      typeof raw.content === 'string' && typeof safeParseAIJson === 'function') {
+    const _inner = safeParseAIJson(raw.content, null) ||
+      (typeof attemptRepairAndParse === 'function' ? attemptRepairAndParse(raw.content) : null);
+    if (_inner && typeof _inner === 'object') raw = _inner;
+  }
+  if (typeof raw === 'string' && typeof paperlyUnwrapAiEnvelope === 'function') {
+    const _u = paperlyUnwrapAiEnvelope(raw);
+    if (!_u.ok) return null;
+    raw = (typeof safeParseAIJson === 'function' ? safeParseAIJson(_u.text, null) : null) || raw;
+  }
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.slides)) return null;
   const deckTitle = _truncateSlideText(raw.deck_title || raw.title || '', SLIDE_DECK_MAX_TITLE_CHARS) || 'Untitled Deck';
 
@@ -4191,13 +4205,63 @@ function _slideOutlineTab() {
   } catch (_) { return null; }
 }
 
-function _setPendingSlideOutline(state) {
-  APP_STATE.pendingOutline = state || null;
-  const tab = _slideOutlineTab();
-  if (!tab) return;
-  if (state) { state.tabId = tab.id; tab.pendingOutline = state; }
-  else { delete tab.pendingOutline; }
-  try { if (typeof TAB_MANAGER._persist === 'function') TAB_MANAGER._persist(); } catch (e) { console.warn('[SlideStudio] outline persist failed:', e); }
+function _slideTabById(tabId) {
+  try {
+    if (!tabId || typeof TAB_MANAGER === 'undefined' || !Array.isArray(TAB_MANAGER.tabs)) return null;
+    return TAB_MANAGER.tabs.find(t => t.id === tabId) || null;
+  } catch (_) { return null; }
+}
+
+function _slideActiveTabId() {
+  try { return (typeof TAB_MANAGER !== 'undefined' && TAB_MANAGER) ? TAB_MANAGER.activeId : null; }
+  catch (_) { return null; }
+}
+
+// tabId: the tab the generation STARTED in (origin tab). Without it the
+// outline/deck used to land on whichever tab was active when the slow AI
+// call finished, overwriting that tab's deck and stealing its view.
+function _setPendingSlideOutline(state, tabId) {
+  const tab = tabId ? _slideTabById(tabId) : _slideOutlineTab();
+  if (state) {
+    if (tab) { state.tabId = tab.id; tab.pendingOutline = state; }
+    else if (tabId) state.tabId = tabId;
+    if (!tabId || tabId === _slideActiveTabId()) APP_STATE.pendingOutline = state;
+  } else {
+    APP_STATE.pendingOutline = null;
+    if (tab) delete tab.pendingOutline;
+  }
+  try { if (typeof TAB_MANAGER !== 'undefined' && typeof TAB_MANAGER._persist === 'function') TAB_MANAGER._persist(); } catch (e) { console.warn('[SlideStudio] outline persist failed:', e); }
+}
+
+// Clear the pending outline ONLY on its origin tab — never delete another
+// tab's pending outline just because it happens to be active now.
+function _clearPendingSlideOutlineForTab(tabId) {
+  const g = (typeof APP_STATE !== 'undefined') ? APP_STATE.pendingOutline : null;
+  if (!g || !g.tabId || !tabId || g.tabId === tabId) APP_STATE.pendingOutline = null;
+  const tab = _slideTabById(tabId);
+  if (tab) delete tab.pendingOutline;
+  try { if (typeof TAB_MANAGER !== 'undefined' && typeof TAB_MANAGER._persist === 'function') TAB_MANAGER._persist(); } catch (_) {}
+}
+
+// Land a finished deck on its origin tab. If the user switched tabs while
+// it was generating, the deck is saved into the origin tab only: the tab
+// they are looking at keeps its own deck/view untouched. If the origin
+// tab was deleted meanwhile, fall back to the active tab so the deck is
+// never lost.
+function _landGeneratedDeck(deck, originTabId) {
+  const origin = _slideTabById(originTabId);
+  if (origin && originTabId !== _slideActiveTabId()) {
+    origin.slideDeck = _leanDeckForStorage(deck);
+    try { if (typeof TAB_MANAGER._persist === 'function') TAB_MANAGER._persist(); } catch (_) {}
+    return { switchedAway: true };
+  }
+  APP_STATE.slideDeck = deck;
+  _slideDeckCurrentIndex = 0;
+  if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(deck);
+  renderSlideDeckPreview(deck);
+  if (typeof switchPreviewTab === 'function') switchPreviewTab('slides');
+  if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
+  return { switchedAway: false, originMissing: !!(originTabId && !origin) };
 }
 
 function _getPendingSlideOutline() {
@@ -4319,7 +4383,7 @@ async function _continueSlideOutlineFlow(pending, userMessage, env) {
     const revised = _sanitizeSlideOutline(j.outline);
     if (revised) {
       pending.outline = revised;
-      _setPendingSlideOutline(pending);
+      _setPendingSlideOutline(pending, pending.tabId || _slideActiveTabId());
       const note = (typeof j.note === 'string' && j.note.trim()) ? j.note.trim() : (isBn ? 'আউটলাইন আপডেট করা হয়েছে।' : 'আউটলাইন আপডেট করা হয়েছে।');
       return { result: { ok: false, outline: revised, outlineNote: note, isBn } };
     }
@@ -4382,6 +4446,8 @@ function _outlineBuildInstructions(outline, range, rangeIdx, rangeCount, ctx) {
 // STEP 3 — build the real deck. `pending.outline` may be null (fallback when
 // the outline call failed): then it's a plain one-shot build, as before.
 async function _buildSlideDeckFromOutline(pending, env) {
+  const originTabId = pending.tabId || _slideActiveTabId();
+  if (originTabId && !pending.tabId) pending.tabId = originTabId;
   const outputLanguage = pending.outputLanguage;
   const lengthHint = pending.lengthHint;
   const autoBgMode = typeof getSlideAutoBackgroundMode === 'function' ? getSlideAutoBackgroundMode() : 'off';
@@ -4439,30 +4505,39 @@ async function _buildSlideDeckFromOutline(pending, env) {
           : '',
         prevLayouts: mergedSlides.slice(-3).map(s => s && s.layout).filter(Boolean)
       };
-      const system = outline ? systemBase + _outlineBuildInstructions(outline, range, ri, ranges.length, ctx) : systemBase;
-      const userMsg =
-        `USER REQUEST:\n${pending.originalPrompt}\n\n` +
-        (pending.sourceContext ? `ATTACHED SOURCE CONTEXT:\n${pending.sourceContext}\n\n` : '') +
-        (outline
-          ? `APPROVED OUTLINE (deck title: "${outline.deck_title}") — slide "n" is its position in the deck:\n${_outlineForPrompt(outline, true)}\n\n` +
-            (ranges.length > 1
-              ? `Generate ONLY slides ${range[0] + 1} to ${range[1]} of ${total} now. Return the JSON object only.`
-              : `Generate the complete slide deck from this outline now. Return the JSON object only.`)
-          : `Generate the complete slide deck now. Return the JSON object only.`);
+      // One AI call for slides a+1..b of the approved outline (or the whole
+      // one-shot deck when there is no outline).
+      const fetchRange = async (a, b, isRetry) => {
+        const system = outline
+          ? systemBase + _outlineBuildInstructions(outline, [a, b],
+              isRetry ? (a === 0 ? 0 : Math.max(1, ri)) : ri,
+              isRetry ? Math.max(2, ranges.length) : ranges.length, ctx)
+          : systemBase;
+        const userMsg =
+          `USER REQUEST:\n${pending.originalPrompt}\n\n` +
+          (pending.sourceContext ? `ATTACHED SOURCE CONTEXT:\n${pending.sourceContext}\n\n` : '') +
+          (outline
+            ? `APPROVED OUTLINE (deck title: "${outline.deck_title}") — slide "n" is its position in the deck:\n${_outlineForPrompt(outline, true)}\n\n` +
+              ((ranges.length > 1 || isRetry)
+                ? `Generate ONLY slides ${a + 1} to ${b} of ${total} now — exactly ${b - a} slide(s), no more, no fewer. Return the JSON object only.`
+                : `Generate the complete slide deck from this outline now — exactly ${total} slide(s). Return the JSON object only.`)
+            : `Generate the complete slide deck now. Return the JSON object only.`);
+        const result = await callAIAPI(
+          [{ role: 'system', content: system }, { role: 'user', content: userMsg }],
+          { forceJson: true, modelsUsedSet: env.modelsUsedSet, modelConfig: _generationLockedModelConfig || env.activeCfg, maxTokens: undefined, temperature: _slideContentTemp() }
+        );
+        if (result && result.modelConfig) _generationLockedModelConfig = result.modelConfig;
+        let parsed = safeParseAIJson(result.content, null);
+        if (!parsed) parsed = attemptRepairAndParse(result.content);
+        if (!parsed || !Array.isArray(parsed.slides) || !parsed.slides.length) {
+          throw new Error(ranges.length > 1
+            ? `AI ${ranges.length} ভাগের ${ri + 1} নম্বর ভাগের জন্য ব্যবহারযোগ্য Slide দেয়নি।`
+            : 'AI ব্যবহারযোগ্য Slide ডেক দেয়নি।');
+        }
+        return parsed;
+      };
 
-      const result = await callAIAPI(
-        [{ role: 'system', content: system }, { role: 'user', content: userMsg }],
-        { forceJson: true, modelsUsedSet: env.modelsUsedSet, modelConfig: _generationLockedModelConfig || env.activeCfg, maxTokens: undefined, temperature: _slideContentTemp() }
-      );
-      if (result && result.modelConfig) _generationLockedModelConfig = result.modelConfig;
-
-      let parsed = safeParseAIJson(result.content, null);
-      if (!parsed) parsed = attemptRepairAndParse(result.content);
-      if (!parsed || !Array.isArray(parsed.slides) || !parsed.slides.length) {
-        throw new Error(ranges.length > 1
-          ? `AI ${ranges.length} ভাগের ${ri + 1} নম্বর ভাগের জন্য ব্যবহারযোগ্য Slide দেয়নি।`
-          : 'AI ব্যবহারযোগ্য Slide ডেক দেয়নি।');
-      }
+      let parsed = await fetchRange(range[0], range[1], false);
       if (ri === 0) {
         deckRaw = parsed;
         // The design engine is the SINGLE authority for look: whatever theme/background the content
@@ -4472,6 +4547,27 @@ async function _buildSlideDeckFromOutline(pending, env) {
         delete deckRaw.backgrounds;
         if (design.background) deckRaw.background = design.background;
         if (design.backgrounds) deckRaw.backgrounds = design.backgrounds;
+      }
+      // Batch count validation against the approved outline: extra slides
+      // (usually the next batch duplicated early) are trimmed so batches
+      // cannot overlap; missing tail slides are re-requested once, and a
+      // still-short batch fails honestly (outline kept for retry) instead
+      // of silently shifting every later slide out of place.
+      if (outline) {
+        const expected = range[1] - range[0];
+        if (parsed.slides.length > expected) {
+          console.warn('[SlideStudio] batch', ri + 1, 'returned', parsed.slides.length, 'slides, expected', expected, '— trimming extras.');
+          parsed.slides = parsed.slides.slice(0, expected);
+        }
+        if (parsed.slides.length < expected) {
+          const got = parsed.slides.length;
+          console.warn('[SlideStudio] batch', ri + 1, 'returned', got, 'of', expected, 'slides — re-requesting the missing tail.');
+          const retry = await fetchRange(range[0] + got, range[1], true);
+          parsed.slides = parsed.slides.concat(retry.slides.slice(0, expected - got));
+          if (parsed.slides.length < expected) {
+            throw new Error(`AI ${range[0] + 1}–${range[1]} নম্বর Slide-এর মধ্যে মাত্র ${parsed.slides.length}টি দিয়েছে (দরকার ${expected}টি)।`);
+          }
+        }
       }
       parsed.slides.forEach(s => mergedSlides.push(s));
     }
@@ -4508,24 +4604,18 @@ async function _buildSlideDeckFromOutline(pending, env) {
     if (!_deckVerified) {
       throw new Error('AI ব্যবহারযোগ্য Slide ডেক দেয়নি — deck-এ আসল content আসেনি।');
     }
-    if (outline && deck.slides.length < outline.slides.length) {
-      throw new Error(`AI ${outline.slides.length}টির মধ্যে মাত্র ${deck.slides.length}টি Slide দিয়েছে।`);
+    if (outline && deck.slides.length !== outline.slides.length) {
+      throw new Error(`AI অনুমোদিত ${outline.slides.length}টির বদলে ${deck.slides.length}টি Slide দিয়েছে।`);
     }
 
-    _setPendingSlideOutline(null);
-    APP_STATE.slideDeck = deck;
-    _slideDeckCurrentIndex = 0;
-    if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(deck);
-
-    renderSlideDeckPreview(deck);
-    if (typeof switchPreviewTab === 'function') switchPreviewTab('slides');
-    if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
+    _clearPendingSlideOutlineForTab(originTabId);
+    const landed = _landGeneratedDeck(deck, originTabId);
 
     if (typeof ProgressUI !== 'undefined') {
       ProgressUI.finish();
       setTimeout(() => { if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide(); }, 400);
     }
-    return { ok: true, deck };
+    return { ok: true, deck, originTabId, switchedAway: landed.switchedAway };
   } catch (e) {
     if (typeof ProgressUI !== 'undefined' && ProgressUI.hide) ProgressUI.hide();
     if ((typeof isCancellationRequested !== 'undefined' && isCancellationRequested) || (e && e.kind === 'cancelled')) {
@@ -4551,6 +4641,7 @@ async function _buildSlideDeckFromOutline(pending, env) {
 }
 
 async function generateSlideDeckDirectMode(promptText, fileContextString, modelsUsedSet, intentPayload) {
+  const originTabId = _slideActiveTabId();
   const outputLanguage = (intentPayload && intentPayload.language) || (typeof detectOutputLanguage === 'function' ? detectOutputLanguage(promptText) : 'English');
   const lengthHint = (intentPayload && (intentPayload.length === 'long_slides' || intentPayload.length === 'short_slides')) ? intentPayload.length : null;
   // Start every request from the model the user currently has selected. The
@@ -4578,7 +4669,7 @@ async function generateSlideDeckDirectMode(promptText, fileContextString, models
       if (!cont.restart) return cont.result;
       // The user started a brand-new request instead — drop the old outline
       // and handle this message as a fresh one below.
-      _setPendingSlideOutline(null);
+      _clearPendingSlideOutlineForTab(pending.tabId || originTabId);
     }
 
     // Decision model already decided no clarify is needed for this
@@ -4638,6 +4729,7 @@ async function generateSlideDeckDirectMode(promptText, fileContextString, models
     }
 
     const pendingState = {
+      tabId: originTabId,
       sessionId: APP_STATE.activeSessionId,
       originalPrompt: promptText,
       sourceContext: fileContextString || '',
@@ -4657,7 +4749,7 @@ async function generateSlideDeckDirectMode(promptText, fileContextString, models
       return await _buildSlideDeckFromOutline(pendingState, { modelsUsedSet, activeCfg });
     }
 
-    _setPendingSlideOutline(pendingState);
+    _setPendingSlideOutline(pendingState, originTabId);
     return { ok: false, outline, isBn: _slideIsBengali(promptText, outputLanguage) };
   } catch (e) {
     if ((typeof isCancellationRequested !== 'undefined' && isCancellationRequested) || (e && e.kind === 'cancelled')) {
@@ -4688,6 +4780,7 @@ async function generateSlideDeckDirectMode(promptText, fileContextString, models
 // sendBtn/inputField are passed in from there — this function owns the rest
 // of the flow (the actual AI call, the deck being applied, and cleanup).
 async function handleCopyToSlidesFlow(attachedEntries, loadingElement, sendBtn, inputField) {
+  const originTabId = _slideActiveTabId();
   const modelsUsed = new Set();
   const autoBgMode = typeof getSlideAutoBackgroundMode === 'function' ? getSlideAutoBackgroundMode() : 'off';
 
@@ -4741,13 +4834,7 @@ async function handleCopyToSlidesFlow(attachedEntries, loadingElement, sendBtn, 
     }
 
     resolveAllSlideVisuals(deck);
-    APP_STATE.slideDeck = deck;
-    _slideDeckCurrentIndex = 0;
-    if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(deck);
-
-    renderSlideDeckPreview(deck);
-    if (typeof switchPreviewTab === 'function') switchPreviewTab('slides');
-    if (typeof isMobileDeviceLayout === 'function' && isMobileDeviceLayout() && typeof setMobileView === 'function') setMobileView('editor');
+    const landed = _landGeneratedDeck(deck, originTabId);
     if (typeof updateCreationModeLockUI === 'function') updateCreationModeLockUI();
 
     attachedEntries.forEach(([, fileData]) => { fileData.sent = true; });
@@ -4755,9 +4842,10 @@ async function handleCopyToSlidesFlow(attachedEntries, loadingElement, sendBtn, 
 
     if (loadingElement && loadingElement.isConnected) loadingElement.remove();
     if (typeof appendChatMessageToUI === 'function') {
-      appendChatMessageToUI('ai', attachedEntries.length > 1 ?
+      appendChatMessageToUI('ai', (attachedEntries.length > 1 ?
         `✅ ${attachedEntries.length}টা ফাইলের কনটেন্ট কপি করে ${deck.slides.length}টা Slide-এ নতুন স্টাইলে সাজানো হয়েছে — কিছু যোগও করা হয়নি, বাদও দেওয়া হয়নি।` :
-        `✅ ফাইলের কনটেন্ট কপি করে ${deck.slides.length}টা Slide-এ নতুন স্টাইলে সাজানো হয়েছে — কিছু যোগও করা হয়নি, বাদও দেওয়া হয়নি।`);
+        `✅ ফাইলের কনটেন্ট কপি করে ${deck.slides.length}টা Slide-এ নতুন স্টাইলে সাজানো হয়েছে — কিছু যোগও করা হয়নি, বাদও দেওয়া হয়নি।`) +
+        (landed.switchedAway ? ' ডেকটা আগের tab-এ সংরক্ষিত আছে — ওই tab-এ গেলেই দেখতে পাবে।' : ''));
     }
     if (typeof displayToastNotification === 'function') displayToastNotification('✅ কপি শেষ — Slide-এ নতুন স্টাইলে সাজানো হয়েছে, কনটেন্ট আগের মতোই আছে।');
   } catch (err) {
@@ -5499,7 +5587,7 @@ function renderSlideDeckPreview(deck) {
   const _prevRail = document.getElementById('slide-thumbnail-rail');
   const _railScroll = _prevRail ? { top: _prevRail.scrollTop, left: _prevRail.scrollLeft } : null;
   const autoBgMode = getSlideAutoBackgroundMode();
-  const autoBgLabel = SLIDE_AUTO_BG_MODE_LABELS[autoBgMode] || 'Off';
+  const autoBgLabel = SLIDE_AUTO_BG_MODE_LABELS[autoBgMode] || 'বন্ধ';
 
   const wheelOn = getSlideWheelNavEnabled();
   // Accordion backstop: never render two sections open at once.
@@ -5507,40 +5595,40 @@ function renderSlideDeckPreview(deck) {
   container.setAttribute('data-open-panel', openPanel || '');
   const icon = name => (typeof getUIIcon === 'function' ? getUIIcon(name) : '');
   container.innerHTML = `
-    <div class="slide-edit-toolbar" role="toolbar" aria-label="Slide editor" id="slide-edit-toolbar">
+    <div class="slide-edit-toolbar" role="toolbar" aria-label="স্লাইড এডিটর" id="slide-edit-toolbar">
       <div class="slide-edit-group slide-nav-group">
-        <button type="button" class="slide-nav-btn" onclick="navigateSlide(-1)" aria-label="Previous slide">${icon('chevronLeft')}</button>
+        <button type="button" class="slide-nav-btn" onclick="navigateSlide(-1)" aria-label="আগের স্লাইড">${icon('chevronLeft')}</button>
         <span class="slide-counter">${_slideDeckCurrentIndex + 1} / ${deck.slides.length}</span>
-        <button type="button" class="slide-nav-btn" onclick="navigateSlide(1)" aria-label="Next slide">${icon('chevronRight')}</button>
+        <button type="button" class="slide-nav-btn" onclick="navigateSlide(1)" aria-label="পরের স্লাইড">${icon('chevronRight')}</button>
       </div>
       <div class="slide-edit-divider" aria-hidden="true"></div>
       <div class="slide-edit-group">
-        <button type="button" class="slide-edit-btn slide-present-btn" onclick="openSlidePresentationMode()" title="Present full screen (Esc to exit)">${icon('play')} Present</button>
+        <button type="button" class="slide-edit-btn slide-present-btn" onclick="openSlidePresentationMode()" title="পুরো স্ক্রিনে প্রেজেন্ট করো (বের হতে Esc)">${icon('play')} প্রেজেন্ট</button>
         <button type="button" class="slide-edit-btn${openPanel === 'layout' ? ' active' : ''}" id="slide-layout-picker-btn" onclick="toggleSlideLayoutPicker()"
-          title="Choose this slide layout" aria-haspopup="true" aria-controls="slide-layout-picker-panel" aria-expanded="${openPanel === 'layout' ? 'true' : 'false'}">${icon('layout')} Layout</button>
+          title="এই স্লাইডের লেআউট বেছে নাও" aria-haspopup="true" aria-controls="slide-layout-picker-panel" aria-expanded="${openPanel === 'layout' ? 'true' : 'false'}">${icon('layout')} লেআউট</button>
       </div>
       <div class="slide-edit-group">
-        <button type="button" class="slide-edit-btn" onclick="addSlideAfterCurrent()" title="Add a new slide after this one">+ Slide</button>
-        <button type="button" class="slide-edit-btn" onclick="deleteCurrentSlide()" title="Delete this slide (undo available)">${icon('trash')} Slide</button>
+        <button type="button" class="slide-edit-btn" onclick="addSlideAfterCurrent()" title="এর পরে নতুন স্লাইড যোগ করো">+ স্লাইড</button>
+        <button type="button" class="slide-edit-btn" onclick="deleteCurrentSlide()" title="এই স্লাইডটা মুছে ফেলো (ফিরিয়ে আনা যাবে)">${icon('trash')} স্লাইড</button>
       </div>
       <div class="slide-edit-group">
-        <button type="button" class="slide-edit-btn" onclick="addBulletToCurrentSlide()" title="Add a bullet point">+ Point</button>
-        <button type="button" class="slide-edit-btn" onclick="triggerSlideImageUpload()" title="Add an image (PNG/JPG/SVG) to this slide">${icon('canvas')} + Image</button>
+        <button type="button" class="slide-edit-btn" onclick="addBulletToCurrentSlide()" title="নতুন পয়েন্ট যোগ করো">+ পয়েন্ট</button>
+        <button type="button" class="slide-edit-btn" onclick="triggerSlideImageUpload()" title="এই স্লাইডে ছবি যোগ করো (PNG/JPG/SVG)">${icon('canvas')} + ছবি</button>
         <input type="file" id="slide-image-file-input" accept="image/*,.svg,image/svg+xml" style="display:none" onchange="handleSlideImageFileSelected(event)">
       </div>
-      <div class="slide-edit-group" role="group" aria-label="Text alignment">
-        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('left')" title="Align left" aria-label="Align left">${icon('alignLeft')}</button>
-        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('center')" title="Align centre" aria-label="Align centre">${icon('alignCenter')}</button>
-        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('right')" title="Align right" aria-label="Align right">${icon('alignRight')}</button>
+      <div class="slide-edit-group" role="group" aria-label="লেখা সাজানো">
+        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('left')" title="বাঁয়ে সাজাও" aria-label="বাঁয়ে সাজাও">${icon('alignLeft')}</button>
+        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('center')" title="মাঝখানে সাজাও" aria-label="মাঝখানে সাজাও">${icon('alignCenter')}</button>
+        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('right')" title="ডানে সাজাও" aria-label="ডানে সাজাও">${icon('alignRight')}</button>
       </div>
       <div class="slide-edit-group slide-edit-group-visual">
-        <button type="button" class="slide-edit-btn${openPanel === 'background' ? ' active' : ''}" id="slide-bg-toggle-btn" onclick="toggleSlideBackgroundPicker()" title="Choose slide background" aria-haspopup="true" aria-controls="slide-bg-picker-panel" aria-expanded="${openPanel === 'background' ? 'true' : 'false'}">${icon('background')} Background</button>
+        <button type="button" class="slide-edit-btn${openPanel === 'background' ? ' active' : ''}" id="slide-bg-toggle-btn" onclick="toggleSlideBackgroundPicker()" title="স্লাইডের ব্যাকগ্রাউন্ড বেছে নাও" aria-haspopup="true" aria-controls="slide-bg-picker-panel" aria-expanded="${openPanel === 'background' ? 'true' : 'false'}">${icon('background')} ব্যাকগ্রাউন্ড</button>
         ${typeof slideThemeToolbarButtonHTML === 'function' ? slideThemeToolbarButtonHTML() : ''}
-        <button type="button" class="slide-edit-btn${autoBgMode !== 'off' ? ' active' : ''}" id="slide-auto-bg-toggle-btn" onclick="openSlideAutoBgMenu(event)" title="Auto background: Off / Single / Varied (for the next deck)" aria-haspopup="menu" aria-pressed="${autoBgMode !== 'off' ? 'true' : 'false'}">${icon('background')} Auto background: ${autoBgLabel}</button>
+        <button type="button" class="slide-edit-btn${autoBgMode !== 'off' ? ' active' : ''}" id="slide-auto-bg-toggle-btn" onclick="openSlideAutoBgMenu(event)" title="অটো ব্যাকগ্রাউন্ড: বন্ধ / একটি / বিভিন্ন (পরের ডেকের জন্য)" aria-haspopup="menu" aria-pressed="${autoBgMode !== 'off' ? 'true' : 'false'}">${icon('background')} অটো ব্যাকগ্রাউন্ড: ${autoBgLabel}</button>
       </div>
       <div class="slide-edit-group">
         <button type="button" class="slide-edit-btn${wheelOn ? ' active' : ''}" id="slide-wheel-toggle-btn" onclick="toggleSlideWheelNav()"
-          title="When on, mouse wheel changes slides; when off, page scrolls normally" aria-pressed="${wheelOn ? 'true' : 'false'}">Wheel slide change: ${wheelOn ? 'On' : 'Off'}</button>
+          title="চালু থাকলে mouse wheel দিয়ে স্লাইড বদলাবে; বন্ধ থাকলে page স্বাভাবিকভাবে scroll হবে" aria-pressed="${wheelOn ? 'true' : 'false'}">Wheel দিয়ে স্লাইড বদল: ${wheelOn ? 'চালু' : 'বন্ধ'}</button>
       </div>
     </div>
     <div class="slide-studio-body">
@@ -6728,9 +6816,9 @@ function openSlidePresentationMode() {
     <div class="slide-present-stage" id="slide-present-stage">
       <div class="slide-present-rotate-hint">ফোন ঘুরিয়ে নিলে Slide বড় দেখাবে</div>
       <button type="button" class="slide-present-close" id="slide-present-close" title="প্রেজেন্টেশন থেকে বের হও (Esc)" aria-label="প্রেজেন্টেশন থেকে বের হও">✕</button>
-      <button type="button" class="slide-present-arrow slide-present-arrow-left" id="slide-present-arrow-prev" title="আগের Slide" aria-label="Previous slide">‹</button>
+      <button type="button" class="slide-present-arrow slide-present-arrow-left" id="slide-present-arrow-prev" title="আগের Slide" aria-label="আগের স্লাইড">‹</button>
       <div class="slide-present-canvas-wrap" id="slide-present-canvas-wrap"><div class="slide-present-scaler" id="slide-present-scaler"></div></div>
-      <button type="button" class="slide-present-arrow slide-present-arrow-right" id="slide-present-arrow-next" title="পরের Slide" aria-label="Next slide">›</button>
+      <button type="button" class="slide-present-arrow slide-present-arrow-right" id="slide-present-arrow-next" title="পরের Slide" aria-label="পরের স্লাইড">›</button>
       <div class="slide-present-counter" id="slide-present-counter"></div>
     </div>`;
   overlay.style.display = 'flex';

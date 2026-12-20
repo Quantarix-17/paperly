@@ -1,6 +1,6 @@
 // PaperLy — service worker (app shell offline cache).
 // Code update dile CACHE_VERSION ta bodle din (v1 -> v2), tahole purono cache muche jabe.
-const CACHE_VERSION = 'v113';
+const CACHE_VERSION = 'v116';
 const SHELL_CACHE = 'shell-' + CACHE_VERSION;
 const LIB_CACHE = 'libs-stable-v1';
 
@@ -11,7 +11,8 @@ const SHELL_FILES = [
   './js/ai-models.js', './js/intent-state.js', './js/math-renderer.js',
   './js/document-editor.js', './js/markdown-import.js', './js/ocr.js', './js/pdf-export.js',
   './js/chart-library.js', './js/illustration-library.js',
-  './js/element-library.js', './js/instruction-panel.js', './js/slide-studio.js', './js/word-export.js', './js/app.js',
+  './js/element-library.js', './js/instruction-panel.js?v=2', './js/prompt-needs.js', './js/guide-images.js',
+  './js/slide-studio.js', './js/word-export.js', './js/app.js',
   './js/firebase-config.js', './js/paperly-vault.js', './js/paperly-cloud.js',
   './js/paperly-keyguard.js', './js/remote-model-control.js', './js/decision-model.js', './remote-models.json', './js/ai-quotes.js', './js/code-highlight.js',
   './js/slide-theme.js', './js/exam-library.js', './js/skill.js',

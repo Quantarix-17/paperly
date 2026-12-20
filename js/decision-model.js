@@ -365,7 +365,7 @@
     if (reason === 'no-gemini-key') {
       return 'PDF/Slide তৈরি শুরু হয়নি, কারণ তৈরির সিদ্ধান্ত নেওয়ার জন্য Gemini API key পাওয়া যায়নি। ' +
         'তোমার অন্য model (যেমন OpenAI/Anthropic) দিয়ে chat চলতে পারে, কিন্তু লিখে পাঠানো অনুরোধ থেকে PDF/Slide শুরু করতে ' +
-        'সেটিংস (⋮) → API key-তে একটা Gemini key বসাও। ' + chip;
+        'সেটিংস → API key-তে একটা Gemini key বসাও। ' + chip;
     }
     if (reason === 'opted-out' || reason === 'decision-disabled') {
       return 'PDF/Slide তৈরি শুরু হয়নি, কারণ Paperly-র সিদ্ধান্ত নেওয়ার model-টা বন্ধ করা আছে। ' +
@@ -376,7 +376,7 @@
         '“PDF নোট তৈরি করো: <topic>” বা “স্লাইড তৈরি করো: <topic>” এভাবে স্পষ্ট করে আবার পাঠাও, ' + chip;
     }
     return 'PDF/Slide তৈরি শুরু হয়নি, কারণ সিদ্ধান্ত নেওয়ার model-টা এইবার উত্তর দিতে পারেনি ' +
-      '(Gemini key, quota বা network-এর সমস্যা হতে পারে)। সেটিংস (⋮) → API key-তে Gemini key-টা ঠিক আছে কিনা দেখে আবার চেষ্টা করো, ' + chip;
+      '(Gemini key, quota বা network-এর সমস্যা হতে পারে)। সেটিংস → API key-তে Gemini key-টা ঠিক আছে কিনা দেখে আবার চেষ্টা করো, ' + chip;
   };
 
   // False-creation-claim guard for chat replies: the chat model must

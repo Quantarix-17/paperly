@@ -731,7 +731,6 @@ async function _printHTMLToPDFBlob(html) {
 
 // Plain download link = browser's default download folder, no dialog.
 function _downloadBlobToDefaultFolder(blob, filename) {
-  if (window.__paperlyShareCapture) { var _c=window.__paperlyShareCapture; window.__paperlyShareCapture=null; _c({blob:blob,filename:filename}); return; }
   filename=String(filename||'Paperly').replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i,'Paperly$2').replace(/[. ]+$/,'');
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -2648,7 +2647,9 @@ async function _exportTruePDFVectorInBrowser(btn) {
 // not save in one click. If the vector/server export fails, fall back to the
 // Image PDF exporter, which saves straight to the browser's download folder.
 async function _exportTruePDFViaPrintDialog(btn) {
-  return exportToImagePDF(btn);
+  // Internal fallback of an export already holding the global export lock
+  // (ui-helpers.js): pass the token so the lock lets this one through.
+  return exportToImagePDF(btn, window.__paperlyExportInternal);
 }
 
 
@@ -2746,8 +2747,7 @@ async function exportToImagePDF(btn) {
       }
     } catch (_) { /* never block the export */ }
     prog.set(97, 'ফাইল সেভ হচ্ছে');
-    if (window.__paperlyShareCapture) { var _c2=window.__paperlyShareCapture; window.__paperlyShareCapture=null; _c2({blob:pdf.output('blob'),filename:getDocumentTopicName()+'.pdf'}); }
-    else pdf.save(getDocumentTopicName() + '.pdf');
+    pdf.save(getDocumentTopicName() + '.pdf');
     prog.finish();
     if (typeof displayToastNotification === 'function') {
       displayToastNotification(`✅ Image PDF সেভ হয়েছে — raster পেজ, text layer নেই — ${exportedPages}টি পেজ।`);
@@ -6254,122 +6254,6 @@ function _applyPDFMenuChanges() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true }); else run();
 })();
 
-
-// ===== SHARE (Messenger/WhatsApp): direct PDF blob, never the print dialog =====
-// Slide PDF used to go through window.print(), so Share opened the print
-// dialog and no file ever arrived. Here slides are rasterized page-by-page
-// into a real PDF blob (jsPDF), documents reuse the vector exporter capture,
-// then Web Share sends the file; without file-share support it downloads.
-async function _slideDeckToPDFBlob() {
-  const deck = (typeof APP_STATE !== 'undefined' && APP_STATE.slideDeck) || null;
-  if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) throw new Error('শেয়ার করার মতো স্লাইড নেই।');
-  if (typeof buildSlideDeckPDFDocument !== 'function') throw new Error('স্লাইড PDF তৈরি করা যাচ্ছে না।');
-  const libs = await ensurePDFRenderLibraries();
-  _assertPDFRenderLibraries(libs, true);
-  const iframe = document.createElement('iframe');
-  iframe.setAttribute('aria-hidden', 'true');
-  iframe.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;border:0;visibility:hidden;';
-  document.body.appendChild(iframe);
-  try {
-    await new Promise((resolve) => {
-      let done = false;
-      const finish = () => { if (!done) { done = true; resolve(); } };
-      iframe.onload = () => setTimeout(finish, 350);
-      iframe.srcdoc = buildSlideDeckPDFDocument(deck);
-      setTimeout(finish, 6000);
-    });
-    const doc = iframe.contentDocument;
-    try { if (doc.fonts && doc.fonts.ready) await Promise.race([doc.fonts.ready, new Promise(r => setTimeout(r, 2500))]); } catch (_) {}
-    // Dense slides shrink-to-fit inside the PDF document; refit now that
-    // fonts have settled so the capture matches the printed layout.
-    try { if (doc.defaultView && doc.defaultView.__slidePdfFitAll) doc.defaultView.__slidePdfFitAll(); } catch (_) {}
-    const pages = Array.from(doc.querySelectorAll('.slide-pdf-page'));
-    if (!pages.length) throw new Error('স্লাইড পেজ পাওয়া যায়নি।');
-    let pdf = null;
-    for (let i = 0; i < pages.length; i++) {
-      const canvas = await window.html2canvas(pages[i], { backgroundColor: '#ffffff', scale: 1.6, logging: false });
-      const wMm = 297, hMm = Math.round(297 * canvas.height / Math.max(1, canvas.width));
-      if (!pdf) pdf = new window.jspdf.jsPDF({ unit: 'mm', format: [wMm, hMm], orientation: wMm >= hMm ? 'landscape' : 'portrait', compress: true });
-      else pdf.addPage([wMm, hMm], wMm >= hMm ? 'landscape' : 'portrait');
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, wMm, hMm, undefined, 'FAST');
-      canvas.width = 0; canvas.height = 0;
-    }
-    const name = ((deck.title || (typeof getDocumentTopicName === 'function' ? getDocumentTopicName() : '') || 'Paperly Slide') + '').replace(/[\\/:*?"<>|]/g, ' ').trim() || 'Paperly Slide';
-    return { blob: pdf.output('blob'), filename: name + '.pdf' };
-  } finally {
-    if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-  }
-}
-
-async function paperlySharePDFBlob(blob, filename) {
-  const name = filename || 'Paperly.pdf';
-  const file = new File([blob], name, { type: blob.type || 'application/pdf' });
-  if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-    await navigator.share({ files: [file], title: name.replace(/\.pdf$/i, ''), text: 'Paperly দিয়ে বানানো' });
-    return 'shared';
-  }
-  _downloadBlobToDefaultFolder(blob, name);   // fallback: download, then send it yourself
-  if (typeof displayToastNotification === 'function') {
-    displayToastNotification('ফাইল download হলো — এখন Messenger/WhatsApp-এ পাঠাও।');
-  }
-  return 'downloaded';
-}
-
-let _paperlyShareInFlight = false;
-async function paperlyShareFileDirect(btn) {
-  // Double-tap guard BEFORE any await: a second tap must not start a
-  // second export/share sheet while the first is still preparing.
-  if (_paperlyShareInFlight) return;
-  _paperlyShareInFlight = true;
-  if (btn) btn.disabled = true;
-  try {
-  await _awaitPaginationIdleForExport();
-  const toast = (m) => { if (typeof displayToastNotification === 'function') displayToastNotification(m); };
-  _setExportButtonBusy(btn, true, 'শেয়ার');
-  try {
-    toast('শেয়ারের জন্য PDF তৈরি হচ্ছে…');
-    const isSlides = typeof APP_STATE !== 'undefined' && APP_STATE.creationMode === 'slides' &&
-      APP_STATE.slideDeck && APP_STATE.slideDeck.slides && APP_STATE.slideDeck.slides.length;
-    let captured;
-    const _captureWork = (async () => {
-    if (isSlides) {
-      return await _slideDeckToPDFBlob();          // direct blob, no print dialog
-    } else {
-      return await new Promise((resolve) => {
-        window.__paperlyShareCapture = resolve;
-        Promise.resolve(exportToHighQualityPDF(btn)).then(() => setTimeout(() => {
-          if (window.__paperlyShareCapture) { window.__paperlyShareCapture = null; resolve(null); }
-        }, 300)).catch(() => {
-          if (window.__paperlyShareCapture) { window.__paperlyShareCapture = null; resolve(null); }
-        });
-      });
-    }
-    })();
-    // Generation timeout: a hung export must not leave Share dead forever.
-    // (No timeout on navigator.share itself — that is the user's sheet.)
-    captured = await Promise.race([_captureWork, new Promise((resolve) => {
-      setTimeout(() => { window.__paperlyShareCapture = null; resolve(null); }, 180000);
-    })]);
-    if (!captured || !captured.blob) { toast('শেয়ার করা গেল না — Download করে পাঠাও।'); return; }
-    await paperlySharePDFBlob(captured.blob, captured.filename);
-  } catch (e) {
-    if (e && e.name === 'AbortError') return;          // user closed the share sheet
-    console.error('[Paperly] share failed:', e);
-    toast('শেয়ার করা গেল না — Download করে পাঠাও।');
-  } finally {
-    _setExportButtonBusy(btn, false);
-    _paperlyShareInFlight = false;
-    if (btn) btn.disabled = false;
-  }
-  } finally {
-    _paperlyShareInFlight = false;
-    if (btn) btn.disabled = false;
-  }
-}
-window.paperlySharePDFBlob = paperlySharePDFBlob;
-window.exportSlideDeckToPdfBlob = _slideDeckToPDFBlob;
-// pdf-export.js loads after ui-helpers.js, so this replaces the print-dialog share.
-window.paperlyShareFile = paperlyShareFileDirect;
 
 // PPTX progress spinner: slide-studio loads after this file, so wrap when it appears.
 (function _wrapPptxSpinner() {

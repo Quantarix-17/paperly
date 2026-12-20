@@ -1493,7 +1493,7 @@ function pageHasContent(page) {
     exactPlaceholders.push(_squashText('এখানে লেখা শুরু করো বাম পাশে AI-কে বলো'));
     // The actual blank-tab placeholder (tab-manager _createBlankState) is
     // longer than the phrases above; without its exact text a brand-new
-    // empty page counted as generated content (Share/Download on the home
+    // empty page counted as generated content (Download on the home
     // empty state, PDF|স্লাইড toggle hidden).
     exactPlaceholders.push(_squashText('এখানে লেখা শুরু করো... অথবা বাম পাশে AI-কে বলো — নোট, MCQ প্রশ্ন বা চার্ট বানিয়ে দেবে!'));
     exactPlaceholders.push(_squashText('Start typing here...'));
@@ -5448,7 +5448,7 @@ function getPageIndex(page) {
 function addPageAfterCurrent() {
   const currentPage = getSelectedPage();
   if (!currentPage) {
-    if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ কোনো পেজ বেছে নেওয়া হয়নি।");
+    if (typeof displayToastNotification === 'function') displayToastNotification("কোনো পেজ বেছে নেওয়া হয়নি।");
     return;
   }
   HISTORY.saveState();
@@ -5462,23 +5462,34 @@ function addPageAfterCurrent() {
   sel.removeAllRanges();
   sel.addRange(range);
   updatePageFooters();
-  if (typeof displayToastNotification === 'function') displayToastNotification("✅ বর্তমান পেজের পরে নতুন পেজ যোগ হলো।");
+  if (typeof displayToastNotification === 'function') displayToastNotification("বর্তমান পেজের পরে নতুন পেজ যোগ হলো।");
   HISTORY.saveState();
 }
 
-function removeCurrentPage() {
-  if (!docContainer) return;
+async function removeCurrentPage() {
+  const toast = msg => { if (typeof displayToastNotification === 'function') displayToastNotification(msg); };
+  if (!docContainer) { toast('পেজ সরানো গেল না — লেখার জায়গাটা এখনো তৈরি হয়নি।'); return; }
   const pages = Array.from(_getPages());
-  if (pages.length <= 1) {
-    if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ একমাত্র পেজটা সরানো যাবে না।");
-    return;
-  }
+  if (pages.length === 0) { toast('সরানোর মতো কোনো পেজ নেই।'); return; }
+  if (pages.length <= 1) { toast('একমাত্র পেজটা সরানো যাবে না।'); return; }
   const currentPage = getSelectedPage();
-  if (!currentPage) {
-    if (typeof displayToastNotification === 'function') displayToastNotification("⚠️ সরানোর জন্য কোনো পেজ বেছে নেওয়া হয়নি।");
+  if (!currentPage || !docContainer.contains(currentPage)) {
+    toast('সরানোর জন্য আগে পেজটায় চাপ দিয়ে বেছে নাও।');
     return;
   }
-  if (!confirm(`${getPageIndex(currentPage) + 1} নম্বর পেজটা সরাবে? Ctrl+Z চেপে ফিরিয়ে আনতে পারবে।`)) return;
+  // In-app confirmation, not native confirm(): the native dialog is
+  // auto-dismissed/invisible in some browsers, which made this button
+  // look completely dead (no removal, no toast, no confirmation).
+  const pageNo = getPageIndex(currentPage) + 1;
+  const ok = typeof window.paperlyConfirmDialog === 'function'
+    ? await window.paperlyConfirmDialog(`${pageNo} নম্বর পেজটা সরাবে?`, 'সরানোর পর Ctrl+Z চেপে ফিরিয়ে আনতে পারবে।', 'পেজ সরাও')
+    : confirm(`${pageNo} নম্বর পেজটা সরাবে? Ctrl+Z চেপে ফিরিয়ে আনতে পারবে।`);
+  if (!ok) return;
+  // The page may have been rebuilt while the dialog was open.
+  if (!docContainer.contains(currentPage) || Array.from(_getPages()).length <= 1) {
+    toast('পেজটা আর সরানো গেল না — আবার চেষ্টা করো।');
+    return;
+  }
   HISTORY.saveState();
   const index = getPageIndex(currentPage);
   const nextPage = pages[index + 1] || pages[index - 1];
@@ -5494,7 +5505,7 @@ function removeCurrentPage() {
   }
   updatePageFooters();
   _removeTrailingEmptyPages();
-  if (typeof displayToastNotification === 'function') displayToastNotification(`🗑️ ${index + 1} নম্বর পেজ সরানো হলো।`);
+  toast(`${index + 1} নম্বর পেজ সরানো হলো। ফিরিয়ে আনতে Ctrl+Z চাপ দাও।`);
   HISTORY.saveState();
 }
 
@@ -6069,8 +6080,11 @@ function beautifyOutputLooksSafe(sourceHtml, outputHtml) {
 function extractBeautifyHtmlFromAIResponse(rawContent) {
   if (!rawContent) return '';
   const parsed = typeof safeParseAIJson === 'function' ? safeParseAIJson(rawContent, null) : null;
-  if (parsed && typeof parsed.html_content === 'string' && parsed.html_content.trim()) {
-    return parsed.html_content.trim();
+  const _candidate = parsed && typeof parsed.html_content === 'string' ? parsed.html_content
+    : (parsed && typeof parsed.content === 'string' ? parsed.content : '');
+  if (_candidate.trim()) {
+    const _u = typeof paperlyUnwrapAiEnvelope === 'function' ? paperlyUnwrapAiEnvelope(_candidate) : { ok: true, text: _candidate };
+    return _u.ok ? _u.text.trim() : '';
   }
   const m = String(rawContent).match(/"html_content"\s*:\s*"((?:\\.|[^"\\])*)"/);
   if (m && m[1]) {

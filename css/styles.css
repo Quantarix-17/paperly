@@ -8904,19 +8904,19 @@ body.paste-chip-modal-open { overflow: hidden; }
    UX pass: header / menus / chips / clarify (breakpoint একটাই: 760)
    ============================================================ */
 /* Header: label desktop-এ, mobile-এ শুধু icon — ⋮ কখনো clip হবে না */
-#paperly-download-btn .hdr-icon, #paperly-share-btn .hdr-icon { display:inline-flex; align-items:center; }
+#paperly-download-btn .hdr-icon { display:inline-flex; align-items:center; }
 #paperly-download-btn:disabled { opacity:.45; cursor:not-allowed; }
 #topbar-more-btn { flex:0 0 auto; }
 #topbar-actions.open { max-height:calc(100dvh - 70px); overflow-y:auto; overscroll-behavior:contain; }
 #topbar-actions .topbar-btn:disabled, #topbar-actions .mode-toggle-btn:disabled { cursor:not-allowed; }
 @media (max-width:760px){
   #topbar { overflow:visible; }
-  #paperly-download-btn .hdr-label, #paperly-share-btn .hdr-label { display:none !important; }
-  #paperly-download-btn, #paperly-share-btn {
+  #paperly-download-btn .hdr-label { display:none !important; }
+  #paperly-download-btn {
     width:40px; min-width:40px; height:40px; padding:0 !important;
     display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;
   }
-  #paperly-share-btn[style*="display: none"], #paperly-download-btn[style*="display: none"] { display:none !important; }
+  #paperly-download-btn[style*="display: none"] { display:none !important; }
   #topbar-more-btn { width:40px; min-width:40px; height:40px; }
   #paperly-theme-name { display:none !important; }
 }
@@ -8950,20 +8950,16 @@ body.paste-chip-modal-open { overflow: hidden; }
 .clarify-confirm-yes { background:var(--brand,#1d4ed8) !important; color:#fff !important; border-color:var(--brand,#1d4ed8) !important; }
 .clarify-option-cancel { opacity:.75; }
 
-/* ===== Header icon-only Share/Download + mobile one-row fit (2026-12-18) =====
-   Tamim: Download/Share শুধু icon, text নয় — mobile + desktop।
+/* ===== Header icon-only Download + mobile one-row fit (2026-12-18) =====
+   Tamim: Download শুধু icon, text নয় — mobile + desktop।
    Tooltip = title, নাম = aria-label (HTML-এ আছে)। */
-#topbar #paperly-share-btn .hdr-label,
 #topbar #paperly-download-btn .hdr-label { display:none !important; }
-#topbar #paperly-share-btn,
 #topbar #paperly-download-btn {
   display:inline-flex; align-items:center; justify-content:center;
   width:40px; min-width:40px; height:40px; padding:0 !important;
   flex:0 0 auto; border-radius:50%;
 }
-#topbar #paperly-share-btn[style*="display: none"],
 #topbar #paperly-download-btn[style*="display: none"],
-#topbar #paperly-share-btn[style*="display:none"],
 #topbar #paperly-download-btn[style*="display:none"] { display:none !important; }
 #topbar #paperly-download-btn .hdr-icon { font-size:1.15rem; font-weight:800; line-height:1; }
 @media (max-width:760px){
@@ -8986,7 +8982,6 @@ body.paste-chip-modal-open { overflow: hidden; }
     width:36px !important; min-width:36px !important; height:36px !important;
     padding:0 !important; display:flex !important; align-items:center; justify-content:center;
   }
-  #topbar #paperly-share-btn,
   #topbar #paperly-download-btn{ width:38px; min-width:38px; height:38px; }
   #topbar #paperly-mode-toggle{ flex:0 0 auto !important; }
   #topbar #paperly-mode-toggle button{ padding:6px 10px !important; font-size:.88rem !important; }
@@ -9424,9 +9419,6 @@ body.paste-chip-modal-open { overflow: hidden; }
   #paperly-toolbar-more{display:none !important;}
 }
 
-/* Share removed (2026-12-18): cached DOM/CSS safety */
-#paperly-share-btn{display:none!important}
-
 /* Desktop: options in header, no three-dot menu (2026-12-18) */
 @media (min-width:761px){
   #topbar-more-btn{display:none !important}
@@ -9464,3 +9456,72 @@ body.paste-chip-modal-open { overflow: hidden; }
 .at-format-swatch.rose{background:linear-gradient(135deg,#e11d48,#db2777)}
 .at-format-swatch.ocean{background:linear-gradient(135deg,#0284c7,#06b6d4)}
 .at-format-swatch.highcontrast{background:linear-gradient(135deg,#000000 0 55%,#facc15 55% 100%)}
+
+/* ==========================================================================
+   BATCH B FIXES (2026-12-20) — clipping + Settings sticky
+   --------------------------------------------------------------------------
+   1) Header clipping (desktop): above 1180px every header label shows
+      (logo wordmark, theme name, সাদা-কালো, সেটিংস, ফাইল খোলো, স্লাইড,
+      ডার্ক মোড: বন্ধ…) and their fixed total width exceeds common desktop
+      widths, so the rightmost label ("ডার্ক মোড: বন্ধ/চালু") was cut off
+      by the viewport. Fix is compaction, not hiding the overflow: in the
+      761–1440px band the wordmark and theme name (both duplicated by
+      icon/swatch + title) step aside and gaps/padding tighten, so every
+      action label fits on one line. Below 1180px the existing icon-only
+      rule already applies; mobile rules are untouched.
+   2) Selected/starter chip text ("নোট / PDF" → "নোট / PD"): chips are
+      flex items with nowrap text and default flex-shrink:1, so a tight
+      row could squeeze a chip below its text width. Chips never shrink
+      now; the row wraps instead.
+   3) Slide toolbar last button ("Wheel slide…") clipped: the toolbar
+      was a single nowrap row with a hidden scrollbar, so on desktop the
+      overflow looked cut off with no way to scroll it. Desktop wraps
+      to a second line; mobile keeps the swipeable single row.
+   4) Settings header/tabs sticky on desktop too (mobile already had
+      it): scrolling the long General/API-key tab keeps title, close
+      button and tabs visible. The tab bar's bottom margin gap is
+      filled with an opaque shadow so scrolled content does not show
+      through between the bar and the panel.
+   ========================================================================== */
+@media (min-width:761px){
+  #topbar{ flex-wrap:nowrap; overflow:visible; }
+  #topbar .spacer{ flex:1 1 auto; min-width:0; }
+  #topbar-actions{ min-width:0; }
+  #topbar-actions .topbar-btn,
+  #topbar-actions .mode-toggle-btn{ flex:0 0 auto; }
+}
+@media (min-width:761px) and (max-width:1440px){
+  #topbar{ gap:8px; padding:10px 12px; }
+  #topbar .logo-text{ display:none; }
+  #paperly-theme-name{ display:none; }
+  #paperly-theme-btn{ padding:6px 8px !important; }
+  #topbar-actions{ gap:4px; }
+  #topbar-actions .topbar-btn,
+  #topbar-actions .mode-toggle-btn{ padding:6px 8px; }
+}
+.chat-suggestion-chip{ flex:0 0 auto; max-width:100%; }
+.clarify-option-btn{ flex:0 1 auto; max-width:100%; min-width:0; }
+@media (min-width:761px){
+  #slide-view-container .slide-edit-toolbar,
+  .slide-edit-toolbar{ flex-wrap:wrap; overflow-x:visible; overflow-y:visible; }
+}
+@media (min-width:769px){
+  #ai-models-modal .ai-models-modal-card .ai-models-modal-header{
+    position:sticky !important;
+    top:0;
+    z-index:6;
+    background:var(--surface-strong) !important;
+  }
+  #ai-models-modal .ai-models-modal-card .settings-tab-bar{
+    position:sticky !important;
+    top:var(--paperly-settings-header-h,69px);
+    z-index:5;
+    background:var(--bg-color) !important;
+    box-shadow:0 14px 0 var(--surface-strong), 0 18px 14px -14px rgba(0,0,0,.35);
+  }
+}
+@media (max-width:768px){
+  #ai-models-modal .ai-models-modal-card .settings-tab-bar{
+    box-shadow:0 12px 0 var(--surface-strong), 0 16px 14px -14px rgba(0,0,0,.35);
+  }
+}
