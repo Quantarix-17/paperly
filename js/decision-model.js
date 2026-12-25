@@ -107,10 +107,15 @@
 
   // Intent routing — AI DECISION ONLY (2026-12-18, Tamim: keyword
   // heuristic বাদ, AI decision দিয়েই decide হবে). There are NO keyword
-  // lists in routing anymore: gemini-decision-2 reads the message with
-  // its context (manual PDF/Slide toggle, pending clarify question,
-  // existing document/deck, attachments, manually picked action) and
-  // decides. The only fallback is the safe one: decision unavailable
+  // lists in routing anymore: gemini-decision-2 classifies the MESSAGE
+  // ALONE (v122 redesign). The format toggle / starter pick is NEVER
+  // sent to the decision model — with that context in the prompt it
+  // returned the toggle-matching intent with explicitFormat null even
+  // when the message named the other format (v119-v121 live). The app
+  // applies toggle/starter format AFTER the decision, only to generic
+  // creation that named no format. Context kept: pending clarify,
+  // pending outline, attachments/markdown, existing document/deck,
+  // recent user messages. The only fallback is the safe one: decision unavailable
   // (no Gemini key, opted out, error, timeout, low confidence) = chat,
   // never creation.
   var _INTENTS = ['create_pdf', 'create_slides', 'exam', 'edit', 'add', 'convert_markdown', 'chat'];
@@ -183,18 +188,19 @@
     if (!cfg && decisionConfig()) return _fallback('breaker');
     if (!cfg) return _fallback(decisionUnavailableReason());
     if (typeof callAIAPIRaw !== 'function' || !String(text || '').trim()) return _fallback('unavailable');
+    // MESSAGE ALONE (v122): no format toggle, no starter/manual pick,
+    // no creationMode in this prompt — that context biased the model
+    // to the selected format and swallowed explicit opposite-format
+    // requests. Format application happens in the app afterwards
+    // (paperlyApplyFormatChoice).
     var ctxLines = [
-      'Format toggle currently selected in the app: ' + (context.manualMode === 'slides' ? 'SLIDE' : 'PDF') +
-        ' (classify THIS MESSAGE first: a format explicitly named in the message ALWAYS wins over the toggle — report that intent AND explicitFormat. The toggle only decides the format of a generic make-request that names no format).',
+      'Classify THIS MESSAGE ALONE. You are not told any app format selection, and you must not assume one: a format explicitly named in the message is that intent AND explicitFormat; a generic make-request or bare topic naming no format is intent create_pdf with explicitFormat null and hasTopic=true (the app applies the selected format afterwards); greeting/small talk/question/explain/negation is chat.',
       'Existing document in editor: ' + (context.hasDocument ? 'yes' : 'no') +
         '. Existing slide deck: ' + (context.hasDeck ? 'yes' : 'no') + '.',
       'Attached Markdown (.md) file: ' + (context.hasMarkdown ? 'yes' : 'no') + '.',
       (context.attachments && context.attachments.length)
         ? 'Attached files: ' + context.attachments.join(', ') + ' (a request like "এই ফাইল থেকে নোট বানাও" HAS a topic — the attachment; hasTopic=true).'
-        : 'No attached files.',
-      context.neutral ? 'NEUTRAL RE-CHECK: ignore the toggle/manual choice entirely and classify THIS MESSAGE ALONE. A greeting/small talk/question/explain/negation is chat (greeting hasTopic=false) even though a format is selected in the app. If the message explicitly names a format (PDF/নোট/স্লাইড/pptx), you MUST report that intent AND explicitFormat. A bare topic phrase with no greeting/question/verb (e.g. one subject name) is generic creation: intent create_pdf, explicitFormat null, hasTopic=true.'
-      : context.manualAction ? 'MANUAL CHOICE: ' + context.manualAction +
-        '. ORDER: FIRST classify the message alone — greeting/small talk/question/explain/negation is ALWAYS chat (greeting hasTopic=false), and a format explicitly named in the message ALWAYS wins (report that intent + explicitFormat), whatever was picked. ONLY THEN apply the manual choice: starter:note/toggle:pdf = create_pdf, starter:slides/toggle:slides = create_slides, exam starters = exam. A bare topic after this choice is creation in the chosen format (hasTopic=true). A restored toggle (after reload) is only a format preference, never a creation command by itself.' : 'No manual chip/toggle choice picked.'
+        : 'No attached files.'
     ];
     if (context.recentUser && context.recentUser.length) {
       ctxLines.push('Recent user messages (for follow-ups like "ওইটা দিয়ে স্লাইড বানাও" / "আগের topic-এ প্রশ্ন বানাও" — the topic may come from these): ' +
@@ -226,10 +232,10 @@
           '2. needsSetup (fine-tune wizard, create_pdf only): the app ALWAYS shows the fine-tune wizard once before creating a PDF (with an আগের পছন্দেই বানাও / skip option), so set needsSetup=true for every create_pdf and report the setupLength/setupLanguage you inferred (null = balanced default / user language) so the wizard preselects them. Example: "probability নিয়ে বিস্তারিত নোট বানাও" → needsSetup=true, setupLength="long_pdf". Never set it for slides/exam/chat.\n' +
           '3. needsOutline (outline review step before writing): true when the piece is large or structured enough that reviewing the structure first genuinely helps — long/detailed notes, multi-section documents, exam papers, slide decks with many slides, or when the user asks to see the plan/outline first ("আগে outline দেখাও"). false for short/simple pieces where writing directly is better ("সংক্ষেপে নোট বানাও", a one-page summary). Example: "বিস্তারিত নোট বানাও" → needsOutline=true. "ছোট করে সারাংশ বানাও" → needsOutline=false.\n' +
           'ORDER the app follows: clarify modal first (if needsClarify), then setup wizard (if needsSetup), then outline review (if needsOutline), then creation. Set the flags independently; a request may need several. When the message ANSWERS a pending clarify (continuesClarify=true), needsClarify=false always.\n' +
-          'GOLDEN RULE: create ONLY when the user clearly asks to MAKE something. Greetings, small talk, thanks, opinions and questions are chat — even if a PDF/Slide toggle is selected. The toggle only picks the format of a creation request; it never turns conversation into creation. When unsure between chat and create, choose chat.\n' +
+          'GOLDEN RULE: create ONLY when the user clearly asks to MAKE something. Greetings, small talk, thanks, opinions and questions are chat. When unsure between chat and create, choose chat — EXCEPT a bare topic phrase (a subject name with no greeting/question/verb, e.g. one topic word) is generic creation: create_pdf, explicitFormat null, hasTopic=true.\n' +
           'INTENTS:\n' +
           '1. chat — greeting/small talk ("হাই", "হাই কেমন আছো", "কি খবর", "আসসালামু আলাইকুম", "ধন্যবাদ", "hi", "kemon acho", "thanks", "bye"), a question ABOUT something ("স্লাইডে কি আছে?", "probability কী?", "MCQ কী?"), asking to explain/understand ("বুঝিয়ে দাও", "সহজ করে বোঝাও", "explain photosynthesis", "bujhiye daw"), a capability question with no topic ("তুমি কি pptx বানাতে পারো?"), or any conversation with nothing to make. A greeting PLUS a real request is NOT chat: "হাই, probability নিয়ে স্লাইড বানাও" = create_slides.\n' +
-          '2. create_pdf — clearly make a NEW note/document/PDF/Word file/assignment/lab report ("probability-র উপর নোট বানাও", "একটা PDF তৈরি করো", "assignment likhe daw", "make notes on photosynthesis"). A generic "বানাও/make" with a topic but no format named ("photosynthesis নিয়ে বানাও") is also a creation; report explicitFormat null and the app applies the manual toggle (intent create_pdf is the generic creation intent).\n' +
+          '2. create_pdf — clearly make a NEW note/document/PDF/Word file/assignment/lab report ("probability-র উপর নোট বানাও", "একটা PDF তৈরি করো", "assignment likhe daw", "make notes on photosynthesis"). A generic "বানাও/make" with a topic but no format named ("photosynthesis নিয়ে বানাও") is also a creation; report explicitFormat null and the app applies the selected format afterwards (intent create_pdf is the generic creation intent). A bare topic phrase with no verb at all is the same generic creation.\n' +
           '3. create_slides — clearly make NEW slides/presentation/PowerPoint/PPTX/deck ("স্লাইড বানাও", "pptx তৈরি করো", "presentation baniye daw", "probability নিয়ে pptx বানাতে পারবে?", "make a deck on climate"). A creation request ending in "?" is still create, never chat.\n' +
           '4. exam — make a question paper/MCQ/OMR/exam set ("প্রশ্নপত্র বানাও", "20টা MCQ দাও", "OMR সহ পরীক্ষার প্রশ্ন তৈরি করো", "prosno potro banaw"). Exam is NOT a note: questions to answer = exam; material to read/study = create_pdf.\n' +
           '5. edit — change/fix/shorten/translate/remove part of the EXISTING document or deck ("এই পেজটা ঠিক করো", "স্লাইডের title বদলাও", "এটা ছোট করো", "fix page 2", "ei page ta thik koro").\n' +
@@ -237,7 +243,7 @@
           '7. convert_markdown — ONLY when a Markdown file is attached AND the user asks to turn that .md file into a PDF/document ("md থেকে PDF বানাও", "convert this markdown"). Without an attached .md, never choose this.\n' +
           'NEGATION is always chat: "স্লাইড বানিও না, শুধু বোঝাও", "PDF লাগবে না", "do not make a PDF, just explain", "slide banio na" — unless they then ask to make something else instead ("PDF বানিও না, স্লাইড বানাও" = create_slides, explicitFormat "slides").\n' +
           'ROMAN BANGLA counts the same as Bangla: banaw/baniye daw = বানাও, toiri koro = তৈরি করো, likhe daw = লিখে দাও, bujhiye daw = বুঝিয়ে দাও, kemon acho = কেমন আছো, dhonnobad = ধন্যবাদ.\n' +
-          'EXAMPLES: "হাই কেমন আছো"→chat. "কি খবর তোমার"→chat. "probability কী"→chat. "সহজ করে বোঝাও"→chat. "probability নিয়ে নোট বানাও"→create_pdf. "একটা PDF বানাও"→create_pdf, hasTopic false. "probability নিয়ে স্লাইড বানাও"→create_slides, explicitFormat slides. "photosynthesis নিয়ে বানাও"→create_pdf, explicitFormat null. "probability-র MCQ প্রশ্নপত্র বানাও"→exam. "এই নোটটা আরো সহজ করো"→edit. "শেষে একটা সারাংশ যোগ করো"→add. "hi, make slides on rivers"→create_slides.\n' +
+          'EXAMPLES: "হাই কেমন আছো"→chat. "কি খবর তোমার"→chat. "probability কী"→chat. "সহজ করে বোঝাও"→chat. "probability নিয়ে নোট বানাও"→create_pdf. "একটা PDF বানাও"→create_pdf, hasTopic false. "probability নিয়ে স্লাইড বানাও"→create_slides, explicitFormat slides. "পানির চক্র নিয়ে একটা PDF বানাও"→create_pdf, explicitFormat pdf. "মাধ্যাকর্ষণ নিয়ে স্লাইড বানাও"→create_slides, explicitFormat slides. "মাটি"→create_pdf, explicitFormat null, hasTopic true. "photosynthesis নিয়ে বানাও"→create_pdf, explicitFormat null. "probability-র MCQ প্রশ্নপত্র বানাও"→exam. "এই নোটটা আরো সহজ করো"→edit. "শেষে একটা সারাংশ যোগ করো"→add. "hi, make slides on rivers"→create_slides.\n' +
           'MORE EXAMPLES: "স্লাইড বানিও না, বুঝিয়ে দাও"→chat. "PDF না, স্লাইড বানাও"→create_slides explicit slides. "note banio na, slide banaw"→create_slides. "এই নোট থেকে প্রশ্ন বানাও"→exam. "প্রশ্নগুলোর উত্তর নোট আকারে দাও"→create_pdf. "OMR শিট বানাও, প্রশ্ন লাগবে না"→exam examScope omr. "শুধু প্রশ্ন, OMR লাগবে না"→exam examScope questions. "আগের স্লাইডে একটা ছবি যোগ করো"→add. "title টা বদলে দাও"→edit (if deck/document exists). "ধন্যবাদ, এবার নোট বানাও"→create_pdf. "তুমি কেমন আছো? probability বুঝিয়ে দাও"→chat. Ambiguous bare "বানাও" with no topic/object→chat or creation hasTopic false only if context clearly implies making; when unsure choose chat.\n' +
           'CONTEXT:\n' + ctxLines.join('\n') },
         { role: 'user', content: _headTail(text, 1600) }
@@ -309,19 +315,19 @@
     }
   };
 
-  // ===== MANUAL CHOICE OVERRIDE (Tamim rule, Batch A) =====
-  // A starter chip / explicit PDF-Slide toggle tap is the user's own
-  // choice and is FINAL over automatic routing: decision may still pick
-  // clarify/wizard/outline, but it cannot change the format or send a
-  // topic back to chat. It loses only to (a) the user explicitly naming
-  // the other format in this message (explicitFormat), (b) an explicit
-  // different request the decision recognised (edit/add/convert/exam),
-  // or (c) a pure greeting/topicless message the decision reported as
-  // chat with hasTopic=false. On decision fallback (no Gemini key /
-  // failure / low confidence) the manual choice still starts creation
-  // in the chosen format on the user's own writer model — that is the
-  // honest workaround the fallback chat message points to.
-  // Pure function (no keyword heuristics): routing stays decision-only.
+  // ===== FORMAT APPLICATION (v122 redesign) =====
+  // The decision model classified the message alone; the app now
+  // applies the user's format selection to GENERIC creation only:
+  //  - explicitFormat named in the message wins over toggle, starter
+  //    and restored mode, both directions;
+  //  - generic creation (explicitFormat null) takes the starter pick,
+  //    else the toggle/restored/creationMode format;
+  //  - exam starter forces exam for a generic/bare-topic request;
+  //  - explain starter and greeting/question/explain (chat) stay chat;
+  //  - decision fallback: a fresh starter/toggle tap still starts
+  //    creation in the picked format (typed text is the topic), a
+  //    merely restored toggle never does.
+  // Pure function, no keyword heuristics: routing stays decision-only.
   var _MANUAL_INTENT = {
     note: 'create_pdf', slides: 'create_slides', explain: 'chat',
     'exam-generic': 'exam', 'exam-mcq': 'exam',
@@ -329,119 +335,59 @@
     'toggle-pdf': 'create_pdf', 'toggle-slides': 'create_slides',
     'toggle-pdf-restored': 'create_pdf', 'toggle-slides-restored': 'create_slides'
   };
-  window.paperlyResolveManualChoice = function (decision, manualKind) {
+  // manual: { starterKind, toggleKind, creationMode } — all optional.
+  window.paperlyApplyFormatChoice = function (decision, manual) {
+    manual = manual || {};
     var d = Object.assign({}, decision || {});
-    var wanted = _MANUAL_INTENT[String(manualKind || '')] || null;
-    if (!wanted || d.continuesClarify || d.source === 'cancelled' || d.manualYield) {
-      return { decision: d, forcedIntent: null };
+    if (d.source === 'cancelled' || d.continuesClarify) {
+      return { decision: d, intent: d.intent || 'chat', format: null, forcedIntent: null };
     }
-    if (wanted === 'chat') return { decision: d, forcedIntent: null };
-    var wantedFormat = wanted === 'create_slides' ? 'slides'
-      : wanted === 'create_pdf' ? 'pdf' : null;
-    // User explicitly named the other format in this message: that wins.
-    if (wantedFormat && d.explicitFormat && d.explicitFormat !== wantedFormat) {
-      return { decision: d, forcedIntent: null };
-    }
-    if (wanted === 'exam' && d.explicitFormat) {
-      return { decision: d, forcedIntent: null };
-    }
+    var starterIntent = _MANUAL_INTENT[String(manual.starterKind || '')] || null;
+    var toggleIntent = _MANUAL_INTENT[String(manual.toggleKind || '')] || null;
+    var modeIntent = manual.creationMode === 'slides' ? 'create_slides' : 'create_pdf';
+    var pickedIntent = starterIntent || toggleIntent || modeIntent;
+    var pickedFormat = pickedIntent === 'create_slides' ? 'slides' : 'pdf';
     var intent = d.intent || 'chat';
-    if (intent === wanted) return { decision: d, forcedIntent: null };
-    // An explicit different request (edit/add/convert, or exam when a
-    // note/slide chip was picked) is the user changing their mind in
-    // words — decision keeps it. Opposite create format without an
-    // explicitFormat, and chat, are exactly what manual choice overrides.
-    var overridable = intent === 'chat' ||
-      (wanted !== 'exam' && (intent === 'create_pdf' || intent === 'create_slides')) ||
-      (wanted === 'exam' && (intent === 'create_pdf' || intent === 'create_slides'));
-    if (!overridable) return { decision: d, forcedIntent: null };
-    // Pure greeting / topicless chat stays chat (no stored choice may
-    // hijack a greeting). Fallback has no hasTopic signal, so a manual
-    // choice + typed text is taken as the topic the chip asked for.
-    if (intent === 'chat' && d.source === 'decision' && !d.hasTopic) {
-      return { decision: d, forcedIntent: null };
-    }
-    // A toggle merely restored after reload is a format preference, not
-    // a creation command: on decision fallback it must not turn an
-    // unclassified message (e.g. a greeting) into creation. With a
-    // working decision, generic topics still force via hasTopic above.
-    if (d.source === 'fallback' && /-restored$/.test(String(manualKind || ''))) {
-      return { decision: d, forcedIntent: null };
-    }
-    d.intent = wanted;
-    d.hasTopic = true;
-    d.manualOverride = true;
-    d.manualKind = String(manualKind);
-    if (wanted === 'create_pdf') {
-      d.needsSetup = true;
-      if (intent === 'chat') { d.needsClarify = false; d.clarifyQuestion = null; d.clarifyOptions = []; }
-    } else {
-      d.needsSetup = false;
-      if (intent === 'chat') { d.needsClarify = false; d.clarifyQuestion = null; d.clarifyOptions = []; }
-    }
-    if (wanted === 'exam' && !d.examScope) d.examScope = 'exam';
-    return { decision: d, forcedIntent: wanted };
-  };
+    var format = null, forced = null;
 
-  // ===== NEUTRAL RE-CHECK MERGE =====
-  // The manual-choice context can bias Decision 2 into reporting the
-  // picked format for a greeting, or swallowing an explicitly named
-  // opposite format. When a manual choice is present and the primary
-  // decision says creation, the app re-asks with neutral context
-  // (message alone). This pure merge applies that verdict: neutral
-  // chat (greeting/explain/question) and neutral explicit opposite
-  // format / different request win over the manual choice
-  // (manualYield); a neutral generic creation keeps the primary
-  // (manual format applies). No keyword heuristics anywhere.
-  window.paperlyMergeNeutralDecision = function (primary, neutral, manualKind) {
-    var p = Object.assign({}, primary || {});
-    if (!neutral || neutral.source !== 'decision' || p.continuesClarify) return p;
-    var wanted = _MANUAL_INTENT[String(manualKind || '')] || null;
-    var wantedFormat = wanted === 'create_slides' ? 'slides'
-      : wanted === 'create_pdf' ? 'pdf' : null;
-    if (neutral.intent === 'chat') {
-      return Object.assign({}, neutral, { manualYield: true });
+    if (d.explicitFormat === 'pdf' || d.explicitFormat === 'slides') {
+      // Named in the message: final, whatever is selected in the app.
+      format = d.explicitFormat;
+      intent = format === 'slides' ? 'create_slides' : 'create_pdf';
+    } else if (intent === 'exam' || intent === 'edit' || intent === 'add' ||
+               intent === 'convert_markdown') {
+      // Different request recognised from the message itself: keep it.
+    } else if (intent === 'create_pdf' || intent === 'create_slides') {
+      // Generic creation: exam starter forces exam; otherwise the
+      // starter/toggle/mode format applies; explain starter stays
+      // chat for a generic request (explicit format above still wins).
+      if (starterIntent === 'exam') { intent = 'exam'; forced = 'exam'; }
+      else if (starterIntent === 'chat') { intent = 'chat'; format = null; }
+      else { format = pickedFormat; intent = pickedIntent; }
+    } else { // chat: greeting/question/explain/negation
+      if (d.source === 'fallback' && (starterIntent || toggleIntent) &&
+          starterIntent !== 'chat' &&
+          !(toggleIntent && !starterIntent && /-restored$/.test(String(manual.toggleKind || '')))) {
+        // Decision unavailable + fresh pick: typed text is the topic.
+        intent = starterIntent || toggleIntent;
+        format = intent === 'create_slides' ? 'slides' : intent === 'create_pdf' ? 'pdf' : null;
+        forced = intent;
+        d.hasTopic = true;
+      }
+      // Working decision said chat: stays chat, pick or no pick.
     }
-    var primaryFormat = p.intent === 'create_slides' ? 'slides'
-      : p.intent === 'create_pdf' ? 'pdf' : null;
-    if (neutral.explicitFormat &&
-        ((wantedFormat && neutral.explicitFormat !== wantedFormat) ||
-         (primaryFormat && neutral.explicitFormat !== primaryFormat))) {
-      var d = Object.assign({}, neutral, { manualYield: true });
-      if (d.intent === 'create_pdf') d.needsSetup = true;
-      return d;
-    }
-    if (['exam', 'edit', 'add', 'convert_markdown'].indexOf(neutral.intent) >= 0 &&
-        neutral.intent !== wanted) {
-      return Object.assign({}, neutral, { manualYield: true });
-    }
-    // Neutral agrees it is creation (generic or same format): keep the
-    // primary decision so clarify/wizard/outline flags survive, but
-    // carry an explicit format the primary may have dropped.
-    if (neutral.explicitFormat && !p.explicitFormat) p.explicitFormat = neutral.explicitFormat;
-    return p;
-  };
-
-  // Neutral re-check gate (v121): EVERY primary creation decision is
-  // re-checked message-alone, not only when a starter/toggle tap is
-  // still pending. _manualKind is consumed by the first send and
-  // cleared by a new session, so gating on it left later sends with
-  // only the toggle-biased primary — an explicitly named opposite
-  // format was swallowed both directions live (v120 verification).
-  window.paperlyNeedsNeutralRecheck = function (decision) {
-    return !!(decision && decision.source === 'decision' &&
-      !decision.continuesClarify &&
-      ['create_pdf', 'create_slides', 'exam'].indexOf(decision.intent) >= 0);
-  };
-  // Effective manual kind for the merge: the pending pick if any,
-  // else the currently selected toggle format.
-  window.paperlyEffectiveManualKind = function (manualKind, manualMode) {
-    return manualKind || (manualMode === 'slides' ? 'toggle-slides' : 'toggle-pdf');
+    if (intent !== (decision && decision.intent)) d.manualOverride = true;
+    d.intent = intent;
+    d.needsSetup = intent === 'create_pdf';
+    if (intent === 'exam' && !d.examScope) d.examScope = 'exam';
+    if (forced) d.manualOverride = true;
+    return { decision: d, intent: intent, format: format, forcedIntent: forced };
   };
   // PDF fine-tune wizard: exactly once per fresh PDF creation request.
-  // hasTopic/needsSetup from the decision must not skip it (generic
-  // topic after reload generated directly, v120 live); clarify,
-  // exam, continuations and an already-shown wizard still skip.
+  // Clarify first (wizard on the answer turn), exam and outline
+  // continuation skip, an already-shown wizard in this chain skips.
+  // Stale outlines/setupDoneChain are cleared by the app on a fresh
+  // request before this gate is asked (v122).
   window.paperlyShouldShowPdfWizard = function (o) {
     o = o || {};
     return o.intent === 'create_pdf' && !o.examDecision &&

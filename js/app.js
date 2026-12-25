@@ -6553,18 +6553,14 @@ async function _sendChatPromptInner() {
     if (!promptText) promptText = APP_STATE.decisionOptions.length > 0 ? 'নির্বাচিত সেটিংস প্রয়োগ করো।' : '';
 
     // AI-DECISION ROUTING ONLY (2026-12-18): no keyword heuristics.
-    // gemini-decision-2 reads the message + context (toggle, pending
-    // clarify, existing content, attachments, manual action) and decides
-    // chat / create_pdf / create_slides / exam / edit / add /
-    // convert_markdown. Decision unavailable = safe chat fallback.
+    // gemini-decision-2 classifies the MESSAGE ALONE (v122): the format
+    // toggle / starter pick is never sent to it — that context biased
+    // it to the selected format and swallowed explicit opposite-format
+    // requests live (v119-v121). Toggle/starter format is applied
+    // below, after the decision, to generic creation only.
+    // Decision unavailable = safe chat fallback (fresh pick forces).
     // Legacy chat-mode state auto-clear: it must never block creation.
     APP_STATE.decisionOptions = (APP_STATE.decisionOptions || []).filter(c => c.id !== 'chat');
-    // A starter chip already picked the format: that pick, not the tab's
-    // current mode, is the manual mode for this send.
-    const _starterFormat = APP_STATE._starterKind === 'slides' || String(APP_STATE._manualToggleKind || '').startsWith('toggle-slides') ? 'slides'
-      : (APP_STATE._starterKind === 'note' || String(APP_STATE._starterKind || '').startsWith('exam') ||
-         String(APP_STATE._manualToggleKind || '').startsWith('toggle-pdf')) ? 'pdf' : null;
-    const _manualMode = _starterFormat || (APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf');
     if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
     APP_STATE.pendingClarify = _validatePendingClarify(APP_STATE.pendingClarify);
     if (!APP_STATE.pendingClarify) { try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {} }
@@ -6580,14 +6576,12 @@ async function _sendChatPromptInner() {
     let _decision = { intent: 'chat', explicitFormat: null, continuesClarify: false, hasTopic: false, examScope: null, needsClarify: false, clarifyQuestion: null, clarifyOptions: [], needsSetup: false, needsOutline: false, source: 'fallback' };
     if (typeof paperlyDecideIntent === 'function') {
       _decision = await paperlyDecideIntent(promptText, {
-        manualMode: _manualMode,
         pendingClarify: APP_STATE.pendingClarify
           ? { intent: APP_STATE.pendingClarify.intent, originalPrompt: APP_STATE.pendingClarify.originalPrompt, question: APP_STATE.pendingClarify.question }
           : null,
         pendingOutline: APP_STATE.pendingPDFOutline ? 'create_pdf'
           : APP_STATE.pendingExamOutline ? 'exam'
           : (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ? 'create_slides' : null,
-        manualAction: [_manualIntentOptions.map(c => c.id).join(', '), APP_STATE._starterKind ? 'starter:' + APP_STATE._starterKind : '', APP_STATE._manualToggleKind ? APP_STATE._manualToggleKind.replace('toggle-', 'toggle:').replace('-restored', ' (restored after reload)') : ''].filter(Boolean).join(', ') || null,
         hasMarkdown: _mdEntries.length > 0,
         attachments: Object.values(APP_STATE.attachedFiles || {}).filter(Boolean).map(f => String(f.name || f.kind || 'file')).slice(0, 6),
         recentUser: (APP_STATE.chatHistory || []).filter(m => m && m.role === 'user').slice(-3).map(m => String(m.content || '').slice(0, 200)),
@@ -6602,54 +6596,32 @@ async function _sendChatPromptInner() {
       APP_STATE._manualToggleKind = null;
       return;
     }
-    // MANUAL CHOICE IS FINAL (Tamim rule): a starter chip / explicit
-    // toggle tap overrides automatic routing — decision may still pick
-    // clarify/wizard/outline, but cannot change the format or send a
-    // topic back to chat. See paperlyResolveManualChoice (decision-model.js).
-    const _manualKind = APP_STATE._starterKind || APP_STATE._manualToggleKind || null;
-    // Neutral re-check: manual-choice context can bias Decision 2 into
-    // creation for a greeting, or swallow an explicitly named opposite
-    // format. Re-ask classifying the message alone; merge verdict wins
-    // for chat / explicit opposite / different request.
-    if (typeof paperlyNeedsNeutralRecheck === 'function' &&
-        paperlyNeedsNeutralRecheck(_decision) &&
-        typeof paperlyDecideIntent === 'function' &&
-        typeof paperlyMergeNeutralDecision === 'function') {
-      const _neutral = await paperlyDecideIntent(promptText, {
-        neutral: true, manualMode: _manualMode, manualAction: null,
-        pendingClarify: null, pendingOutline: null,
-        hasMarkdown: _mdEntries.length > 0,
-        attachments: Object.values(APP_STATE.attachedFiles || {}).filter(Boolean).map(f => String(f.name || f.kind || 'file')).slice(0, 6),
-        recentUser: [],
-        hasDocument: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'pdf'),
-        hasDeck: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'slides')
+    // FORMAT APPLICATION (v122): decision classified the message
+    // alone. Explicit format named in the message wins over toggle /
+    // starter / restored mode; generic creation takes the picked
+    // format; exam starter forces exam; chat stays chat.
+    if (typeof paperlyApplyFormatChoice === 'function') {
+      const _applied = paperlyApplyFormatChoice(_decision, {
+        starterKind: APP_STATE._starterKind,
+        toggleKind: APP_STATE._manualToggleKind,
+        creationMode: APP_STATE.creationMode
       });
-      if (_neutral.source === 'cancelled' || isCancellationRequested) {
-        APP_STATE._starterKind = null;
-        APP_STATE._manualToggleKind = null;
-        return;
-      }
-      _decision = paperlyMergeNeutralDecision(_decision, _neutral,
-        typeof paperlyEffectiveManualKind === 'function'
-          ? paperlyEffectiveManualKind(_manualKind, _manualMode) : _manualKind);
+      _decision = _applied.decision;
+      if (_applied.format) paperlySwitchCreationMode(_applied.format);
     }
-    if (_manualKind && typeof paperlyResolveManualChoice === 'function') {
-      const _resolved = paperlyResolveManualChoice(_decision, _manualKind);
-      _decision = _resolved.decision;
-      if (_resolved.forcedIntent) {
-        // Fresh manual creation: stale clarify/outline state from an
-        // earlier request must not hijack this one.
-        if (!_decision.continuesClarify) {
-          APP_STATE.pendingClarify = null;
-          try { localStorage.removeItem('paperly_pending_clarify'); } catch (_) {}
-          APP_STATE.pendingPDFOutline = null;
-          APP_STATE.pendingExamOutline = null;
-          APP_STATE.pendingOutline = null;
-          if (typeof _setPendingSlideOutline === 'function') { try { _setPendingSlideOutline(null); } catch (_) {} }
-        }
-        if (_resolved.forcedIntent === 'create_slides') paperlySwitchCreationMode('slides');
-        if (_resolved.forcedIntent === 'create_pdf') paperlySwitchCreationMode('pdf');
-      }
+    // Fresh creation request (not clarify/outline continuation):
+    // stale pending outlines from earlier tests/requests must not
+    // hijack it or skip the PDF wizard (generic topic generated
+    // directly, v121 live). Reset the wizard chain here too, so a
+    // clarify-first request still gets its wizard on the answer turn.
+    if (_decision.source === 'decision' && !_decision.continuesClarify &&
+        !_decision.continuesOutline &&
+        ['create_pdf', 'create_slides', 'exam'].includes(_decision.intent)) {
+      APP_STATE.pendingPDFOutline = null;
+      APP_STATE.pendingExamOutline = null;
+      APP_STATE.pendingOutline = null;
+      if (typeof _setPendingSlideOutline === 'function') { try { _setPendingSlideOutline(null); } catch (_) {} }
+      APP_STATE._pdfSetupDoneChain = false;
     }
     APP_STATE._lastDecision = _decision;
     APP_STATE._starterKind = null;
@@ -6688,25 +6660,13 @@ async function _sendChatPromptInner() {
     const _pendingIntent = _continuesClarify ? APP_STATE.pendingClarify.intent : null;
     APP_STATE.decisionOptions = (APP_STATE.decisionOptions || []).filter(c => c.category !== 'intent');
     let _autoIntent = _pendingIntent || _decision.intent || 'chat';
-    // MANUAL TOGGLE IS FINAL: routing never overrides the selected format.
-    // Only the user explicitly naming the other format (decision reports
-    // explicitFormat) may flip it.
-    if (!_continuesClarify && _decision.explicitFormat === 'slides' && _autoIntent === 'create_pdf') _autoIntent = 'create_slides';
-    if (!_continuesClarify && _decision.explicitFormat === 'pdf' && _autoIntent === 'create_slides') _autoIntent = 'create_pdf';
-    // MANUAL CHOICE IS FINAL: a chip/toggle pick can never be flipped back
-    // by the tab's previous mode (2026-12-20: স্লাইড chip in a PDF session
-    // silently became a PDF here). Only explicitly naming the other
-    // format in the message itself overrides the pick.
-    const _manualFormatFinal = (_starterFormat && !_continuesClarify &&
-      !(_decision.explicitFormat && _decision.explicitFormat !== _starterFormat)) ? _starterFormat : null;
-    if (_manualFormatFinal && (_autoIntent === 'create_pdf' || _autoIntent === 'create_slides')) {
-      _autoIntent = _manualFormatFinal === 'slides' ? 'create_slides' : 'create_pdf';
-    }
-    if (!_manualFormatFinal && _autoIntent === 'create_slides' && _manualMode === 'pdf' && _decision.explicitFormat !== 'slides') _autoIntent = 'create_pdf';
-    if (!_manualFormatFinal && _autoIntent === 'create_pdf' && _manualMode === 'slides' && _decision.explicitFormat !== 'pdf' && _autoIntent !== 'exam') _autoIntent = 'create_slides';
-    if (_autoIntent === 'create_slides' && (_decision.explicitFormat === 'slides' || _manualFormatFinal === 'slides')) paperlySwitchCreationMode('slides');
-    if (_autoIntent === 'create_pdf' && (_decision.explicitFormat === 'pdf' || _manualFormatFinal === 'pdf')) paperlySwitchCreationMode('pdf');
-    if (_pendingIntent === 'create_slides') paperlySwitchCreationMode('slides');
+    // Intent is final here: explicit format already won in
+    // paperlyApplyFormatChoice, generic creation already took the
+    // picked format. No toggle/mode flip may override it (v122 —
+    // those flips were the explicit-format bug). Only sync the
+    // creation mode to the decided format.
+    if (_autoIntent === 'create_slides') paperlySwitchCreationMode('slides');
+    if (_autoIntent === 'create_pdf' && !_decision.examDecision) paperlySwitchCreationMode('pdf');
     const _slideOption = _manualIntentOptions.find(c => c.id === 'edit_slide' || c.id === 'custom_background');
     const _useSlideOption = !!(_slideOption && ['edit', 'add'].includes(_autoIntent));
     const _cmdId = _useSlideOption ? _slideOption.id
@@ -6807,13 +6767,16 @@ async function _sendChatPromptInner() {
     // clarify first if decision asked, then wizard, then outline/creation.
     // Decision needsSetup=false can no longer skip it (Tamim: normal flow
     // must always show clarify/wizard/outline step before creating).
-    const _setupAfterClarify = !!(APP_STATE.pendingClarify && !APP_STATE.pendingClarify.pdfSetupDone);
-    const _isSetupContinuation = !!(APP_STATE.pendingPDFOutline ||
-      APP_STATE.pendingExamOutline ||
-      (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ||
-      (typeof _isTypedOutlineApproval === 'function' && _isTypedOutlineApproval(promptText) &&
-        (APP_STATE.pendingPDFOutline || APP_STATE.pendingExamOutline)));
-    if (!_continuesClarify && (_decision.source === 'decision' || _decision.manualOverride)) APP_STATE._pdfSetupDoneChain = false;
+    // Continuation = outline approval/revision only. A stale outline
+    // left by an earlier request was already cleared above on a fresh
+    // decision, so it can no longer skip the wizard; on decision
+    // fallback a pending outline is kept (typed approval safety) and
+    // still counts as continuation. Clarify answer turn is NOT a
+    // continuation here: clarify first, then wizard exactly once.
+    const _isSetupContinuation = !!_decision.continuesOutline ||
+      (_decision.source === 'fallback' && !!(APP_STATE.pendingPDFOutline ||
+        APP_STATE.pendingExamOutline ||
+        (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline())));
     const _setupHasFiles = !!(APP_STATE.attachedFiles && Object.keys(APP_STATE.attachedFiles).length > 0);
     if (intentPayload && typeof paperlyShouldShowPdfWizard === 'function' &&
         paperlyShouldShowPdfWizard({ intent: intentPayload.intent,
