@@ -6611,8 +6611,8 @@ async function _sendChatPromptInner() {
     // creation for a greeting, or swallow an explicitly named opposite
     // format. Re-ask classifying the message alone; merge verdict wins
     // for chat / explicit opposite / different request.
-    if (_manualKind && _decision.source === 'decision' && !_decision.continuesClarify &&
-        ['create_pdf', 'create_slides', 'exam'].includes(_decision.intent) &&
+    if (typeof paperlyNeedsNeutralRecheck === 'function' &&
+        paperlyNeedsNeutralRecheck(_decision) &&
         typeof paperlyDecideIntent === 'function' &&
         typeof paperlyMergeNeutralDecision === 'function') {
       const _neutral = await paperlyDecideIntent(promptText, {
@@ -6629,7 +6629,9 @@ async function _sendChatPromptInner() {
         APP_STATE._manualToggleKind = null;
         return;
       }
-      _decision = paperlyMergeNeutralDecision(_decision, _neutral, _manualKind);
+      _decision = paperlyMergeNeutralDecision(_decision, _neutral,
+        typeof paperlyEffectiveManualKind === 'function'
+          ? paperlyEffectiveManualKind(_manualKind, _manualMode) : _manualKind);
     }
     if (_manualKind && typeof paperlyResolveManualChoice === 'function') {
       const _resolved = paperlyResolveManualChoice(_decision, _manualKind);
@@ -6732,7 +6734,7 @@ async function _sendChatPromptInner() {
       }
       intentPayload.decision = _decision;
       intentPayload.needsClarify = !!_decision.needsClarify;
-      intentPayload.needsSetup = !!_decision.needsSetup;
+      intentPayload.needsSetup = _autoIntent === 'create_pdf' ? true : !!_decision.needsSetup;
       intentPayload.needsOutline = !!_decision.needsOutline ||
         !!(APP_STATE.pendingClarify && APP_STATE.pendingClarify.decisionNeedsOutline);
       if (intentPayload.examDecision) intentPayload.intent = 'create_pdf';
@@ -6813,8 +6815,12 @@ async function _sendChatPromptInner() {
         (APP_STATE.pendingPDFOutline || APP_STATE.pendingExamOutline)));
     if (!_continuesClarify && (_decision.source === 'decision' || _decision.manualOverride)) APP_STATE._pdfSetupDoneChain = false;
     const _setupHasFiles = !!(APP_STATE.attachedFiles && Object.keys(APP_STATE.attachedFiles).length > 0);
-    if (intentPayload && intentPayload.intent === 'create_pdf' && !_isSetupContinuation && !intentPayload.examDecision && !_decision.needsClarify && (_decision.hasTopic || _setupAfterClarify || _setupHasFiles) &&
-        !APP_STATE._pdfSetupDoneChain &&
+    if (intentPayload && typeof paperlyShouldShowPdfWizard === 'function' &&
+        paperlyShouldShowPdfWizard({ intent: intentPayload.intent,
+          examDecision: intentPayload.examDecision,
+          needsClarify: _decision.needsClarify,
+          isContinuation: _isSetupContinuation,
+          setupDoneChain: APP_STATE._pdfSetupDoneChain }) &&
         typeof paperlyPdfSetup === 'function') {
       const _setup = await paperlyPdfSetup(
         (APP_STATE.pendingClarify && APP_STATE.pendingClarify.originalPrompt) || promptText);

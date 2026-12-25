@@ -184,8 +184,8 @@
     if (!cfg) return _fallback(decisionUnavailableReason());
     if (typeof callAIAPIRaw !== 'function' || !String(text || '').trim()) return _fallback('unavailable');
     var ctxLines = [
-      'Manual format toggle selected in the app: ' + (context.manualMode === 'slides' ? 'SLIDE' : 'PDF') +
-        ' (the toggle is FINAL for format: a generic make-request uses the toggle format; only if the user explicitly names the other format in this message may explicitFormat report it).',
+      'Format toggle currently selected in the app: ' + (context.manualMode === 'slides' ? 'SLIDE' : 'PDF') +
+        ' (classify THIS MESSAGE first: a format explicitly named in the message ALWAYS wins over the toggle — report that intent AND explicitFormat. The toggle only decides the format of a generic make-request that names no format).',
       'Existing document in editor: ' + (context.hasDocument ? 'yes' : 'no') +
         '. Existing slide deck: ' + (context.hasDeck ? 'yes' : 'no') + '.',
       'Attached Markdown (.md) file: ' + (context.hasMarkdown ? 'yes' : 'no') + '.',
@@ -402,7 +402,11 @@
     if (neutral.intent === 'chat') {
       return Object.assign({}, neutral, { manualYield: true });
     }
-    if (neutral.explicitFormat && wantedFormat && neutral.explicitFormat !== wantedFormat) {
+    var primaryFormat = p.intent === 'create_slides' ? 'slides'
+      : p.intent === 'create_pdf' ? 'pdf' : null;
+    if (neutral.explicitFormat &&
+        ((wantedFormat && neutral.explicitFormat !== wantedFormat) ||
+         (primaryFormat && neutral.explicitFormat !== primaryFormat))) {
       var d = Object.assign({}, neutral, { manualYield: true });
       if (d.intent === 'create_pdf') d.needsSetup = true;
       return d;
@@ -416,6 +420,32 @@
     // carry an explicit format the primary may have dropped.
     if (neutral.explicitFormat && !p.explicitFormat) p.explicitFormat = neutral.explicitFormat;
     return p;
+  };
+
+  // Neutral re-check gate (v121): EVERY primary creation decision is
+  // re-checked message-alone, not only when a starter/toggle tap is
+  // still pending. _manualKind is consumed by the first send and
+  // cleared by a new session, so gating on it left later sends with
+  // only the toggle-biased primary — an explicitly named opposite
+  // format was swallowed both directions live (v120 verification).
+  window.paperlyNeedsNeutralRecheck = function (decision) {
+    return !!(decision && decision.source === 'decision' &&
+      !decision.continuesClarify &&
+      ['create_pdf', 'create_slides', 'exam'].indexOf(decision.intent) >= 0);
+  };
+  // Effective manual kind for the merge: the pending pick if any,
+  // else the currently selected toggle format.
+  window.paperlyEffectiveManualKind = function (manualKind, manualMode) {
+    return manualKind || (manualMode === 'slides' ? 'toggle-slides' : 'toggle-pdf');
+  };
+  // PDF fine-tune wizard: exactly once per fresh PDF creation request.
+  // hasTopic/needsSetup from the decision must not skip it (generic
+  // topic after reload generated directly, v120 live); clarify,
+  // exam, continuations and an already-shown wizard still skip.
+  window.paperlyShouldShowPdfWizard = function (o) {
+    o = o || {};
+    return o.intent === 'create_pdf' && !o.examDecision &&
+      !o.needsClarify && !o.isContinuation && !o.setupDoneChain;
   };
 
   // Honest Bangla explanation for "creation did not start" chat replies.
