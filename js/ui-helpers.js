@@ -2154,7 +2154,8 @@ window.paperlySetMode = function (mode) {
   window.paperlySyncModeToggle();
 };
 window.paperlySyncModeToggle = function () {
-  var mode = (window.APP_STATE && APP_STATE.creationMode === 'slides') ? 'slides' : 'pdf';
+  var mode = (typeof paperlyEffectiveMode === 'function') ? paperlyEffectiveMode()
+    : ((window.APP_STATE && APP_STATE.creationMode === 'slides') ? 'slides' : 'pdf');
   document.querySelectorAll('#paperly-mode-toggle [data-mode]').forEach(function (b) {
     var on = b.dataset.mode === mode;
     b.style.background = on ? 'var(--brand,#1d4ed8)' : 'transparent';
@@ -2239,7 +2240,9 @@ window.paperlySyncModeToggle = function () {
     var made = hasFile();
     var deck = hasDeck();
     var key = hasKey();
-    var slidesMode = deck || (window.APP_STATE && APP_STATE.creationMode === 'slides');
+    var slidesMode = (typeof paperlyEffectiveMode === 'function')
+      ? paperlyEffectiveMode() === 'slides'
+      : (deck || (window.APP_STATE && APP_STATE.creationMode === 'slides'));
     var av0 = document.getElementById('paperly-avatar-btn');
     var mono = document.body.classList.contains('photocopy-mode');
     var creationMode = (window.APP_STATE && APP_STATE.creationMode) || '';

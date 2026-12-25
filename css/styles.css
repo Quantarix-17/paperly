@@ -9525,3 +9525,19 @@ body.paste-chip-modal-open { overflow: hidden; }
     box-shadow:0 12px 0 var(--surface-strong), 0 16px 14px -14px rgba(0,0,0,.35);
   }
 }
+
+/* ===== Pill clipping (2026-12-21 live check) =====
+   Clarify/starter pills could still clip: starter chips were nowrap with
+   max-width:100% (long label cut on narrow screens) and clarify pills
+   could shrink below their text. Pills now wrap their text instead of
+   clipping it, on mobile and desktop. */
+.chat-suggestion-chip{
+  white-space:normal; overflow-wrap:anywhere; text-align:center;
+  flex:0 1 auto; min-width:0; max-width:100%; box-sizing:border-box;
+}
+.clarify-option-btn{
+  flex:0 1 auto; min-width:0; max-width:100%; box-sizing:border-box;
+  white-space:normal; overflow-wrap:anywhere;
+}
+#paperly-mode-toggle{ flex:0 0 auto; }
+#paperly-mode-toggle button{ white-space:nowrap; flex:0 0 auto; }

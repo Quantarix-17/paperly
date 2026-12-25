@@ -504,7 +504,9 @@ function updateCreationModeLockUI() {
   } else {
     select.disabled = false;
     select.title = "'New document' দিয়ে কী তৈরি হবে তা বেছে নাও";
-    if (APP_STATE) APP_STATE.creationMode = loadStoredCreationMode();
+    // Keep the in-session manual choice: overwriting it from storage here
+    // undid a just-tapped header toggle when the blank tab loaded.
+    if (APP_STATE && APP_STATE.creationMode !== 'slides' && APP_STATE.creationMode !== 'pdf') APP_STATE.creationMode = loadStoredCreationMode();
   }
   applyCreationModeVisibility();
   if (typeof paperlySyncModeIndicators === 'function') paperlySyncModeIndicators();
@@ -568,6 +570,7 @@ function paperlySwitchCreationMode(mode, opts) {
     if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
     setCreationMode(mode);
     paperlySyncModeIndicators();
+    setTimeout(paperlySyncModeIndicators, 60);
     if (!(opts && opts.silent) && typeof displayToastNotification === 'function') {
       displayToastNotification(mode === 'slides'
         ? 'আগের PDF-টা আগের tab-এই আছে — স্লাইডের জন্য নতুন tab খুললাম'
@@ -1463,8 +1466,10 @@ function _sliceAttachmentForSection(originalText, titles, startIndex, span, tota
 
 async function callAIAPI(messages, opts = {}) {
   const { modelConfig, modelsUsedSet } = opts;
-  const startCfg = modelConfig || getActiveAIModel();
-  if (!startCfg) {
+  const startCfg = (typeof resolveUsableAIModel === 'function')
+    ? resolveUsableAIModel(modelConfig || getActiveAIModel())
+    : (modelConfig || getActiveAIModel());
+  if (!startCfg || !String(startCfg.apiKey || '').trim()) {
     const err = new Error('আগে API key বসাও: সেটিংস → API key → key বসিয়ে Save করো।');
     err.noModelConfigured = true;
     throw err;
@@ -1561,8 +1566,10 @@ function _fastReasoningParams(cfg) {
 }
 
 async function callAIAPIRaw(messages, { forceJson = true, maxTokens, modelConfig, modelsUsedSet, bypassThinkingCooldown = false, temperature, fast = false } = {}) {
-  const cfg = modelConfig || getActiveAIModel();
-  if (!cfg) {
+  const cfg = (typeof resolveUsableAIModel === 'function')
+    ? resolveUsableAIModel(modelConfig || getActiveAIModel())
+    : (modelConfig || getActiveAIModel());
+  if (!cfg || !String(cfg.apiKey || '').trim()) {
     const err = new Error('এখনো কোনো AI model যোগ করা হয়নি। আগে API key বসাও: সেটিংস → API key → key বসিয়ে Save করো।');
     err.noModelConfigured = true;
     throw err;

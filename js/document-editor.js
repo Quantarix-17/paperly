@@ -5471,7 +5471,7 @@ async function removeCurrentPage() {
   if (!docContainer) { toast('পেজ সরানো গেল না — লেখার জায়গাটা এখনো তৈরি হয়নি।'); return; }
   const pages = Array.from(_getPages());
   if (pages.length === 0) { toast('সরানোর মতো কোনো পেজ নেই।'); return; }
-  if (pages.length <= 1) { toast('একমাত্র পেজটা সরানো যাবে না।'); return; }
+  if (pages.length <= 1) { toast('একমাত্র পেজটা সরানো যাবে না — আরেকটা পেজ যোগ করলে তবেই একটা সরানো যাবে।'); return; }
   const currentPage = getSelectedPage();
   if (!currentPage || !docContainer.contains(currentPage)) {
     toast('সরানোর জন্য আগে পেজটায় চাপ দিয়ে বেছে নাও।');
@@ -5481,10 +5481,13 @@ async function removeCurrentPage() {
   // auto-dismissed/invisible in some browsers, which made this button
   // look completely dead (no removal, no toast, no confirmation).
   const pageNo = getPageIndex(currentPage) + 1;
-  const ok = typeof window.paperlyConfirmDialog === 'function'
-    ? await window.paperlyConfirmDialog(`${pageNo} নম্বর পেজটা সরাবে?`, 'সরানোর পর Ctrl+Z চেপে ফিরিয়ে আনতে পারবে।', 'পেজ সরাও')
-    : confirm(`${pageNo} নম্বর পেজটা সরাবে? Ctrl+Z চেপে ফিরিয়ে আনতে পারবে।`);
-  if (!ok) return;
+  let ok = false;
+  try {
+    ok = typeof window.paperlyConfirmDialog === 'function'
+      ? await window.paperlyConfirmDialog(`${pageNo} নম্বর পেজটা সরাবে?`, 'সরানোর পর Ctrl+Z চেপে ফিরিয়ে আনতে পারবে।', 'পেজ সরাও')
+      : confirm(`${pageNo} নম্বর পেজটা সরাবে? Ctrl+Z চেপে ফিরিয়ে আনতে পারবে।`);
+  } catch (_) { toast('পেজ সরানোর জানালাটা খুললো না — আবার চেষ্টা করো।'); return; }
+  if (!ok) { toast('পেজ সরানো বাতিল হলো।'); return; }
   // The page may have been rebuilt while the dialog was open.
   if (!docContainer.contains(currentPage) || Array.from(_getPages()).length <= 1) {
     toast('পেজটা আর সরানো গেল না — আবার চেষ্টা করো।');

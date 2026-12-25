@@ -58,11 +58,32 @@ function getActiveAIModel() {
   return AI_MODELS_STATE.models.find(m => m.id === AI_MODELS_STATE.activeModelId) || null;
 }
 
-function findGeminiModelConfig() {
-  const active = getActiveAIModel();
-  if (active && resolveAIModelApiType(active) === 'gemini') return active;
+// A model entry without a key must never shadow an entry that has one:
+// slide generation reset its locked config and then hit a keyless active
+// entry, reporting "missing API key" while PDF generation (locked to the
+// keyed decision model) worked in the same session. Resolve to a usable
+// entry: the given/active one when it has a key, else a same-type keyed
+// entry, else any keyed entry. Null only when no key exists anywhere.
+function resolveUsableAIModel(cfg) {
   const list = AI_MODELS_STATE.models || [];
-  return list.find(m => resolveAIModelApiType(m) === 'gemini') || null;
+  const hasKey = m => !!(m && String(m.apiKey || '').trim());
+  if (hasKey(cfg)) return cfg;
+  const type = cfg ? resolveAIModelApiType(cfg) : '';
+  return list.find(m => hasKey(m) && type && resolveAIModelApiType(m) === type)
+      || list.find(hasKey) || cfg || null;
+}
+window.resolveUsableAIModel = resolveUsableAIModel;
+
+function findGeminiModelConfig() {
+  const list = AI_MODELS_STATE.models || [];
+  const hasKey = m => !!(m && String(m.apiKey || '').trim());
+  const active = getActiveAIModel();
+  if (active && resolveAIModelApiType(active) === 'gemini' && hasKey(active)) return active;
+  // A keyless Gemini entry (e.g. a duplicate card) must never shadow a
+  // keyed one — Decision 2 reported "no Gemini API key" while chat on
+  // the keyed entry worked in the same session.
+  return list.find(m => resolveAIModelApiType(m) === 'gemini' && hasKey(m))
+      || list.find(m => resolveAIModelApiType(m) === 'gemini') || null;
 }
 
 function generateModelId() {
@@ -1575,6 +1596,11 @@ function aiModelDisplayName(m) {
   return (m && m.name) || paperlyPrettyModelName(m && m.modelId);
 }
 function _aiModelGroupKey(m) {
+  // Remote-controlled Gemini entries: the running model is the identity.
+  // Their saved URLs/keys/options differ per old entry, which kept the
+  // duplicate cards visible after the first dedupe pass. Display-only
+  // grouping; state entries are untouched and remove mode lists all.
+  if (m && m._remoteControlled) return 'remote\n' + (m.apiType || 'gemini') + '\n' + (m.modelId || '');
   return [
     m.apiType || '', String(m.apiUrl || '').trim().replace(/\/+$/, ''),
     m.apiKey || '', m.modelId || '', m.authType || 'auto',
@@ -1595,7 +1621,9 @@ function aiModelDisplayGroups(models, activeModelId) {
     let g = byKey.get(key);
     if (!g) { g = { rep: m, members: [] }; byKey.set(key, g); groups.push(g); }
     g.members.push(m);
+    // Representative: active entry, else one that actually has a key.
     if (m.id === activeModelId) g.rep = m;
+    else if (g.rep.id !== activeModelId && !String(g.rep.apiKey || '').trim() && String(m.apiKey || '').trim()) g.rep = m;
   });
   return groups;
 }
