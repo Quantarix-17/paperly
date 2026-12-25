@@ -38,6 +38,23 @@ function displayToastNotification(msg) {
     };
   };
   window.paperlyEscDepth = function () { return stack.length; };
+  // One floating panel at a time: opening theme/+/⋮/export closes the
+  // others instead of stacking them (background panel used to stay
+  // visible under the new one, and Esc then closed the wrong layer).
+  window.paperlyClosePanels = function (exceptId) {
+    ['paperly-theme-picker', 'paperly-plus-menu'].forEach(function (id) {
+      if (id === exceptId) return;
+      var el = document.getElementById(id);
+      if (!el) return;
+      if (el._closePanel) el._closePanel();
+      else { if (el._popEsc) el._popEsc(); el.remove(); }
+    });
+    if (exceptId !== 'export-menu-panel' && typeof window.closeExportMenu === 'function') {
+      var ex = document.getElementById('export-menu-panel');
+      if (ex && ex.classList.contains('open')) window.closeExportMenu();
+    }
+    if (exceptId !== 'topbar-actions' && typeof closeTopbarMenu === 'function') closeTopbarMenu();
+  };
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || !stack.length) return;
     e.preventDefault();
@@ -929,8 +946,10 @@ function updateModeButtonText() {
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8l8 8M16 8l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' :
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/><path d="M8.5 14.5c2 1.8 5 1.8 7 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   }
-  // Shows the mode a click will switch TO (not the current one).
-  if (label) label.textContent = isMono ? 'রঙিন' : 'সাদা-কালো';
+  // Label shows the CURRENT state (সাদা-কালো: চালু/বন্ধ); the title
+  // says what a tap does. (Old label showed the target mode, so
+  // "সাদা-কালো" could mean either state or action.)
+  if (label) label.textContent = isMono ? 'সাদা-কালো: চালু' : 'সাদা-কালো: বন্ধ';
   btn.setAttribute('aria-pressed', isMono ? 'true' : 'false');
   btn.title = isMono ? 'রঙিন mode-এ যাও' : 'সাদা-কালো mode-এ যাও';
 }
@@ -1049,12 +1068,18 @@ function initializeSidebarResize(event) {
 
 // ===== MOBILE / DESKTOP TOPBAR MORE MENU =====
 let __topbarMenuOpen = false;
+let __topbarMenuPopEsc = null;
 
 function setTopbarMenuOpen(open) {
   const menu = document.getElementById('topbar-actions');
   const btn = document.getElementById('topbar-more-btn');
   if (!menu || !btn) return;
+  if (open && !__topbarMenuOpen && window.paperlyClosePanels) window.paperlyClosePanels('topbar-actions');
   __topbarMenuOpen = !!open;
+  if (__topbarMenuOpen && window.paperlyPushEsc && !__topbarMenuPopEsc) {
+    __topbarMenuPopEsc = window.paperlyPushEsc(function () { setTopbarMenuOpen(false); });
+  }
+  if (!__topbarMenuOpen && __topbarMenuPopEsc) { __topbarMenuPopEsc(); __topbarMenuPopEsc = null; }
   menu.classList.toggle('open', __topbarMenuOpen);
   btn.classList.toggle('active', __topbarMenuOpen);
   btn.setAttribute('aria-expanded', __topbarMenuOpen ? 'true' : 'false');
@@ -1628,8 +1653,9 @@ window.paperlyUndoToast = function (msg, undoFn) {
 
 
 // ===== Editor ribbon: desktop shows the full ribbon; mobile compact
-// (Bold/Italic/List up front, rest behind আরো). Labels are Bangla;
-// English mode translates them via js/i18n.js (#editor-toolbar root). =====
+// (Bold/Italic/List up front, rest behind More). Ribbon labels are
+// English in BOTH UI languages (markup in index.html; js/i18n.js also
+// force-translates #editor-toolbar / #slide-edit-toolbar in Bangla UI). =====
 (function () {
   function isMobile() { return window.matchMedia('(max-width: 760px)').matches; }
   function init() {
@@ -1651,11 +1677,11 @@ window.paperlyUndoToast = function (msg, undoFn) {
     bar.querySelectorAll('[data-paperly-advanced]').forEach(function (g) { g.style.display = 'none'; });
     btn = document.createElement('button');
     btn.id = 'paperly-toolbar-more';
-    btn.type = 'button'; btn.className = 'tool-btn'; btn.textContent = 'আরো ▾';
+    btn.type = 'button'; btn.className = 'tool-btn'; btn.textContent = 'More ▾';
     btn.onclick = function () {
       var show = btn.dataset.open !== '1';
       btn.dataset.open = show ? '1' : '';
-      btn.textContent = show ? 'কম ▴' : 'আরো ▾';
+      btn.textContent = show ? 'Less ▴' : 'More ▾';
       bar.querySelectorAll('[data-paperly-advanced]').forEach(function (g) {
         g.style.display = show ? '' : 'none';
       });
@@ -1763,7 +1789,8 @@ window.paperlyQuickCopy = function (id) {
 // ===== PDF setup wizard: fine-tune + format, step by step, remembered =====
 // promptText দিলে: topic + আনুমানিক পৃষ্ঠা title-এ দেখায়, আর prompt-এর
 // শব্দ (সংক্ষেপে/বিস্তারিত/English/বাংলা) থেকে আগেই বেছে রাখে।
-// Option-এ চাপ দিলেই পরের ধাপে যায়; 'আগের পছন্দেই বানাও' এক চাপে শেষ।
+// Length option-এ চাপ দিলে পরের ধাপে যায়; language option শুধু select
+// করে, শুরু করো চাপলেই তৈরি শুরু। 'আগের পছন্দেই বানাও' এক চাপে শেষ।
 window.paperlyPdfSetup = function (promptText) {
   if (window.__paperlyPdfSetupPromise) return window.__paperlyPdfSetupPromise;
   var promise = new Promise(function (resolve) {
@@ -1773,7 +1800,12 @@ window.paperlyPdfSetup = function (promptText) {
     try { var raw = localStorage.getItem(KEY); if (raw) { saved = JSON.parse(raw || '{}'); hasSaved = !!(saved.length || saved.language); } } catch (e) {}
     var choice = {
       length: saved.length || 'normal',
-      language: saved.language || 'default',
+      // Language is NOT preselected from the saved preference: an
+      // English pick once must not silently become the default for a
+      // later Bangla topic. Saved language applies only via the
+      // explicit 'আগের পছন্দেই বানাও' button. Preselect below comes
+      // from the prompt itself.
+      language: 'default',
       visual: (typeof getActivePDFVisualFormat==='function'&&getActivePDFVisualFormat())||saved.visual||'default'
     };
     var prompt = String(promptText || '');
@@ -1787,6 +1819,14 @@ window.paperlyPdfSetup = function (promptText) {
     if (/english\s*\+\s*বাংলা|ইংরেজি.*বাংলা ব্যাখ্যা|english.*bengali explain/.test(low)) choice.language = 'english_bengali_explain';
     else if (/ইংরেজিতে|ইংরেজি ভাষায়|in\s+english|english\s+(language|medium|version)|write\s+in\s+english/.test(low)) choice.language = 'english';
     else if (/বাংলায়\s*(লেখো|বানাও|দাও|হবে)|বাংলা ভাষায়|in\s+(bengali|bangla)|bengali\s+(language|medium|version)/.test(low)) choice.language = 'bengali';
+    else {
+      // No explicit language instruction: preselect from the prompt's
+      // own script (Bangla topic -> বাংলা, English topic -> English).
+      var bnChars = (prompt.match(/[\u0980-\u09FF]/g) || []).length;
+      var enChars = (prompt.match(/[A-Za-z]/g) || []).length;
+      if (bnChars > 0 && bnChars >= enChars) choice.language = 'bengali';
+      else if (enChars > 0 && bnChars === 0) choice.language = 'english';
+    }
     var topic = prompt.replace(/\s+/g, ' ').trim();
     if (topic.length > 64) topic = topic.slice(0, 63).trim() + '…';
     function approxPages() {
@@ -1813,9 +1853,11 @@ window.paperlyPdfSetup = function (promptText) {
     var popEsc = null;
     function cleanup() { if (popEsc) { popEsc(); popEsc = null; } wrap.remove(); }
     function finish(saveAll) {
-      // Persist ONLY what the user actually tapped (or explicitly chose
-      // via 'আগের পছন্দেই বানাও'); prompt-derived preselects and untouched
-      // defaults never become the saved preference.
+      // Persist ONLY what the user explicitly confirmed: length when
+      // tapped, language only when tapped AND confirmed with শুরু করো
+      // (finish is never called from a language-option click), or via
+      // 'আগের পছন্দেই বানাও' (saveAll). Prompt-derived preselects and
+      // mere option clicks never become the saved preference.
       try {
         var toSave = Object.assign({}, saved);
         if (saveAll) { toSave.length = choice.length; toSave.language = choice.language; }
@@ -1844,13 +1886,13 @@ window.paperlyPdfSetup = function (promptText) {
         '<div style="background:var(--glass-bg-strong,#fff);color:var(--text-primary,#111);border-radius:18px;padding:18px;max-width:400px;width:100%;max-height:92dvh;overflow-y:auto;box-sizing:border-box;box-shadow:0 20px 60px rgba(0,0,0,.3)">' +
         (topic ? '<div style="font-weight:700;font-size:.98rem;line-height:1.45">' + esc(topic) + '</div>' +
           '<div style="font-size:.82rem;opacity:.65;margin:2px 0 8px">' + approxPages() + '</div>' : '') +
-        (i === 0
+        (i === 0 && hasSaved
           ? '<button type="button" class="topbar-btn btn-primary" id="pps-saved" style="width:100%;margin-bottom:12px">আগের পছন্দেই বানাও</button>' : '') +
         '<div style="font-size:.82rem;opacity:.65">ধাপ ' + (i + 1) + ' / ' + steps.length + '</div>' +
         '<div style="font-weight:800;font-size:1.18rem;margin:6px 0 10px">' + st.title + '</div>' + opts +
         '<div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px;flex-wrap:wrap">' +
         '<button type="button" class="topbar-btn" id="pps-skip">বাদ দিয়ে শুরু করো</button>' +
-        '<span>' + (i > 0 ? '<button type="button" class="topbar-btn" id="pps-prev">← আগের</button> ' : '') +
+        '<span>' + (i > 0 ? '<button type="button" class="topbar-btn" id="pps-prev">← পেছনে</button> ' : '') +
         '<button type="button" class="topbar-btn btn-primary" id="pps-next">' +
         (i === steps.length - 1 ? 'শুরু করো' : 'পরের ধাপ →') + '</button></span></div></div>';
       wrap.querySelectorAll('[data-v]').forEach(function (b) {
@@ -1858,12 +1900,21 @@ window.paperlyPdfSetup = function (promptText) {
         b.onclick = function () {
           choice[st.key] = b.dataset.v;
           tapped[st.key] = true;
-          // চাপ দিলেই এগিয়ে যাও — আলাদা করে 'পরের ধাপ' চাপতে হবে না।
-          if (i === steps.length - 1) finish(); else { i++; render(); }
+          if (i === steps.length - 1) {
+            // Language step: click SELECTS only — generation starts
+            // only on শুরু করো, and পেছনে still goes back. (A language
+            // click used to auto-start creation immediately.)
+            render();
+          } else { i++; render(); }
         };
       });
       var savedBtn = wrap.querySelector('#pps-saved');
-      if (savedBtn) savedBtn.onclick = function () { finish(true); };
+      if (savedBtn) savedBtn.onclick = function () {
+        // The ONLY path that applies the saved preference.
+        if (saved.length) choice.length = saved.length;
+        if (saved.language) choice.language = saved.language;
+        finish(true);
+      };
       wrap.querySelector('#pps-skip').onclick = function () { cleanup(); resolve(null); };
       wrap.onclick = function (e) { if (e.target === wrap) cancel(); };
       var prev = wrap.querySelector('#pps-prev');
@@ -1925,21 +1976,29 @@ window.paperlyPdfSetup = function (promptText) {
   window.paperlySyncThemeIcon = function () {
     var id = current();
     var sw = document.getElementById('paperly-theme-swatch');
-    var nm = document.getElementById('paperly-theme-name');
     if (sw) {
       sw.className = 'at-format-swatch ' + id;
       sw.style.background = swatchBg(id);
       sw.style.border = '1px solid rgba(127,140,160,.55)';
       sw.style.boxShadow = 'inset 0 0 0 1px rgba(255,255,255,.25),0 1px 3px rgba(0,0,0,.25)';
+      sw.style.borderRadius = '50%';
+      sw.style.width = '24px'; sw.style.height = '24px';
     }
+    // Header shows the round swatch ONLY — no theme name beside it
+    // (either language). The name lives in title/aria-label only.
+    var nm = document.getElementById('paperly-theme-name');
+    if (nm) nm.remove();
     var t = THEMES.filter(function (x) { return x[0] === id; })[0];
-    if (nm) nm.textContent = t ? t[1] : id;
     var btn = document.getElementById('paperly-theme-btn');
-    if (btn) btn.title = 'পৃষ্ঠার থিম: ' + (t ? t[1] : id);
+    if (btn) {
+      btn.title = 'পৃষ্ঠার থিম: ' + (t ? t[1] : id);
+      btn.setAttribute('aria-label', 'পৃষ্ঠার থিম বেছে নাও: ' + (t ? t[1] : id));
+    }
   };
   window.paperlyThemePicker = function () {
     var old = document.getElementById('paperly-theme-picker');
-    if (old) { old.remove(); return; }
+    if (old) { if (old._closePanel) old._closePanel(); else old.remove(); return; }
+    if (window.paperlyClosePanels) window.paperlyClosePanels('paperly-theme-picker');
     var cur = current();
     var box = document.createElement('div');
     box.id = 'paperly-theme-picker';
@@ -1979,7 +2038,15 @@ window.paperlyPdfSetup = function (promptText) {
         t[1] + (t[0] === cur ? ' ✓' : '') + '</button>';
     }).join('');
     document.body.appendChild(box);
-    if (window.paperlyPushEsc) box._popEsc = window.paperlyPushEsc(function () { if (box._popEsc) box._popEsc(); box.remove(); });
+    box._closePanel = function () {
+      if (box._popEsc) { box._popEsc(); box._popEsc = null; }
+      var b = document.getElementById('paperly-theme-btn');
+      if (b) b.setAttribute('aria-expanded', 'false');
+      box.remove();
+    };
+    if (window.paperlyPushEsc) box._popEsc = window.paperlyPushEsc(box._closePanel);
+    var themeBtn = document.getElementById('paperly-theme-btn');
+    if (themeBtn) themeBtn.setAttribute('aria-expanded', 'true');
     var bgToggle = box.querySelector('#paperly-bg-toggle');
     if (bgToggle) bgToggle.onchange = function () {
       window.paperlySetPageBackground(bgToggle.checked);
@@ -1995,7 +2062,7 @@ window.paperlyPdfSetup = function (promptText) {
         if (typeof choosePDFVisualFormat === 'function') choosePDFVisualFormat(id);
         else if (typeof applyPDFVisualFormat === 'function') applyPDFVisualFormat(id);
         if (window.PaperlyMenuPrefs) window.PaperlyMenuPrefs.save({ visual: id });
-        box.remove();
+        box._closePanel();
         window.paperlySyncThemeIcon();
         var picked = THEMES.filter(function (x) { return x[0] === id; })[0];
         if (typeof displayToastNotification === 'function') {
@@ -2005,8 +2072,9 @@ window.paperlyPdfSetup = function (promptText) {
     });
     setTimeout(function () {
       document.addEventListener('click', function h(e) {
+        if (!box.isConnected) { document.removeEventListener('click', h); return; }
         if (!box.contains(e.target) && e.target.id !== 'paperly-theme-btn' &&
-            !e.target.closest('#paperly-theme-btn')) { box.remove(); document.removeEventListener('click', h); }
+            !e.target.closest('#paperly-theme-btn')) { box._closePanel(); document.removeEventListener('click', h); }
       });
     }, 0);
   };
@@ -2044,7 +2112,8 @@ function _plusRestoreFocus() {
 }
 window.paperlyPlusMenu = function () {
   var old = document.getElementById('paperly-plus-menu');
-  if (old) { old.remove(); return; }
+  if (old) { if (old._closePanel) old._closePanel(); else old.remove(); return; }
+  if (window.paperlyClosePanels) window.paperlyClosePanels('paperly-plus-menu');
   var btn = document.getElementById('paperly-plus-btn');
   var r = btn ? btn.getBoundingClientRect() : { left: 12, top: 100 };
   var box = document.createElement('div');
@@ -2067,13 +2136,17 @@ window.paperlyPlusMenu = function () {
       '<b>' + it[1] + '</b><div style="font-size:.82rem;opacity:.65">' + it[2] + '</div></button>';
   }).join('');
   document.body.appendChild(box);
-  if (window.paperlyPushEsc) box._popEsc = window.paperlyPushEsc(function () { if (box._popEsc) box._popEsc(); box.remove(); });
+  box._closePanel = function () {
+    if (box._popEsc) { box._popEsc(); box._popEsc = null; }
+    box.remove();
+  };
+  if (window.paperlyPushEsc) box._popEsc = window.paperlyPushEsc(box._closePanel);
   box.querySelectorAll('[data-act]').forEach(function (b) {
     var acted = false;
     function act() {
       if (acted) return; acted = true;
       var a = b.dataset.act;
-      box.remove();
+      box._closePanel();
       if (a === 'file') {
         // File picker নিজেই keyboard সরাবে; এখানে focus ফেরানো হয় না।
         var inp = document.getElementById('file-upload-input');
@@ -2094,8 +2167,9 @@ window.paperlyPlusMenu = function () {
   });
   setTimeout(function () {
     document.addEventListener('click', function h(e) {
+      if (!box.isConnected) { document.removeEventListener('click', h); return; }
       if (!box.contains(e.target) && e.target.id !== 'paperly-plus-btn') {
-        box.remove(); document.removeEventListener('click', h);
+        box._closePanel(); document.removeEventListener('click', h);
       }
     });
   }, 0);

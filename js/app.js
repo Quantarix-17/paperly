@@ -737,6 +737,8 @@ function extractLeakedJsonHtmlContent(raw) {
 function convertTextToDocumentHTML(text) {
   if (text == null) return '';
   let raw = String(text).replace(/\r\n?/g, '\n').trim();
+  // Models sometimes emit literal backslash-n instead of newlines.
+  if (raw.includes('\\n')) raw = raw.replace(/\\n/g, '\n').replace(/\\t/g, ' ');
   if (!raw) return '';
 
   if (raw.startsWith('{') && raw.includes('"html_content"')) {
@@ -750,11 +752,23 @@ function convertTextToDocumentHTML(text) {
 
   const escape = value => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   // Inline markdown (**bold**, *italic*, `code`) must render, never show raw.
-  const inline = value => escape(value)
+  const mathPlain = m => m.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)')
+    .replace(/\\times/g, '×').replace(/\\cdot/g, '·').replace(/\\sqrt\{([^{}]+)\}/g, '√($1)')
+    .replace(/\^\{([^{}]+)\}/g, '^$1').replace(/_\{([^{}]+)\}/g, '_$1')
+    .replace(/\\[a-zA-Z]+/g, ' ').replace(/[{}]/g, '');
+  const inlineMath = value => String(value).replace(/\$\$([^$]+)\$\$|\$([^$\n]+)\$/g, (m, a, b) => {
+    const tex = (a || b || '').trim();
+    try {
+      if (window.katex && window.katex.renderToString) return window.katex.renderToString(tex, { throwOnError: false });
+    } catch (_) {}
+    return escape(mathPlain(tex));
+  });
+  const inline = value => inlineMath(value).split(/(<span class="katex"[\s\S]*?<\/span>)/g)
+    .map(part => part.startsWith('<span class="katex"') ? part : escape(part)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/__([^_]+)__/g, '<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^\n*]+)\*/g, '$1<em>$2</em>');
+    .replace(/(^|[^*])\*([^\n*]+)\*/g, '$1<em>$2</em>')).join('');
 
   const lines = raw.split('\n');
   const out = [];
@@ -796,7 +810,7 @@ function convertTextToDocumentHTML(text) {
       out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
       continue; }
     const bullet = trimmed.match(/^[-*•]\s+(.+)$/);
-    const numbered = trimmed.match(/^\d+[.)]\s+(.+)$/);
+    const numbered = trimmed.match(/^[\d\u09E6-\u09EF]+[.)]\s+(.+)$/);
     if (bullet || numbered) { flushParagraph();
       const desired = bullet ? 'ul' : 'ol';
       if (listType !== desired) { closeList();
@@ -912,8 +926,10 @@ function editSentChatMessage(messageDiv) {
   if (!input) return;
   restoreChatMessageIntentState(messageDiv);
   input.value = messageDiv?.dataset.prompt || '';
+  input.placeholder = 'Edit করছো — বদলে পাঠাও…';
   if (typeof autoResizeTextarea === 'function') autoResizeTextarea(input);
   input.focus();
+  if (typeof displayToastNotification === 'function') displayToastNotification('Edit: লেখাটা বদলে পাঠাও, আগেরটা থেকে যাবে');
 }
 
 function retrySentChatMessage(messageDiv) {
@@ -925,8 +941,15 @@ function retrySentChatMessage(messageDiv) {
   if (typeof HISTORY !== 'undefined' && HISTORY.saveState) HISTORY.saveState();
   restoreChatMessageIntentState(messageDiv);
   input.value = messageDiv?.dataset.prompt || '';
+  // Remove the original user bubble + following AI bubbles so retry does
+  // not duplicate the message in the thread.
+  try {
+    let n = messageDiv.nextElementSibling;
+    while (n && !n.classList.contains('user')) { const nx = n.nextElementSibling; n.remove(); n = nx; }
+    messageDiv.remove();
+  } catch (_) {}
   if (typeof autoResizeTextarea === 'function') autoResizeTextarea(input);
-  if (typeof displayToastNotification === 'function') displayToastNotification('ডকুমেন্ট reset হয়েছে — অনুরোধটা আবার পাঠানো হচ্ছে');
+  if (typeof displayToastNotification === 'function') displayToastNotification('আবার চেষ্টা করা হচ্ছে…');
   if (typeof paperlyHoldPasteChipsForNextSend === 'function') paperlyHoldPasteChipsForNextSend();
   triggerChatSend();
 }
@@ -1275,7 +1298,16 @@ async function guardedFetch(url, options) {
       err.name = 'AbortError';
       throw err;
     }
-    return await fetch(url, options);
+    // Hard timeout: a hung generation must fail honestly, not spin forever.
+    let _to = null;
+    const _timeout = new Promise((_, reject) => {
+      _to = setTimeout(() => {
+        const e = new Error('AI উত্তর দিতে অনেক সময় নিচ্ছে, তাই এইবার থামিয়ে দিলাম। আবার চেষ্টা করো।');
+        e.kind = 'timeout'; reject(e);
+      }, 90000);
+    });
+    try { return await Promise.race([fetch(url, options), _timeout]); }
+    finally { clearTimeout(_to); }
   } finally {
     release();
   }
@@ -1286,11 +1318,15 @@ function getModelFallbackCandidates(startCfg) {
   if (!startCfg || !models.length) return [];
   const startIdx = models.findIndex(m => m.id === startCfg.id);
   if (startIdx < 0) return [];
-  const ordered = [];
+  const ordered = []; const _seen = new Set();
   for (let i = 0; i < models.length; i++) {
-    ordered.push(models[(startIdx + i) % models.length]);
+    const m = models[(startIdx + i) % models.length];
+    if (!m || !String(m.apiKey || '').trim()) continue;
+    const k = [m.apiType || '', m.apiUrl || '', m.modelId || ''].join('|');
+    if (_seen.has(k)) continue;
+    _seen.add(k); ordered.push(m);
   }
-  return ordered;
+  return ordered.length ? ordered : [startCfg];
 }
 
 function shouldFallbackToNextModel(err) {
@@ -5369,6 +5405,16 @@ async function handleCopyStyleFlow(inputField, opts = {}) {
 function isCopyTextModeSelected() {
   return (APP_STATE.decisionOptions || []).some(c => c.id === 'copy_text' || c.id === 'copy_refine');
 }
+function paperlyClearCopyMode() {
+  APP_STATE.decisionOptions = (APP_STATE.decisionOptions || [])
+    .filter(c => c.id !== 'copy_text' && c.id !== 'copy_refine');
+  if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
+  const ta = document.getElementById('chat-input-textarea');
+  if (ta && /File attach|paste/.test(ta.placeholder || '')) {
+    ta.placeholder = (APP_STATE.creationMode === 'slides') ? 'স্লাইডের topic লেখো…' : 'নোটের topic লেখো…';
+  }
+}
+window.paperlyClearCopyMode = paperlyClearCopyMode;
 
 async function handleCopyTextMode(inputField) {
   const typedText = String(inputField.value || '');
@@ -5767,8 +5813,10 @@ function _clarifyCancelButton(wrap) {
     wrap.querySelectorAll('.clarify-option-btn').forEach(b => { b.disabled = true; });
     btn.classList.add('clarify-option-selected');
     _unlockChatInput();
+    APP_STATE._starterKind = null; APP_STATE._manualToggleKind = null;
     const ta = document.getElementById('chat-input-textarea');
-    if (ta) ta.focus();
+    if (ta) { ta.placeholder = 'Paperly-কে জিজ্ঞেস করো…'; ta.focus(); }
+    if (typeof appendChatMessageToUI === 'function') appendChatMessageToUI('ai', 'ঠিক আছে, বাদ দিলাম। নতুন করে যা বানাতে চাও লেখো।');
     if (typeof displayToastNotification === 'function') displayToastNotification('বাদ দেওয়া হলো — তোমার লেখা আগের মতোই আছে');
   });
   return btn;
@@ -5835,7 +5883,8 @@ function appendClarifyMessageToUI(question, options, meta) {
     // optional chips (OMR style / difficulty / answer key) toggle freely.
     // Nothing is sent until the confirm button, so count + optional
     // choices travel together in ONE answer.
-    const selected = groups.map(g => new Set(g.preselect ? [g.preselect] : []));
+    const selected = groups.map(g => new Set(g.preselect ? [g.preselect]
+      : (g.required && g.options.length ? [g.options[0]] : [])));
     const confirmBtn = document.createElement('button');
     confirmBtn.type = 'button';
     confirmBtn.className = 'clarify-option-btn clarify-confirm-yes';
@@ -5881,6 +5930,7 @@ function appendClarifyMessageToUI(question, options, meta) {
     confirmBtn.addEventListener('click', () => {
       const answer = groups.flatMap((g, gi) => g.options.filter(o => selected[gi].has(o))).join(', ');
       if (answer) sendAnswer(answer, confirmBtn);
+      else if (typeof displayToastNotification === 'function') displayToastNotification('আগে উপরের option গুলো থেকে বেছে নাও।');
     });
     wrap.appendChild(confirmBtn);
     syncConfirm();
@@ -5908,7 +5958,7 @@ function appendClarifyMessageToUI(question, options, meta) {
     // নিজের উত্তর: draft মুছো না, option-গুলোও খোলা থাকুক (মন বদলালে চাপ দেওয়া যাবে)।
     _unlockChatInput();
     const inputField = document.getElementById('chat-input-textarea');
-    if (inputField) { inputField.focus(); }
+    if (inputField) { inputField.placeholder = 'তোমার উত্তরটা লিখে পাঠাও…'; inputField.focus(); }
     if (typeof displayToastNotification === 'function') displayToastNotification(_getLocalizedWriteOwnToast(question));
   });
   wrap.appendChild(customBtn);
@@ -6477,7 +6527,8 @@ async function _sendChatPromptInner() {
 
     // Copy mode (+ menu): typed text itself is the source to copy + restyle.
     if (isCopyTextModeSelected()) {
-      await handleCopyTextMode(inputField);
+      try { await handleCopyTextMode(inputField); }
+      finally { paperlyClearCopyMode(); }
       return;
     }
 
@@ -6752,7 +6803,6 @@ async function _sendChatPromptInner() {
         }
         if (_setup.language) {
           if (typeof choosePDFLanguageFormat === 'function') choosePDFLanguageFormat(_setup.language);
-          if (_setup.language !== 'default' && typeof window.setPDFLanguageFormatPreference === 'function') window.setPDFLanguageFormatPreference(_setup.language);
         }
         const _prevSetupPayload = intentPayload;
         intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : intentPayload;
@@ -8132,7 +8182,7 @@ async function _sendChatPromptInner() {
       const _fallbackNotice = _decisionFallbackChat && typeof paperlyDecisionFallbackNotice === 'function'
         ? paperlyDecisionFallbackNotice(_decision) : '';
       const _fallbackInstruction = _decisionFallbackChat
-        ? `\nDECISION ROUTING UNAVAILABLE THIS TURN: PDF/Slide/exam creation has NOT started and cannot start from this chat reply. If the user asked you to make a PDF, note, slides, presentation or exam paper, reply with action "chat_reply" and include this explanation (in Bangla, তুমি form): "${_fallbackNotice}" You may add a short helpful answer about the topic after it, but NEVER claim anything was created, is ready, or can be downloaded. If the user is only greeting, chatting or asking a question, answer normally and do not mention routing or API keys.\n`
+        ? '\nROUTING NOTE (internal, never quote it): creation did not start from this reply. Greeting, small talk, explain/understand requests and ordinary questions: answer normally and warmly in the user language/script, and NEVER mention routing, decision models or API keys. Capability questions: answer YES plainly - Paperly can make PDF notes, Word files, slides/PowerPoint and exam papers - and invite a topic; never imply inability. ONLY if the user explicitly asked to CREATE a file this turn: say in ONE short sentence (Bangla, tumi form) that creation could not start this time and to pick PDF/slide above and send the topic again, then optionally help with the topic. NEVER claim anything was created, is ready, or can be downloaded.\n'
         : '';
       const systemPrompt =
         `You are an AI Document Assistant. MODE: ${isMonochromeMode ? 'MONOCHROME' : 'COLORFUL'}.\n${typeof buildSharedRules === 'function' ? buildSharedRules(isMonochromeMode, outputLanguageSingle || 'en', { needs: _computePromptNeeds(promptText, { stage: 'write' }) }) : ''}${strategyContextSingle}${_fallbackInstruction}\n` +
@@ -8257,28 +8307,21 @@ async function _sendChatPromptInner() {
 
       if (intentPayload.intent === 'chat') {
         let chatMessage = parsedJson.message || parsedJson.chat_summary || result.content || 'কীভাবে সাহায্য করতে পারি?';
-        chatMessage = String(chatMessage).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        chatMessage = String(chatMessage).replace(/<[^>]*>/g, ' ').trim();
         // False creation claim guard: chat created nothing this turn.
         // Unless a verified document/deck already exists, the AI's own
         // claim ("PDF তৈরি হয়েছে", "deck ready, download করো") is never
         // shown as success — claim sentences are dropped and replaced
         // with the honest reason creation did not start.
-        const _hasVerifiedFile = _documentHasRealContent() || _deckHasRealContent();
+        // Chat created nothing THIS turn, even if an old file exists in
+        // another tab: creation claims are always stripped here.
         let _claimStripped = false;
-        if (!_hasVerifiedFile && typeof paperlyStripFalseCreationClaims === 'function') {
+        if (typeof paperlyStripFalseCreationClaims === 'function') {
           const _guard = paperlyStripFalseCreationClaims(chatMessage);
           _claimStripped = _guard.stripped;
           if (_guard.stripped) chatMessage = _guard.text;
         }
-        if (_decisionFallbackChat && _fallbackNotice && !chatMessage.includes('তৈরি শুরু হয়নি')) {
-          // Guarantee the explanation when the reply tried to claim
-          // success, or the user named a format (notice trigger only —
-          // this never routes creation, routing stays decision-only).
-          const _formatMentioned = /(pdf|slide|pptx|presentation|deck|নোট|স্লাইড|প্রশ্নপত্র|পিডিএফ)/i.test(_clarifyRawAnswer);
-          if (_claimStripped || _formatMentioned) {
-            chatMessage = (_fallbackNotice + (chatMessage ? ' ' + chatMessage : '')).trim();
-          }
-        } else if (_claimStripped && !chatMessage) {
+        if (_claimStripped && !chatMessage) {
           chatMessage = 'তৈরি হয়নি — editor/deck-এ এখনো আসল content বসেনি। বিষয়টা আবার পাঠাও, অথবা উপরের PDF/স্লাইড toggle-এ format বেছে topic পাঠাও।';
         }
         parsedJson = { action: 'chat_reply', message: chatMessage || 'কীভাবে সাহায্য করতে পারি?' };
@@ -8525,7 +8568,10 @@ window.onload = function() {
   }
 
   APP_STATE.creationMode = loadStoredCreationMode();
+  APP_STATE._manualToggleKind = APP_STATE.creationMode === 'slides' ? 'toggle-slides' : 'toggle-pdf';
   applyCreationModeVisibility();
+  try { _syncBlankActiveTabToCreationMode(APP_STATE.creationMode); } catch (_) {}
+  try { paperlySyncModeIndicators(); } catch (_) {}
   if (typeof updateCreationModeLockUI === 'function') updateCreationModeLockUI();
 
   if (typeof applyPDFVisualFormat === 'function') {

@@ -5849,13 +5849,80 @@ function _restoreSavedEditorSelection() {
   selection.addRange(_savedEditorSelectionRange.cloneRange());
   return true;
 }
-function executeEditorCommand(command, value = null) {
-  const NEEDS_SELECTION = { bold: 'মোটা (B)', italic: 'বাঁকা (I)', underline: 'নিচে দাগ (U)', removeFormat: 'ফরম্যাট মুছো', fontName: 'ফন্ট', fontSize: 'লেখার আকার' };
+// Size combo / text-color picker used to rely on execCommand alone:
+// with the selection lost to the select/native color dialog (or no
+// selection at all) it silently did nothing. Apply these as explicit
+// inline styles on the (restored) selection, and always give feedback.
+function _applyInlineStyleToSelection(prop, value, label) {
   if (!_editorSelectionInPage()) _restoreSavedEditorSelection();
-  if (NEEDS_SELECTION[command] && !_editorSelectionInPage()) { _toastSelectFirst(NEEDS_SELECTION[command]); return; }
-  document.execCommand(command, false, value);
+  const sel = _editorSelectionInPage();
+  if (!sel) { _toastSelectFirst(label); return false; }
+  const range = sel.getRangeAt(0).cloneRange();
+  const rootNode = range.commonAncestorContainer;
+  const rootEl = rootNode.nodeType === 3 ? rootNode.parentElement : rootNode;
+  if (!rootEl) { _toastSelectFirst(label); return false; }
+  const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+    acceptNode: node => (node.nodeValue && range.intersectsNode(node))
+      ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
+  });
+  const textNodes = [];
+  while (walker.nextNode()) textNodes.push(walker.currentNode);
+  const wrapped = [];
+  textNodes.forEach(node => {
+    let start = node === range.startContainer ? range.startOffset : 0;
+    let end = node === range.endContainer ? range.endOffset : node.nodeValue.length;
+    if (end <= start) return;
+    let segment = node;
+    if (end < segment.nodeValue.length) segment.splitText(end);
+    if (start > 0) segment = segment.splitText(start);
+    if (!segment.nodeValue) return;
+    const span = document.createElement('span');
+    span.className = 'paperly-inline-format';
+    span.style.setProperty(prop, value, 'important');
+    segment.parentNode.insertBefore(span, segment);
+    span.appendChild(segment);
+    wrapped.push(span);
+  });
+  if (!wrapped.length) {
+    if (typeof displayToastNotification === 'function') {
+      displayToastNotification('এই সিলেকশনে ' + label + ' বসানো গেল না — লেখাটা সিলেক্ট করে আবার চেষ্টা করো।');
+    }
+    return false;
+  }
+  try {
+    const next = document.createRange();
+    next.setStartBefore(wrapped[0]);
+    next.setEndAfter(wrapped[wrapped.length - 1]);
+    sel.removeAllRanges();
+    sel.addRange(next);
+    _savedEditorSelectionRange = next.cloneRange();
+  } catch (_) { /* styling already applied */ }
   updateToolbarButtonStates();
   debouncedAutoSaveAndPaginate();
+  if (typeof displayToastNotification === 'function') {
+    displayToastNotification(label + ' বসানো হলো।');
+  }
+  return true;
+}
+function executeEditorCommand(command, value = null) {
+  const NEEDS_SELECTION = { bold: 'মোটা (B)', italic: 'বাঁকা (I)', underline: 'নিচে দাগ (U)', removeFormat: 'ফরম্যাট মুছো', fontName: 'ফন্ট', fontSize: 'লেখার আকার', foreColor: 'লেখার রঙ', hiliteColor: 'হাইলাইটের রঙ' };
+  if (command === 'fontSize') {
+    const legacyPx = { '1': 10, '2': 13, '3': 16, '4': 18, '5': 24, '6': 32, '7': 48 };
+    const px = legacyPx[String(value)] || Math.max(8, Math.min(96, parseFloat(value) || 16));
+    return _applyInlineStyleToSelection('font-size', px + 'px', 'লেখার আকার');
+  }
+  if (command === 'foreColor') return _applyInlineStyleToSelection('color', String(value || ''), 'লেখার রঙ');
+  if (command === 'hiliteColor') return _applyInlineStyleToSelection('background-color', String(value || ''), 'হাইলাইটের রঙ');
+  if (command === 'fontName') return _applyInlineStyleToSelection('font-family', String(value || ''), 'ফন্ট');
+  if (!_editorSelectionInPage()) _restoreSavedEditorSelection();
+  if (NEEDS_SELECTION[command] && !_editorSelectionInPage()) { _toastSelectFirst(NEEDS_SELECTION[command]); return false; }
+  const ok = document.execCommand(command, false, value);
+  if (!ok && typeof displayToastNotification === 'function') {
+    displayToastNotification('এটা এখন করা গেল না — লেখাটা সিলেক্ট করে আবার চেষ্টা করো।');
+  }
+  updateToolbarButtonStates();
+  debouncedAutoSaveAndPaginate();
+  return ok;
 }
 
 // ===== KEEP DOCUMENT SELECTION ALIVE WHEN CLICKING RIBBON BUTTONS =====
@@ -5867,13 +5934,13 @@ function executeEditorCommand(command, value = null) {
     if (btn) { e.preventDefault(); return; }
     // Font/size/heading selects: remember the editor range before the
     // select steals focus, restore it (capture phase) before onchange runs.
-    if (e.target.closest('select')) saveEditorSelectionForColorPicker();
+    if (e.target.closest('select') || e.target.closest('input[type="color"]')) saveEditorSelectionForColorPicker();
   });
   toolbar.addEventListener('focusin', (e) => {
-    if (e.target.closest && e.target.closest('select')) saveEditorSelectionForColorPicker();
+    if (e.target.closest && (e.target.closest('select') || e.target.closest('input[type="color"]'))) saveEditorSelectionForColorPicker();
   });
   toolbar.addEventListener('change', (e) => {
-    if (e.target.closest && e.target.closest('select')) _restoreSavedEditorSelection();
+    if (e.target.closest && (e.target.closest('select') || e.target.closest('input[type="color"]'))) _restoreSavedEditorSelection();
   }, true);
 })();
 
@@ -5891,8 +5958,9 @@ function saveEditorSelectionForColorPicker() {
 
 function applyColorCommand(command, value) {
   _restoreSavedEditorSelection();
-  executeEditorCommand(command, value);
-  _savedEditorSelectionRange = null;
+  const ok = executeEditorCommand(command, value);
+  if (!ok) _savedEditorSelectionRange = null;
+  return ok;
 }
 window.saveEditorSelectionForColorPicker = saveEditorSelectionForColorPicker;
 window.applyColorCommand = applyColorCommand;

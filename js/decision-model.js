@@ -24,17 +24,37 @@
     } catch (_) {}
     return DEFAULT_DECISION_MODEL;
   }
+  // ONE usable keyed-Gemini resolution, shared by decisionConfig and
+  // decisionUnavailableReason so the two can never disagree (the
+  // 2026-12-25 false "Gemini API key পাওয়া যায়নি" while a usable key
+  // sat in Settings). findGeminiModelConfig (ai-models.js) recognizes
+  // Gemini by apiType, generativelanguage host on any path (incl. the
+  // /openai/ compatible endpoint), gemini-* modelId and
+  // _remoteControlled, reads keyguard session keys by entry id, and
+  // returns a synthesized copy — never a state entry.
+  function usableGeminiBase() {
+    var base = typeof findGeminiModelConfig === 'function' ? findGeminiModelConfig() : null;
+    return (base && String(base.apiKey || '').trim()) ? base : null;
+  }
   function decisionConfig() {
     if (optedOut()) return null;
     var model = decisionModelId();
     if (!model) return null;
-    var base = typeof findGeminiModelConfig === 'function' ? findGeminiModelConfig() : null;
-    if (!base || !String(base.apiKey||'').trim()) return null;
-    var cfg = Object.assign({}, base, { modelId: model, name: 'Gemini Decision 2' });
-    if (typeof normalizeAIModelApiUrl === 'function' && cfg.apiUrl) {
-      var f = normalizeAIModelApiUrl(cfg.apiUrl, cfg.apiType, cfg.modelId);
-      if (f && f.changed) cfg.apiUrl = f.url;
-    }
+    var base = usableGeminiBase();
+    if (!base) return null;
+    // Synthesize the Decision 2 call config: native Gemini type + URL
+    // for the decision model whatever shape the saved entry had
+    // (auto/openai type, /openai/ path, foreign host, stale model in
+    // the path), and none of the entry's OpenAI-specific extras.
+    var cfg = Object.assign({}, base, {
+      modelId: model, name: 'Gemini Decision 2', apiType: 'gemini',
+      authType: 'auto', extraHeaders: '', extraBody: '',
+      enableGoogleSearch: false
+    });
+    cfg.apiUrl = typeof paperlyNativeGeminiUrl === 'function'
+      ? paperlyNativeGeminiUrl(base.apiUrl, model)
+      : 'https://generativelanguage.googleapis.com/v1beta/models/' +
+        encodeURIComponent(model) + ':generateContent';
     return cfg;
   }
   // Why decision routing is unavailable — the chat reply must be able to
@@ -44,8 +64,7 @@
   function decisionUnavailableReason() {
     if (optedOut()) return 'opted-out';
     if (!decisionModelId()) return 'decision-disabled';
-    var base = typeof findGeminiModelConfig === 'function' ? findGeminiModelConfig() : null;
-    if (!base || !String(base.apiKey || '').trim()) return 'no-gemini-key';
+    if (!usableGeminiBase()) return 'no-gemini-key';
     return 'unavailable';
   }
   function _isCancelledError(e) {
@@ -383,13 +402,37 @@
   // never announce a file the app did not verify. Sentence-level: drop
   // claim sentences, keep any real explanation. Caller only applies
   // this when no verified document/deck exists.
-  var _CLAIM_RE = /(তৈরি\s*(হয়েছে|হয়ে\s*গেছে|করে\s*দিলাম|করে\s*দিয়েছি|করে\s*দিচ্ছি|করা\s*হয়েছে|সম্পন্ন)|বানিয়ে\s*(দিলাম|দিয়েছি|ফেলেছি)|বানানো\s*হয়েছে|রেডি\s*(আছে|হয়ে)|download\s*(করো|করতে\s*পারবে|বাটন)|ডাউনলোড\s*(করো|করতে\s*পারবে)|canvas-এ|editor-এ\s*(দেখো|আছে|পাবে)|slide\s*view-তে\s*(দেখো|আছে)|\b(pdf|slide|deck|note|document|presentation|pptx)\b[^.!?।]{0,40}\b(ready|created|generated|done|complete)\b|\b(created|generated|made)\b[^.!?।]{0,40}\b(pdf|slide|deck|note|document|presentation|pptx)\b|download\s+(it|the|your)\b)/i;
+  // Completion claims only: "তৈরি করা হয়েছে / হয়ে গেছে / করে দিলাম",
+  // "বানানো হয়ে গেছে", object + রেডি/সম্পন্ন, download/editor
+  // pointers, English created/ready. Capability and explanation stay:
+  // "PDF বানাতে পারি", "খাবার তৈরি হয়", "তৈরি করা হয়" never match
+  // (হয়/পারি/করতে are not completion forms).
+  var _CLAIM_RE = new RegExp([
+    '(তৈরি|বানানো)\\s*(করা\\s*)?(হয়েছে|হয়ে\\s*গেছে|হয়ে\\s*গেল|হলো|শেষ|সম্পন্ন)',
+    'তৈরি\\s*(করলাম|করে\\s*(দিলাম|দিয়েছি|দিচ্ছি|ফেললাম|ফেলেছি|রেখেছি))',
+    'বানিয়ে\\s*(দিলাম|দিয়েছি|দিচ্ছি|ফেললাম|ফেলেছি|রেখেছি)',
+    '(নোট|স্লাইড|ডেক|ডকুমেন্ট|প্রশ্নপত্র|ফাইল|pdf|pptx|deck|slide|note|document)[^।.!?\\n]{0,30}(রেডি|সম্পন্ন|হয়ে\\s*গেছে)',
+    'রেডি\\s*(আছে|হয়ে\\s*গেছে|হলো)',
+    '(download|ডাউনলোড)\\s*(করো|করে\\s*নাও|করতে\\s*পারবে|বাটন|button)',
+    'canvas-এ|editor-এ\\s*(দেখো|দেখতে\\s*পাবে|আছে|পাবে|পাচ্ছো)',
+    'slide\\s*view-তে\\s*(দেখো|দেখতে\\s*পাবে|আছে)',
+    '\\b(pdf|slide|deck|note|document|presentation|pptx)\\b[^.!?।]{0,40}\\b(ready|created|generated|done|complete|prepared)\\b',
+    '\\b(created|generated|made|prepared)\\b[^.!?।]{0,40}\\b(pdf|slide|deck|note|document|presentation|pptx)\\b',
+    '\\b(has been|have been|is now|are now)\\s+(created|generated|ready|done|complete)\\b',
+    "i'?ve\\s+(created|generated|made|prepared)\\b",
+    'download\\s+(it|the|your)\\b'
+  ].join('|'), 'i');
   window.paperlyStripFalseCreationClaims = function (text) {
     var raw = String(text || '');
     if (!_CLAIM_RE.test(raw)) return { text: raw, stripped: false };
-    var parts = raw.match(/[^।.!?\n]+[।.!?]?/g) || [raw];
-    var kept = parts.filter(function (part) { return part.trim() && !_CLAIM_RE.test(part); });
-    return { text: kept.join(' ').trim(), stripped: true };
+    // Sentence-level within each line, so lists/paragraphs survive.
+    var keptLines = raw.split('\n').map(function (line) {
+      var parts = line.match(/[^।.!?]+[।.!?]?/g) || [line];
+      return parts.filter(function (part) {
+        return part.trim() && !_CLAIM_RE.test(part);
+      }).join(' ').trim();
+    }).filter(function (line) { return line.trim(); });
+    return { text: keptLines.join('\n').trim(), stripped: true };
   };
   window.paperlyHasCreationClaim = function (text) {
     return _CLAIM_RE.test(String(text || ''));

@@ -9541,3 +9541,43 @@ body.paste-chip-modal-open { overflow: hidden; }
 }
 #paperly-mode-toggle{ flex:0 0 auto; }
 #paperly-mode-toggle button{ white-space:nowrap; flex:0 0 auto; }
+
+/* ===== UI bug fixes (2026-12-25 v118 hunt) =====
+   1) Header theme: round swatch ONLY, no name beside it (any width,
+      either language). Name stays in title/aria-label.
+   2) Disabled buttons must LOOK disabled everywhere (exam clarify
+      continue, wizard, toolbar, menus) — opacity + not-allowed.
+   3) Header clipping: English labels (Dark mode: Off / Black &
+      white: Off) are longer; compaction band widened so the
+      rightmost label is never cut off, labels never shrink/clip. */
+#paperly-theme-name{ display:none !important; }
+#topbar #paperly-theme-swatch{
+  width:24px; height:24px; border-radius:50% !important; flex:0 0 auto;
+}
+#topbar #paperly-theme-btn{
+  display:inline-flex; align-items:center; justify-content:center;
+  padding:6px; flex:0 0 auto;
+}
+button:disabled, input:disabled, select:disabled, textarea:disabled,
+[aria-disabled="true"]{
+  opacity:.45 !important; cursor:not-allowed !important;
+}
+button:disabled:hover, [aria-disabled="true"]:hover{ filter:none !important; }
+.clarify-option-btn:disabled{ opacity:.45 !important; cursor:not-allowed !important; }
+#theme-toggle-label, #mode-toggle-label{
+  white-space:nowrap; flex:0 0 auto; overflow:visible;
+}
+#topbar-actions.open{
+  max-width:calc(100vw - 24px); box-sizing:border-box;
+}
+#topbar-actions.open .topbar-btn,
+#topbar-actions.open .mode-toggle-btn{
+  white-space:normal; overflow-wrap:anywhere; min-width:0;
+}
+@media (min-width:761px) and (max-width:1680px){
+  #topbar{ gap:8px; padding:10px 12px; }
+  #topbar .logo-text{ display:none; }
+  #topbar-actions{ gap:4px; }
+  #topbar-actions .topbar-btn,
+  #topbar-actions .mode-toggle-btn{ padding:6px 8px; }
+}

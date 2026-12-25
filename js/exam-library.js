@@ -760,11 +760,15 @@
       for (const k of Object.keys(fromOutline)) if (answers[k] === undefined) answers[k] = fromOutline[k];
     }
 
+    spec.mcqCount = answers.mcqCount; spec.creativeCount = answers.creativeCount;
+    spec.creativeOnly = /সৃজনশীল|creative\s+question/i.test(requestText) &&
+      !/এমসিকিউ|বহুনির্বাচনি|\bmcqs?\b/i.test(requestText);
+    if (spec.creativeOnly && spec.omr === undefined) spec.omr = 'none';
     spec.classLevel = answers.classLevel;
     spec.count = answers.count;
     spec.pages = answers.pages;
     spec.difficulty = answers.difficulty;
-    spec.omr = answers.omr;
+    spec.omr = spec.creativeOnly ? 'none' : answers.omr;
     spec.includeAnswerKey = answers.includeAnswerKey;
     spec.institution = answers.institution || '';
     spec.examDate = answers.examDate || '';
@@ -818,12 +822,12 @@
   function applyExamDefaults(spec) {
     const D = EXAM_LIBRARY.defaults;
     if (spec.count === undefined || spec.count === null) {
-      spec.count = spec.omrOnly ? D.defaultOmrOnlyCount : D.defaultCount;
+      spec.count = spec.omrOnly ? D.defaultOmrOnlyCount : spec.creativeOnly ? 5 : D.defaultCount;
       spec.countDefaulted = true;
     }
     if (!spec.difficulty) spec.difficulty = D.defaultDifficulty;
     if (spec.omr === undefined || spec.omr === null) {
-      spec.omr = (spec.createWhat === 'questionsOnly') ? 'none' : 'auto';
+      spec.omr = (spec.createWhat === 'questionsOnly' || spec.creativeOnly) ? 'none' : 'auto';
       spec.omrDefaulted = true;
     }
     if (spec.includeAnswerKey === undefined || spec.includeAnswerKey === null) {
@@ -866,12 +870,13 @@
       // count (single-select, only if unknown) + optional toggles (OMR
       // style / difficulty / answer key). Confirm sends them together;
       // untouched optional chips keep the defaults named in the question.
-      const preview = Object.assign({}, spec, { count: spec.count || EXAM_LIBRARY.defaults.defaultCount });
+      const preview = Object.assign({}, spec, { count: spec.count || (spec.creativeOnly ? 5 : EXAM_LIBRARY.defaults.defaultCount) });
       if (!preview.difficulty) preview.difficulty = EXAM_LIBRARY.defaults.defaultDifficulty;
-      if (preview.omr === undefined || preview.omr === null) preview.omr = 'auto';
+      if (preview.omr === undefined || preview.omr === null) preview.omr = spec.creativeOnly ? 'none' : 'auto';
       if (preview.includeAnswerKey === undefined || preview.includeAnswerKey === null) preview.includeAnswerKey = !!EXAM_LIBRARY.defaults.includeAnswerKey;
       const optional = [];
-      if (spec.omr === undefined || spec.omr === null || spec.omr === 'none') optional.push('OMR: গ্রিড', 'OMR: কমপ্যাক্ট');
+      if (spec.creativeOnly) { /* CQ paper: no OMR chips */ }
+      else if (spec.omr === undefined || spec.omr === null || spec.omr === 'none') optional.push('OMR: গ্রিড', 'OMR: কমপ্যাক্ট');
       else optional.push('OMR ছাড়া');
       if (!spec.difficulty) optional.push('কাঠিন্য: মিশ্র', 'কাঠিন্য: কঠিন');
       if (spec.includeAnswerKey === undefined || spec.includeAnswerKey === null) optional.push('উত্তরমালা আলাদা পেজে');
@@ -883,7 +888,7 @@
       if (spec.count === undefined) groups.push({
         key: 'count', label: 'মোট কতটি প্রশ্ন?', required: true,
         options: countOptions(spec.pages || 1, L),
-        preselect: `${fmtNum(EXAM_LIBRARY.defaults.defaultCount, 'bn')}টি প্রশ্ন`
+        preselect: `${fmtNum(spec.creativeOnly ? 5 : EXAM_LIBRARY.defaults.defaultCount, 'bn')}টি প্রশ্ন`
       });
       if (optional.length) groups.push({
         key: 'optional', label: 'চাইলে বদলাও (না বদলালে default)', multi: true, options: optional

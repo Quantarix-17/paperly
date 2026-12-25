@@ -17,7 +17,13 @@
   }
   function isGeminiModel(m) {
     if (!m) return false;
-    if (m.apiType === 'gemini') return true;
+    // Same shape recognition as ai-models.js, strong signals only:
+    // apiType 'gemini', generativelanguage host on ANY path (incl.
+    // the /openai/ compatible endpoint, saved as auto/openai), or
+    // already _remoteControlled. A bare gemini-* modelId on a
+    // third-party gateway is NOT rewritten here.
+    if (typeof geminiModelShape === 'function') return geminiModelShape(m) >= 2;
+    if (m.apiType === 'gemini' || m._remoteControlled) return true;
     try {
       var u = new URL(typeof completeAIBareUrl === 'function' ? completeAIBareUrl(m.apiUrl || '') : (m.apiUrl || ''));
       return /(^|\.)generativelanguage\.googleapis\.com$/i.test(u.hostname);
@@ -42,7 +48,7 @@
       geminiIdx++;
       var targetForThis = myTarget;
       if (target) {
-        if (m._remoteControlled !== targetForThis) {
+        if (m._remoteControlled !== targetForThis || m.modelId !== targetForThis) {
           if (m._userModelId === undefined) m._userModelId = m.modelId || '';
           m.modelId = targetForThis;
           m._remoteControlled = targetForThis;
@@ -95,8 +101,18 @@
   var _cardSignature = '';
   function cardSignature() {
     var models = (typeof AI_MODELS_STATE !== 'undefined' && AI_MODELS_STATE.models) || [];
+    // Status + keyed-ness (booleans only, never key material) so the
+    // card/list refresh when a সমস্যা entry becomes ঠিক আছে or a
+    // keyguard session key appears.
+    var shape = models.map(function (m) {
+      var keyed = typeof effectiveAIModelKey === 'function'
+        ? !!effectiveAIModelKey(m) : !!String((m && m.apiKey) || '').trim();
+      return [m && m.id, m && m.modelId, m && m.status, keyed ? 1 : 0,
+              m && m._remoteControlled ? 1 : 0].join(':');
+    }).join(',');
     return [enabled(), controlledModelId(), geminiCount(), models.length,
-      (typeof AI_MODELS_STATE !== 'undefined' && AI_MODELS_STATE.activeModelId) || ''].join('|');
+      (typeof AI_MODELS_STATE !== 'undefined' && AI_MODELS_STATE.activeModelId) || '',
+      shape].join('|');
   }
   function renderCard() {
     var list = document.getElementById('ai-models-list');
@@ -121,7 +137,7 @@
         ? 'Gemini-র প্রধান model এখন Paperly থেকে ঠিক করা: <b>' + controlledModelId() + '</b>' +
           (fallbacks.length ? '<br>ওটা কাজ না করলে fallback হিসেবে <b>' + fallbacks.join('</b>, <b>') + '</b> চেষ্টা হবে।' : '') +
           (n > 1
-            ? '<br>তোমার ' + n + 'টা Gemini entry-র সবগুলোতেই এখন এগুলোর একটাই চলছে, তাই তালিকায় একই model একবারই দেখানো হচ্ছে — তোমার entry গুলো মোছা হয়নি, “সরাও” চাপ দিলে সবগুলোই দেখবে।'
+            ? '<br>তোমার ' + n + 'টা Gemini entry-র সবগুলোতেই এখন এগুলোর একটাই চলছে, তাই তালিকায় একই model-এর entry গুলো একটা card-এই দেখানো হচ্ছে (card-এর নিচে কয়টা entry আড়ালে আছে লেখা থাকবে) — তোমার entry গুলো মোছা হয়নি, “সরাও” চাপ দিলে সবগুলোই দেখবে।'
             : n === 1 ? '' : '<br>Gemini model যোগ করলেই এটা চালু হবে।') +
           '<br>তোমার API key তোমার device-এই থাকে — Paperly শুধু model-টা ঠিক করে দেয়, যাতে সবসময় সবচেয়ে ভালো/সাশ্রয়ী model চলে।'
         : 'তুমি নিজের পছন্দের model ব্যবহার করছো। চাইলে Paperly-র সুপারিশ করা model-এ ফিরতে পারো।') +
@@ -141,7 +157,11 @@
       var ctl = document.getElementById('paperly-model-control-card');
       list.parentNode.insertBefore(card, ctl || list);
     }
-    var has = geminiCount() > 0;
+    // Usable = the same resolution decision routing uses: any keyed
+    // Gemini-shaped entry (incl. auto/openai type, /openai/ path,
+    // keyguard session key), not only strong-shape entries.
+    var has = (typeof findGeminiModelConfig === 'function' && !!findGeminiModelConfig()) ||
+      geminiCount() > 0;
     var _prevInput = document.getElementById('paperly-simple-key-input');
     var _prevVal = _prevInput ? _prevInput.value : '';
     var _prevStatus = document.getElementById('paperly-simple-key-status');

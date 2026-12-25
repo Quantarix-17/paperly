@@ -106,7 +106,10 @@
         var isPhoto = document.body.classList.toggle('photocopy-mode');
         try { localStorage.setItem('paperly_photocopy_pref', isPhoto ? '1' : '0'); } catch (e) {}
         var label = document.getElementById('mode-toggle-label');
-        if (label) label.textContent = isPhoto ? 'রঙিন' : 'সাদা-কালো';
+        if (label) label.textContent = isPhoto ? 'সাদা-কালো: চালু' : 'সাদা-কালো: বন্ধ';
+        var monoBtn = document.getElementById('mode-toggle-btn');
+        if (monoBtn) { monoBtn.setAttribute('aria-pressed', isPhoto ? 'true' : 'false');
+          monoBtn.title = isPhoto ? 'রঙিন mode-এ যাও' : 'সাদা-কালো mode-এ যাও'; }
     };
 
     var setMobileView = function(view) {
@@ -244,6 +247,8 @@
     #topbar #paperly-download-btn .hdr-label{display:none!important}
     #topbar #paperly-download-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;min-width:40px;height:40px;padding:0!important;flex:0 0 auto;border-radius:50%}
     #topbar #paperly-download-btn[style*="display: none"],#topbar #paperly-download-btn[style*="display:none"]{display:none!important}
+    #paperly-theme-name{display:none!important}
+    #topbar #paperly-theme-swatch{border-radius:50%!important}
     @media (max-width:760px){
       #topbar{flex-wrap:nowrap!important;width:100%;max-width:100vw;box-sizing:border-box;padding:8px!important;gap:5px!important;overflow:visible!important}
       #topbar>*:not(.spacer):not(#topbar-actions){flex:0 0 auto!important;min-width:0}
@@ -478,8 +483,8 @@
         style="border:0;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer;background:transparent;color:inherit">স্লাইড</button>
     </div>
     <button type="button" class="topbar-btn" id="paperly-theme-btn" title="পৃষ্ঠার থিম" aria-label="পৃষ্ঠার থিম বেছে নাও" aria-haspopup="menu"
-      onclick="paperlyThemePicker()" style="display:inline-flex;align-items:center;gap:7px;padding:6px 10px">
-      <span id="paperly-theme-swatch" class="at-format-swatch default" style="width:24px;height:24px;border-radius:50%;display:inline-block;background:linear-gradient(135deg,#1d4ed8,#60a5fa);border:1px solid rgba(127,140,160,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 1px 3px rgba(0,0,0,.25)"></span><span id="paperly-theme-name" class="hdr-label">ডিফল্ট</span>
+      onclick="paperlyThemePicker()" style="display:inline-flex;align-items:center;justify-content:center;padding:6px">
+      <span id="paperly-theme-swatch" class="at-format-swatch default" aria-hidden="true" style="width:24px;height:24px;border-radius:50%;display:inline-block;background:linear-gradient(135deg,#1d4ed8,#60a5fa);border:1px solid rgba(127,140,160,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 1px 3px rgba(0,0,0,.25)"></span>
     </button>
     <div class="spacer"></div>
 
@@ -488,9 +493,9 @@
     <button class="topbar-btn" id="topbar-more-btn" type="button" aria-label="আরো অপশন" aria-haspopup="menu" aria-expanded="false">⋮</button>
 
     <div id="topbar-actions" role="menu">
-      <button class="mode-toggle-btn" id="mode-toggle-btn" type="button" onclick="togglePhotocopyMode()" aria-label="রঙিন নাকি সাদা-কালো, বদলাও" title="রঙিন / সাদা-কালো বদলাও">
+      <button class="mode-toggle-btn" id="mode-toggle-btn" type="button" onclick="togglePhotocopyMode()" aria-pressed="false" aria-label="রঙিন নাকি সাদা-কালো, বদলাও" title="সাদা-কালো mode-এ যাও">
         <span id="mode-toggle-icon" class="ui-icon" aria-hidden="true"></span>
-        <span id="mode-toggle-label" class="mode-label">সাদা-কালো</span>
+        <span id="mode-toggle-label" class="mode-label">সাদা-কালো: বন্ধ</span>
       </button>
       <button class="topbar-btn" onclick="openAIModelsModal()" title="সেটিংস" aria-label="সেটিংস">
         <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>সেটিংস
@@ -525,7 +530,7 @@
         <span class="ui-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20.5h8M12 17v3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>স্লাইড
       </button>
       <button class="topbar-btn" id="theme-toggle-btn" onclick="toggleDarkMode()" aria-pressed="false" title="app-এর ডার্ক মোড চালু/বন্ধ করো">
-        <span id="theme-toggle-icon" class="ui-icon" aria-hidden="true"></span><span id="theme-toggle-label">ডার্ক মোড</span>
+        <span id="theme-toggle-icon" class="ui-icon" aria-hidden="true"></span><span id="theme-toggle-label">ডার্ক মোড: বন্ধ</span>
       </button>
     </div>
   </div>
@@ -599,15 +604,15 @@
 
       <div id="editor-toolbar">
         <div class="tool-group">
-          <button class="tool-btn" onclick="HISTORY.undo()" title="আগের অবস্থায় ফেরো" aria-label="আগের অবস্থায় ফেরো">↩</button>
-          <button class="tool-btn" onclick="HISTORY.redo()" title="আবার করো" aria-label="আবার করো">↪</button>
-          <button class="tool-btn" onclick="executeEditorCommand('removeFormat')" title="ফরম্যাট মুছো" aria-label="ফরম্যাট মুছো">ফরম্যাট মুছো</button>
-          <button class="tool-btn" data-paginate-btn onclick="paginateDocumentProgressive()" title="আবার চাপ দিলে আরো ঘন করে সুন্দরভাবে সাজাবে">সাজাও</button>
-          <button class="tool-btn" id="paginate-reset-btn" data-paginate-reset onclick="resetPaginateCompact()" title="সাধারণ ফাঁকে ফিরিয়ে নাও" aria-label="সাধারণ ফাঁকে ফিরিয়ে নাও">↺</button>
+          <button class="tool-btn" onclick="HISTORY.undo()" title="Undo" aria-label="Undo">↩</button>
+          <button class="tool-btn" onclick="HISTORY.redo()" title="Redo" aria-label="Redo">↪</button>
+          <button class="tool-btn" onclick="executeEditorCommand('removeFormat')" title="Clear formatting" aria-label="Clear formatting">Clear formatting</button>
+          <button class="tool-btn" data-paginate-btn onclick="paginateDocumentProgressive()" title="Tap again to pack it tighter, neatly">Tidy up</button>
+          <button class="tool-btn" id="paginate-reset-btn" data-paginate-reset onclick="resetPaginateCompact()" title="Reset to normal spacing" aria-label="Reset to normal spacing">↺</button>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" onclick="addPageAfterCurrent()">পৃষ্ঠা যোগ</button>
-          <button class="tool-btn" onclick="removeCurrentPage()">পৃষ্ঠা বাদ</button>
+          <button class="tool-btn" onclick="addPageAfterCurrent()">Add page</button>
+          <button class="tool-btn" onclick="removeCurrentPage()">Remove page</button>
         </div>
         <div class="tool-group">
           <select class="tool-select" onchange="executeEditorCommand('fontName', this.value)">
@@ -617,31 +622,31 @@
             <option value="Georgia">Georgia</option>
           </select>
           <select class="tool-select" onchange="executeEditorCommand('fontSize', this.value)">
-            <option value="3">স্বাভাবিক</option>
-            <option value="1">ছোট</option>
-            <option value="4">বড়</option>
-            <option value="5">শিরোনাম ২</option>
-            <option value="6">শিরোনাম ১</option>
+            <option value="3">Normal</option>
+            <option value="1">Small</option>
+            <option value="4">Large</option>
+            <option value="5">Heading 2</option>
+            <option value="6">Heading 1</option>
           </select>
-          <button class="tool-btn" onclick="decreaseSelectedFontSize()" title="লেখা ছোট করো (বারবার চাপ দিলে আরো ছোট হবে)">A−</button>
-          <button class="tool-btn" onclick="increaseSelectedFontSize()" title="লেখা বড় করো (বারবার চাপ দিলে আরো বড় হবে)">A+</button>
+          <button class="tool-btn" onclick="decreaseSelectedFontSize()" title="Smaller text (tap again for even smaller)" aria-label="Smaller text">A−</button>
+          <button class="tool-btn" onclick="increaseSelectedFontSize()" title="Bigger text (tap again for even bigger)" aria-label="Bigger text">A+</button>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" id="btn-bold" onclick="executeEditorCommand('bold')" title="মোটা" aria-label="মোটা"><b>B</b></button>
-          <button class="tool-btn" id="btn-italic" onclick="executeEditorCommand('italic')" title="বাঁকা" aria-label="বাঁকা"><i>I</i></button>
-          <button class="tool-btn" id="btn-underline" onclick="executeEditorCommand('underline')" title="নিচে দাগ" aria-label="নিচে দাগ"><u>U</u></button>
-          <div class="color-btn-container" title="লেখার রঙ"><span>A</span><input type="color" onmousedown="saveEditorSelectionForColorPicker()" onchange="applyColorCommand('foreColor', this.value)"></div>
-          <div class="color-btn-container" title="হাইলাইটের রঙ" style="background:#fef08a;"><span></span><input type="color" value="#ffff00" onmousedown="saveEditorSelectionForColorPicker()" onchange="applyColorCommand('hiliteColor', this.value)"></div>
+          <button class="tool-btn" id="btn-bold" onclick="executeEditorCommand('bold')" title="Bold" aria-label="Bold"><b>B</b></button>
+          <button class="tool-btn" id="btn-italic" onclick="executeEditorCommand('italic')" title="Italic" aria-label="Italic"><i>I</i></button>
+          <button class="tool-btn" id="btn-underline" onclick="executeEditorCommand('underline')" title="Underline" aria-label="Underline"><u>U</u></button>
+          <div class="color-btn-container" title="Text colour"><span>A</span><input type="color" onmousedown="saveEditorSelectionForColorPicker()" onchange="applyColorCommand('foreColor', this.value)"></div>
+          <div class="color-btn-container" title="Highlight colour" style="background:#fef08a;"><span></span><input type="color" value="#ffff00" onmousedown="saveEditorSelectionForColorPicker()" onchange="applyColorCommand('hiliteColor', this.value)"></div>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" id="btn-justifyLeft" onclick="executeEditorCommand('justifyLeft')" title="বাঁয়ে সাজাও" aria-label="বাঁয়ে সাজাও">⫷</button>
-          <button class="tool-btn" id="btn-justifyCenter" onclick="executeEditorCommand('justifyCenter')" title="মাঝখানে সাজাও" aria-label="মাঝখানে সাজাও">≡</button>
-          <button class="tool-btn" id="btn-justifyRight" onclick="executeEditorCommand('justifyRight')" title="ডানে সাজাও" aria-label="ডানে সাজাও">⫸</button>
-          <button class="tool-btn" id="btn-justifyFull" onclick="executeEditorCommand('justifyFull')" title="দুই পাশ মিলিয়ে সাজাও" aria-label="দুই পাশ মিলিয়ে সাজাও">▤</button>
+          <button class="tool-btn" id="btn-justifyLeft" onclick="executeEditorCommand('justifyLeft')" title="Align left" aria-label="Align left">⫷</button>
+          <button class="tool-btn" id="btn-justifyCenter" onclick="executeEditorCommand('justifyCenter')" title="Align centre" aria-label="Align centre">≡</button>
+          <button class="tool-btn" id="btn-justifyRight" onclick="executeEditorCommand('justifyRight')" title="Align right" aria-label="Align right">⫸</button>
+          <button class="tool-btn" id="btn-justifyFull" onclick="executeEditorCommand('justifyFull')" title="Justify" aria-label="Justify">▤</button>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" onclick="executeEditorCommand('insertUnorderedList')">• তালিকা</button>
-          <button class="tool-btn" onclick="executeEditorCommand('insertOrderedList')">১. তালিকা</button>
+          <button class="tool-btn" onclick="executeEditorCommand('insertUnorderedList')">• List</button>
+          <button class="tool-btn" onclick="executeEditorCommand('insertOrderedList')">1. List</button>
         </div>
       </div>
 
@@ -981,14 +986,17 @@
     (function () {
       const panel = () => document.getElementById('export-menu-panel');
       const trigger = () => document.getElementById('paperly-download-btn') || document.getElementById('topbar-export-btn');
+      let popEsc = null;
       function closeExportMenu() {
         const p = panel(), t = trigger();
+        if (popEsc) { popEsc(); popEsc = null; }
         if (p) { p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); }
         if (t) { t.setAttribute('aria-expanded', 'false'); t.classList.remove('active'); }
       }
       function openExportMenu() {
         const p = panel(), t = trigger();
         if (!p || !t) return;
+        if (window.paperlyClosePanels) window.paperlyClosePanels('export-menu-panel');
         renderItems(p);
         p.classList.add('open'); p.setAttribute('aria-hidden', 'false');
         t.setAttribute('aria-expanded', 'true'); t.classList.add('active');
@@ -997,6 +1005,7 @@
         let top = r.bottom + 6;
         if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
         p.style.left = left + 'px'; p.style.top = top + 'px';
+        if (window.paperlyPushEsc && !popEsc) popEsc = window.paperlyPushEsc(closeExportMenu);
       }
       window.toggleExportMenu = function (e) {
         if (e) e.stopPropagation();
@@ -1027,7 +1036,7 @@
         });
       }
       document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('#export-menu-panel')) closeExportMenu(); });
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !(window.paperlyEscDepth && window.paperlyEscDepth())) closeExportMenu(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !popEsc && !(window.paperlyEscDepth && window.paperlyEscDepth())) closeExportMenu(); });
       window.addEventListener('resize', closeExportMenu);
       const legacy = document.getElementById('export-legacy-buttons');
       let savedHtml = null;

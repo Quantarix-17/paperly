@@ -74,16 +74,98 @@ function resolveUsableAIModel(cfg) {
 }
 window.resolveUsableAIModel = resolveUsableAIModel;
 
+// ===== ONE USABLE-GEMINI RESOLUTION (2026-12-25 hunt) =====
+// Root cause of the false "Gemini API key পাওয়া যায়নি": entries that
+// chat happily uses were invisible to the old lookup, which only
+// accepted resolveAIModelApiType() === 'gemini'. That misses a keyed
+// entry saved as apiType 'auto'/'openai' against Gemini's
+// OpenAI-compatible endpoint (generativelanguage.googleapis.com/.../
+// openai/... guesses 'openai'), an entry known only by its gemini-*
+// modelId, and a remote-controlled entry. It also missed keys the
+// keyguard holds only in sessionStorage (by entry id) while the
+// in-state copy still has apiKey ''. Recognition is therefore by
+// SHAPE, in two strengths:
+//   2 (strong) apiType 'gemini', generativelanguage.googleapis.com
+//      host on ANY path, or _remoteControlled — certainly Gemini.
+//   1 (weak)   modelId starting 'gemini-' only — probably Gemini,
+//      but could be a third-party gateway, so it never outranks a
+//      strong entry's key.
+// Keys are read in-memory only: never logged, never written back.
+function geminiModelShape(m) {
+  if (!m || typeof m !== 'object') return 0;
+  const type = String(m.apiType || '').trim().toLowerCase();
+  let host = '';
+  try { host = new URL(completeAIBareUrl(m.apiUrl || '')).hostname.toLowerCase(); } catch (_) {}
+  if (type === 'gemini' || m._remoteControlled ||
+      /(^|\.)generativelanguage\.googleapis\.com$/.test(host)) return 2;
+  const id = String(m.modelId || '').trim().toLowerCase().replace(/^models\//, '');
+  return /^gemini-/.test(id) ? 1 : 0;
+}
+function isGeminiShapedAIModel(m) { return geminiModelShape(m) > 0; }
+function _sessionModelKeys() {
+  try {
+    const kg = (typeof window !== 'undefined') && window.__paperlyKeyguard;
+    const map = kg && typeof kg.rt === 'function' ? kg.rt() : null;
+    return (map && typeof map === 'object') ? map : null;
+  } catch (_) { return null; }
+}
+// Effective key for an entry: its own, else the keyguard session copy
+// keyed by entry id. Whitespace/zero-width paste artefacts stripped
+// (the Gemini branch puts the key in the URL, where they would break it).
+function effectiveAIModelKey(m, sessionKeys) {
+  const clean = v => String(v || '').replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '');
+  const own = clean(m && m.apiKey);
+  if (own) return own;
+  const map = sessionKeys === undefined ? _sessionModelKeys() : sessionKeys;
+  return (m && m.id && map) ? clean(map[m.id]) : '';
+}
+// Native Gemini URL for a model id. An already-correct v1beta
+// generateContent URL is kept; anything else (OpenAI-compatible path,
+// foreign/missing host, stale model in the path, embedded ?key=) is
+// normalized to the canonical native endpoint Decision 2 needs.
+function paperlyNativeGeminiUrl(rawUrl, modelId) {
+  const id = String(modelId || '').trim().replace(/^models\//i, '');
+  const canonical = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+    encodeURIComponent(id) + ':generateContent';
+  if (!id) return canonical;
+  try {
+    const u = new URL(completeAIBareUrl(rawUrl || ''));
+    if (/(^|\.)generativelanguage\.googleapis\.com$/i.test(u.hostname)) {
+      const f = normalizeAIModelApiUrl(u.toString(), 'gemini', id);
+      const fu = new URL(f.url);
+      fu.searchParams.delete('key');
+      if (fu.pathname === '/v1beta/models/' + id + ':generateContent') return fu.toString();
+    }
+  } catch (_) {}
+  return canonical;
+}
+// The single usable keyed-Gemini resolution. Decision routing and its
+// unavailable-reason both go through this (via decision-model.js), so
+// they can never disagree about whether a Gemini key exists.
+// Preference: strong shape over weak, proven-ok status over a stale
+// সমস্যা entry, then the active entry, then list order. Returns a
+// synthesized COPY (apiType 'gemini', native URL, effective key) —
+// state entries are never mutated. Null only when no keyed
+// Gemini-shaped entry exists anywhere.
 function findGeminiModelConfig() {
   const list = AI_MODELS_STATE.models || [];
-  const hasKey = m => !!(m && String(m.apiKey || '').trim());
-  const active = getActiveAIModel();
-  if (active && resolveAIModelApiType(active) === 'gemini' && hasKey(active)) return active;
-  // A keyless Gemini entry (e.g. a duplicate card) must never shadow a
-  // keyed one — Decision 2 reported "no Gemini API key" while chat on
-  // the keyed entry worked in the same session.
-  return list.find(m => resolveAIModelApiType(m) === 'gemini' && hasKey(m))
-      || list.find(m => resolveAIModelApiType(m) === 'gemini') || null;
+  const sessionKeys = _sessionModelKeys();
+  const activeId = AI_MODELS_STATE.activeModelId;
+  const candidates = list
+    .map((m, i) => ({ m, i, shape: geminiModelShape(m), key: effectiveAIModelKey(m, sessionKeys) }))
+    .filter(c => c.shape > 0 && c.key);
+  candidates.sort((a, b) =>
+    (b.shape - a.shape) ||
+    ((b.m.status === 'ok') - (a.m.status === 'ok')) ||
+    ((b.m.id === activeId) - (a.m.id === activeId)) ||
+    (a.i - b.i));
+  if (!candidates.length) return null;
+  const pick = candidates[0];
+  return Object.assign({}, pick.m, {
+    apiType: 'gemini',
+    apiKey: pick.key,
+    apiUrl: paperlyNativeGeminiUrl(pick.m.apiUrl, pick.m.modelId)
+  });
 }
 
 function generateModelId() {
@@ -1595,12 +1677,22 @@ function aiModelDisplayName(m) {
   if (m && m._remoteControlled) return paperlyPrettyModelName(m.modelId);
   return (m && m.name) || paperlyPrettyModelName(m && m.modelId);
 }
-function _aiModelGroupKey(m) {
-  // Remote-controlled Gemini entries: the running model is the identity.
-  // Their saved URLs/keys/options differ per old entry, which kept the
-  // duplicate cards visible after the first dedupe pass. Display-only
-  // grouping; state entries are untouched and remove mode lists all.
-  if (m && m._remoteControlled) return 'remote\n' + (m.apiType || 'gemini') + '\n' + (m.modelId || '');
+function _aiModelGroupKey(m, remoteModelIds) {
+  // Remote Gemini entries: the running model is the identity, full
+  // stop. The old key also split on apiType, so the same running
+  // model saved once as 'gemini' and once as 'auto'/'openai' (the
+  // OpenAI-compatible endpoint) rendered as two cards — one সমস্যা,
+  // one ঠিক আছে (2026-12-25 hunt). URL, key, status and options are
+  // likewise NOT part of the identity. A Gemini-shaped entry whose
+  // modelId is one of the remote-controlled models joins that group
+  // even if its own _remoteControlled flag is missing/stale.
+  // Display-only grouping; state entries untouched, remove mode
+  // still lists every entry.
+  const modelId = String((m && m.modelId) || '').trim().toLowerCase().replace(/^models\//, '');
+  if (m && modelId && geminiModelShape(m) > 0 &&
+      (m._remoteControlled || (remoteModelIds && remoteModelIds.has(modelId)))) {
+    return 'remote-gemini\n' + modelId;
+  }
   return [
     m.apiType || '', String(m.apiUrl || '').trim().replace(/\/+$/, ''),
     m.apiKey || '', m.modelId || '', m.authType || 'auto',
@@ -1610,20 +1702,41 @@ function _aiModelGroupKey(m) {
     m.extraHeaders || '', m.extraBody || ''
   ].join('\n');
 }
-// Groups in list order; the representative is the active entry when the
-// group contains it (so "এখন চলছে" and the select bar always point at a
-// visible card), otherwise the first entry of the group.
+// Groups in list order. Representative: keyed+ok first (a সমস্যা entry
+// must never shadow the ঠিক আছে one for the same model), then keyed,
+// then ok, then the active entry, then list order. Keyed means an
+// effective key (own or keyguard session copy). The group also
+// carries activeMember so "এখন চলছে" stays truthful when the
+// representative is a healthier sibling of the active entry.
 function aiModelDisplayGroups(models, activeModelId) {
+  const list = models || [];
+  const remoteModelIds = new Set(list
+    .filter(m => m && m._remoteControlled && geminiModelShape(m) > 0)
+    .map(m => String(m.modelId || '').trim().toLowerCase().replace(/^models\//, ''))
+    .filter(Boolean));
+  const sessionKeys = _sessionModelKeys();
+  const rank = m => {
+    const keyed = !!effectiveAIModelKey(m, sessionKeys);
+    const ok = m.status === 'ok';
+    return [(keyed && ok) ? 1 : 0, keyed ? 1 : 0, ok ? 1 : 0,
+            m.id === activeModelId ? 1 : 0];
+  };
   const groups = [];
   const byKey = new Map();
-  (models || []).forEach(m => {
-    const key = _aiModelGroupKey(m);
+  list.forEach(m => {
+    const key = _aiModelGroupKey(m, remoteModelIds);
     let g = byKey.get(key);
-    if (!g) { g = { rep: m, members: [] }; byKey.set(key, g); groups.push(g); }
+    if (!g) {
+      g = { rep: m, members: [], activeMember: null,
+            kind: key.indexOf('remote-gemini\n') === 0 ? 'remote-gemini' : 'exact' };
+      byKey.set(key, g); groups.push(g);
+    }
     g.members.push(m);
-    // Representative: active entry, else one that actually has a key.
-    if (m.id === activeModelId) g.rep = m;
-    else if (g.rep.id !== activeModelId && !String(g.rep.apiKey || '').trim() && String(m.apiKey || '').trim()) g.rep = m;
+    if (m.id === activeModelId) g.activeMember = m;
+    const a = rank(m), b = rank(g.rep);
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) { if (a[i] > b[i]) g.rep = m; break; }
+    }
   });
   return groups;
 }
@@ -1708,8 +1821,18 @@ function renderAIModelsListInModal() {
   const editIcon = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14 7 3 3"/></svg>`;
   const keyIcon = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3"/><path d="m16 7 3 3"/></svg>`;
   const _groups = aiModelDisplayGroups(AI_MODELS_STATE.models, AI_MODELS_STATE.activeModelId);
-  listEl.innerHTML = _testAllBar + _groups.map((g, idx) => { const m = g.rep; return `
-    <div class="ai-model-card ${m.id === AI_MODELS_STATE.activeModelId ? 'active' : ''}"
+  listEl.innerHTML = _testAllBar + _groups.map((g, idx) => { const m = g.rep;
+    // Representative may be a healthier sibling of the active entry:
+    // "এখন চলছে" belongs to the group, not only to the rep's own id.
+    const groupActive = !!g.activeMember;
+    const hidden = g.members.length - 1;
+    const hiddenNote = hidden > 0
+      ? (g.kind === 'remote-gemini'
+          ? `এই একই model-এর আরো ${hidden}টা entry এই card-এর আড়ালে আছে (মোট ${g.members.length}টা entry) — সবগুলো দেখতে উপরের “সরাও” চাপ দাও। কোনোটাই মোছা হয়নি।`
+          : `আরো ${hidden}টা হুবহু একই entry আছে — সবগুলো দেখতে উপরের “সরাও” চাপ দাও। কোনোটাই মোছা হয়নি।`)
+      : '';
+    return `
+    <div class="ai-model-card ${groupActive ? 'active' : ''}"
       draggable="true"
       data-model-id="${m.id}"
       ondragstart="handleModelDragStart(event, '${m.id}')"
@@ -1720,18 +1843,18 @@ function renderAIModelsListInModal() {
       <span class="ai-model-order-badge">${idx + 1}</span>
       <div class="ai-model-card-main">
         <div class="ai-model-card-title">
-          ${m.id === AI_MODELS_STATE.activeModelId ? '<span class="ai-model-active-dot" title="এখন এই model চলছে"></span>' : ''}
-          <strong>${escapeHTML(aiModelDisplayName(m))}</strong>
-          ${m.id === AI_MODELS_STATE.activeModelId ? '<span class="ai-model-badge ok">এখন চলছে</span>' : ''}
-          ${m._remoteControlled ? '<span class="ai-model-badge idle" title="Paperly থেকে ঠিক করা model">Paperly-র model</span>' : ''}
+          ${groupActive ? '<span class="ai-model-active-dot" title="এখন এই model চলছে"></span>' : ''}
+          <strong>${escapeHTML(g.kind === 'remote-gemini' ? paperlyPrettyModelName(m.modelId) : aiModelDisplayName(m))}</strong>
+          ${groupActive ? '<span class="ai-model-badge ok">এখন চলছে</span>' : ''}
+          ${(m._remoteControlled || g.kind === 'remote-gemini') ? '<span class="ai-model-badge idle" title="Paperly থেকে ঠিক করা model">Paperly-র model</span>' : ''}
           ${aiModelStatusBadgeHTML(m)}
           <button class="ai-model-info-btn" onclick="toggleModelInfoPopover('${m.id}')" title="Model-এর তথ্য" aria-label="Model-এর তথ্য">${infoIcon}</button>
         </div>
         <div class="ai-model-card-sub">${escapeHTML(m.modelId)}</div>
         ${m._remoteControlled && (m.name !== aiModelDisplayName(m) || (m._userModelId && m._userModelId !== m.modelId)) ?
           `<div class="ai-model-card-sub" style="opacity:.75">তোমার entry: ${escapeHTML(m.name)}${m._userModelId && m._userModelId !== m.modelId ? ' · তোমার বাছাই: ' + escapeHTML(m._userModelId) : ''}</div>` : ''}
-        ${g.members.length > 1 ?
-          `<div class="ai-model-card-sub" style="opacity:.75">আরো ${g.members.length - 1}টা হুবহু একই entry আছে — সবগুলো দেখতে উপরের “সরাও” চাপ দাও। কোনোটাই মোছা হয়নি।</div>` : ''}
+        ${hiddenNote ?
+          `<div class="ai-model-card-sub" style="opacity:.75">${hiddenNote}</div>` : ''}
         <div class="ai-model-info-popover" id="popover-${m.id}">
           <span class="info-label">Model ID</span><span class="info-value">${escapeHTML(m.modelId)}</span>
           <span class="info-label">API URL</span><span class="info-value">${escapeHTML(m.apiUrl)}</span>
@@ -1829,9 +1952,13 @@ function renderAIModelSelectBar() {
   } else {
     // Same de-duplication as the Settings list: one option per distinct
     // effective model, labelled by the model really running.
-    select.innerHTML = aiModelDisplayGroups(AI_MODELS_STATE.models, AI_MODELS_STATE.activeModelId).map(g =>
-      `<option value="${g.rep.id}" ${g.rep.id === AI_MODELS_STATE.activeModelId ? 'selected' : ''}>${escapeHTML(aiModelDisplayName(g.rep))}</option>`
-    ).join('');
+    select.innerHTML = aiModelDisplayGroups(AI_MODELS_STATE.models, AI_MODELS_STATE.activeModelId).map(g => {
+      // Value/selected follow the group's active member when there is
+      // one (the representative may be a healthier sibling); the label
+      // is the model really running either way.
+      const shown = g.activeMember || g.rep;
+      return `<option value="${shown.id}" ${shown.id === AI_MODELS_STATE.activeModelId ? 'selected' : ''}>${escapeHTML(g.kind === 'remote-gemini' ? paperlyPrettyModelName(g.rep.modelId) : aiModelDisplayName(g.rep))}</option>`;
+    }).join('');
   }
   sizeAIModelSelect();
   syncActiveModelVisualTheme();
@@ -2201,6 +2328,10 @@ window.loadAIModelsState = loadAIModelsState;
 window.saveAIModelsState = saveAIModelsState;
 window.getActiveAIModel = getActiveAIModel;
 window.findGeminiModelConfig = findGeminiModelConfig;
+window.geminiModelShape = geminiModelShape;
+window.isGeminiShapedAIModel = isGeminiShapedAIModel;
+window.effectiveAIModelKey = effectiveAIModelKey;
+window.paperlyNativeGeminiUrl = paperlyNativeGeminiUrl;
 window.setActiveAIModel = setActiveAIModel;
 window.testAIModelConnection = testAIModelConnection;
 window.handleTestAllModels = handleTestAllModels;

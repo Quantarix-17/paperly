@@ -1745,6 +1745,9 @@ const TAB_MANAGER = {
     this._loadStateIntoUI(tab);
     this._persist();
     this.renderTabBar();
+    if (typeof window.paperlyClearCopyMode === 'function') window.paperlyClearCopyMode();
+    if (window.APP_STATE) { window.APP_STATE._starterKind = null; }
+    if (typeof window.paperlySyncModeIndicators === 'function') window.paperlySyncModeIndicators();
     if (typeof displayToastNotification === 'function') displayToastNotification("নতুন সেশন শুরু হলো");
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => { if (typeof fitEditorPagesToScreen === 'function') fitEditorPagesToScreen(); });
@@ -1763,6 +1766,9 @@ const TAB_MANAGER = {
     const tab = this.createTab('খালি', state.htmlContent, state);
     TAB_FILE_OBJECTS.set(tab.id, {});
     this.switchTo(tab.id);
+    if (typeof window.paperlyClearCopyMode === 'function') window.paperlyClearCopyMode();
+    if (window.APP_STATE) { window.APP_STATE._starterKind = null; }
+    if (typeof window.paperlySyncModeIndicators === 'function') window.paperlySyncModeIndicators();
     if (typeof displayToastNotification === 'function') displayToastNotification("নতুন সেশন শুরু হলো");
   },
 
@@ -1778,6 +1784,9 @@ const TAB_MANAGER = {
     const tab = this.createTab('খালি Slide সেট', state.htmlContent, state);
     TAB_FILE_OBJECTS.set(tab.id, {});
     this.switchTo(tab.id);
+    if (typeof window.paperlyClearCopyMode === 'function') window.paperlyClearCopyMode();
+    if (window.APP_STATE) { window.APP_STATE._starterKind = null; }
+    if (typeof window.paperlySyncModeIndicators === 'function') window.paperlySyncModeIndicators();
     if (typeof displayToastNotification === 'function') displayToastNotification("নতুন সেশন শুরু হলো");
   },
 

@@ -218,6 +218,7 @@ const SLIDE_AUTO_BG_STORAGE_KEY = 'aipdf_slide_auto_background_mode';
 const SLIDE_AUTO_BG_LEGACY_KEY = 'aipdf_slide_auto_background_enabled';
 const SLIDE_AUTO_BG_MODES = ['off', 'single', 'varied'];
 const SLIDE_AUTO_BG_MODE_LABELS = { off: 'বন্ধ', single: 'একটি', varied: 'বিভিন্ন' };
+const SLIDE_AUTO_BG_MODE_LABELS_EN = { off: 'Off', single: 'One', varied: 'Varied' };
 
 function getSlideAutoBackgroundMode() {
   try {
@@ -249,10 +250,10 @@ function _updateAutoBgButtonLabel() {
   const btn = document.getElementById('slide-auto-bg-toggle-btn');
   if (!btn) return;
   const mode = getSlideAutoBackgroundMode();
-  const label = SLIDE_AUTO_BG_MODE_LABELS[mode] || 'বন্ধ';
+  const label = SLIDE_AUTO_BG_MODE_LABELS_EN[mode] || 'Off';
   btn.classList.toggle('active', mode !== 'off');
   btn.setAttribute('aria-pressed', mode !== 'off' ? 'true' : 'false');
-  btn.innerHTML = `${typeof getUIIcon === 'function' ? getUIIcon('background') : ''} অটো ব্যাকগ্রাউন্ড: ${label}`;
+  btn.innerHTML = `${typeof getUIIcon === 'function' ? getUIIcon('background') : ''} Auto Background: ${label}`;
 }
 
 function cycleSlideAutoBackgroundMode() {
@@ -285,21 +286,22 @@ function toggleSlideAutoBackground() { cycleSlideAutoBackgroundMode(); }
 function openSlideAutoBgMenu(ev) {
   if (ev) { ev.preventDefault(); ev.stopPropagation(); }
   closeSlideAutoBgMenu();
+  if (typeof _setSlideStudioPanel === 'function') _setSlideStudioPanel(null);
   const btn = document.getElementById('slide-auto-bg-toggle-btn');
   const cur = getSlideAutoBackgroundMode();
   const opts = [
-    ['off', 'বন্ধ', 'নতুন ডেকে সাদামাটা সাদা ক্যানভাস থাকবে'],
-    ['single', 'একটি', 'একটা ডিজাইন করা ব্যাকগ্রাউন্ড সব Slide-এ বসবে'],
-    ['varied', 'বিভিন্ন', 'মিলিয়ে-সাজানো ব্যাকগ্রাউন্ডের সেট, প্রতিটি Slide-এর ভূমিকা অনুযায়ী']
+    ['off', 'Off', 'নতুন ডেকে সাদামাটা সাদা ক্যানভাস থাকবে'],
+    ['single', 'One', 'একটা ডিজাইন করা ব্যাকগ্রাউন্ড সব Slide-এ বসবে'],
+    ['varied', 'Varied', 'মিলিয়ে-সাজানো ব্যাকগ্রাউন্ডের সেট, প্রতিটি Slide-এর ভূমিকা অনুযায়ী']
   ];
   const menu = document.createElement('div');
   menu.id = 'slide-auto-bg-menu';
   menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', 'অটো ব্যাকগ্রাউন্ড বেছে নাও');
+  menu.setAttribute('aria-label', 'Auto Background');
   menu.style.cssText = 'position:fixed;z-index:10060;width:min(320px,92vw);padding:8px;border-radius:16px;' +
     'background:var(--surface-strong,#fff);color:var(--text-primary,#111827);' +
     'border:1px solid var(--border-color,rgba(0,0,0,.14));box-shadow:0 18px 50px rgba(0,0,0,.28);font-family:inherit';
-  menu.innerHTML = '<div style="font-weight:800;font-size:14px;padding:6px 10px 2px">অটো ব্যাকগ্রাউন্ড</div>' +
+  menu.innerHTML = '<div style="font-weight:800;font-size:14px;padding:6px 10px 2px">Auto Background</div>' +
     '<div style="font-size:12px;opacity:.72;padding:0 10px 8px">পরের তৈরি ডেকের জন্য — এখনকার Slide বদলাবে না</div>' +
     opts.map(([mode, label, desc]) =>
       `<button type="button" role="menuitemradio" aria-checked="${mode === cur}" data-mode="${mode}"
@@ -323,6 +325,7 @@ function openSlideAutoBgMenu(ev) {
         ' — পরের তৈরি ডেকে কাজ করবে।');
     }
   }));
+  if (window.paperlyPushEsc) menu._popEsc = window.paperlyPushEsc(closeSlideAutoBgMenu);
   setTimeout(() => document.addEventListener('mousedown', _autoBgMenuOutside), 0);
 }
 function _autoBgMenuOutside(e) {
@@ -331,6 +334,7 @@ function _autoBgMenuOutside(e) {
 }
 function closeSlideAutoBgMenu() {
   const m = document.getElementById('slide-auto-bg-menu');
+  if (m && m._popEsc) m._popEsc();
   if (m) m.remove();
   document.removeEventListener('mousedown', _autoBgMenuOutside);
 }
@@ -345,7 +349,7 @@ function toggleSlideWheelNav() {
   try { localStorage.setItem(SLIDE_WHEEL_NAV_KEY, next ? '1' : '0'); } catch (_) {}
   const b = document.getElementById('slide-wheel-toggle-btn');
   if (b) {
-    b.textContent = 'স্ক্রলে Slide বদল: ' + (next ? 'চালু' : 'বন্ধ');
+    b.textContent = 'Wheel slide change: ' + (next ? 'On' : 'Off');
     b.classList.toggle('active', next);
     b.setAttribute('aria-pressed', next ? 'true' : 'false');
   }
@@ -387,12 +391,11 @@ function _showSlideDeleteUndo(deck, slide, index) {
 
 // ---- Layout picker: real control that converts the current slide ----
 const SLIDE_LAYOUT_LABELS_BN = {
-  content: 'সাধারণ (শিরোনাম + পয়েন্ট)', title: 'শুধু শিরোনাম', section: 'অধ্যায়ের শুরু',
-  two_column: 'দুই কলাম', three_column: 'তিন কলাম', cards: 'কার্ড', table: 'টেবিল',
-  timeline: 'ধাপে ধাপে (টাইমলাইন)', agenda: 'সূচি', stats: 'সংখ্যা/পরিসংখ্যান',
-  big_stat: 'বড় সংখ্যা', quote: 'উদ্ধৃতি', comparison: 'তুলনা (ভালো/খারাপ)',
-  faq: 'প্রশ্ন-উত্তর', visual_left: 'ছবি বামে + লেখা', visual_focus: 'বড় ছবি',
-  icon_row: 'আইকনের সারি', profiles: 'পরিচিতি কার্ড', free: 'মুক্ত সাজানো'
+  content: 'Content', title: 'Title only', section: 'Section', two_column: 'Two columns',
+  three_column: 'Three columns', cards: 'Cards', table: 'Table', timeline: 'Timeline',
+  agenda: 'Agenda', stats: 'Stats', big_stat: 'Big stat', quote: 'Quote',
+  comparison: 'Comparison', faq: 'FAQ', visual_left: 'Image left', visual_focus: 'Big image',
+  icon_row: 'Icon row', profiles: 'Profiles', free: 'Free'
 };
 let _slideLayoutPickerOpen = false;
 
@@ -404,7 +407,8 @@ let _slideLayoutPickerOpen = false;
 // place the three booleans are written (renderSlideDeckPreview normalizes
 // any legacy multi-open state as a backstop). The panels live in one sheet
 // BELOW the preview (bottom sheet on mobile), never above it.
-const SLIDE_STUDIO_PANEL_TITLES = { layout: 'লেআউট', background: 'ব্যাকগ্রাউন্ড', theme: 'থিম' };
+const SLIDE_STUDIO_PANEL_TITLES = { layout: 'Layout', background: 'Background', theme: 'Theme' };
+let _slideStudioPanelPopEsc = null;
 let _slideStudioLastPanel = null;
 function _slideStudioOpenPanelName() {
   if (_slideLayoutPickerOpen) return 'layout';
@@ -414,6 +418,11 @@ function _slideStudioOpenPanelName() {
 }
 function _setSlideStudioPanel(name) {
   if (name !== 'layout' && name !== 'background' && name !== 'theme') name = null;
+  if (name && typeof closeSlideAutoBgMenu === 'function') closeSlideAutoBgMenu();
+  if (name && !_slideStudioPanelPopEsc && window.paperlyPushEsc) {
+    _slideStudioPanelPopEsc = window.paperlyPushEsc(() => _setSlideStudioPanel(null));
+  }
+  if (!name && _slideStudioPanelPopEsc) { const pop = _slideStudioPanelPopEsc; _slideStudioPanelPopEsc = null; pop(); }
   _slideLayoutPickerOpen = name === 'layout';
   _slideBackgroundPickerOpen = name === 'background';
   if (typeof _slideThemePickerOpen !== 'undefined') _slideThemePickerOpen = name === 'theme';
@@ -484,124 +493,150 @@ function _splitHeadText(line) {
   if (m.length >= 2 && m[0].length <= 60) return [m[0].trim(), m.slice(1).join(' — ').trim()];
   return [String(line).trim(), ''];
 }
+// ---- Non-destructive layout switching ----
+// Switching layout used to write placeholder bullets ("নতুন পয়েন্ট",
+// "কার্ড 1"…) into the slide permanently and let the theme hero
+// background replace the slide's own. Now: the exact state of the
+// layout being left is snapshotted (content + background fields), a
+// previously-used layout is restored from its snapshot verbatim, and a
+// first-time layout is derived ONLY from real existing lines — never
+// padded with placeholder points. The effective background is pinned
+// so title/section/quote hero theming cannot change it under the user;
+// switching back restores the original (unpinned) background fields.
+const _SLIDE_LAYOUT_SNAPSHOT_FIELDS = ['layout', 'title', 'subtitle', 'bullets', 'columns',
+  'cards', 'table', 'steps', 'agenda', 'stats', 'stat', 'quote', 'comparison', 'faq',
+  'profiles', 'icons', 'blocks', 'align', 'caption', 'visual', 'phRaw', 'bg', 'customBg', 'bgIndex', 'elements'];
+const _SLIDE_PLACEHOLDER_LINE = /^(নতুন পয়েন্ট|কার্ড \d+|সারি \d+|ধাপ \d+|বিষয় \d+|মান \d+|প্রশ্ন \d+|নাম \d+|New point)$/;
+function _slideLayoutClone(v) {
+  if (v == null) return v == null ? null : v;
+  try { return JSON.parse(JSON.stringify(v)); } catch (_) { return v; }
+}
+function _snapshotSlideLayout(slide) {
+  const snap = {};
+  _SLIDE_LAYOUT_SNAPSHOT_FIELDS.forEach(k => { snap[k] = _slideLayoutClone(slide[k] == null ? null : slide[k]); });
+  return snap;
+}
+function _restoreSlideLayoutSnapshot(slide, snap) {
+  _SLIDE_LAYOUT_SNAPSHOT_FIELDS.forEach(k => { slide[k] = _slideLayoutClone(snap[k] == null ? null : snap[k]); });
+  if (typeof resolveSlideVisualSVG === 'function') {
+    try { slide.visualSVG = resolveSlideVisualSVG(slide.visual); } catch (_) {}
+  }
+  if (typeof _parseSlideChartData === 'function') {
+    try { slide.visualChartData = _parseSlideChartData(slide.visual); } catch (_) {}
+  }
+  if (Array.isArray(slide.blocks) && typeof _resolveBlockVisuals === 'function') {
+    try { _resolveBlockVisuals(slide.blocks); } catch (_) {}
+  }
+}
 function applySlideLayout(layout) {
   const slide = (typeof _currentSlide === 'function') ? _currentSlide() : null;
   if (!slide || SLIDE_LAYOUTS.indexOf(layout) === -1) return;
+  const currentLayout = slide.layout || 'content';
+  if (layout === currentLayout) { _setSlideStudioPanel(null); return; }
   if ((layout === 'visual_left' || layout === 'visual_focus') && !slide.visualSVG) {
     if (typeof displayToastNotification === 'function') {
-      displayToastNotification('এই Slide-এ এখনো ছবি নেই — আগে “+ ছবি” দিয়ে ছবি যোগ করো, তারপর এই লেআউট বেছে নাও।');
+      displayToastNotification('এই Slide-এ এখনো ছবি নেই — আগে “+ Image” দিয়ে ছবি যোগ করো, তারপর এই Layout বেছে নাও।');
     }
     return;
   }
-  const lines = _slideTextLines(slide);
-  const pad = (arr, min, make) => { const a = arr.slice(); while (a.length < min) a.push(make(a.length)); return a; };
-  const half = Math.ceil(lines.length / 2);
-  switch (layout) {
-    case 'content': case 'visual_left': case 'visual_focus':
-      if (!slide.bullets || !slide.bullets.length) slide.bullets = lines.length ? lines : ['নতুন পয়েন্ট'];
-      break;
-    case 'section':
-      if (!slide.subtitle) slide.subtitle = lines[0] || '';
-      break;
-    case 'two_column': case 'three_column': {
-      const n = layout === 'two_column' ? 2 : 3;
-      if (!slide.columns || slide.columns.length !== n) {
+  if (!slide.layoutSnapshots || typeof slide.layoutSnapshots !== 'object') slide.layoutSnapshots = {};
+  slide.layoutSnapshots[currentLayout] = _snapshotSlideLayout(slide);
+
+  const saved = slide.layoutSnapshots[layout];
+  if (saved) {
+    _restoreSlideLayoutSnapshot(slide, saved);
+    slide.layout = layout;
+  } else {
+    // First visit to this layout: derive from real lines only. Strip
+    // placeholder lines a previous (buggy) layout switch may have left.
+    const lines = _slideTextLines(slide).filter(l => !_SLIDE_PLACEHOLDER_LINE.test(String(l).trim()));
+    const half = Math.ceil(lines.length / 2);
+    // Pin the CURRENT effective background so the new layout's theme
+    // hero/content background cannot silently replace it.
+    if (!slide.bg && slide.bgIndex == null) {
+      const eff = (typeof _resolveSlideBackground === 'function') ? _resolveSlideBackground(slide) : null;
+      slide.bg = 'custom';
+      slide.customBg = eff ? _slideLayoutClone(eff)
+        : { css: '#ffffff', pptx: 'FFFFFF', dark: false, label: 'সাদা' };
+    }
+    switch (layout) {
+      case 'content': case 'visual_left': case 'visual_focus':
+        if (!Array.isArray(slide.bullets) || !slide.bullets.filter(b => String(b || '').trim() && !_SLIDE_PLACEHOLDER_LINE.test(String(b).trim())).length) {
+          slide.bullets = lines.slice();
+        } else {
+          slide.bullets = slide.bullets.filter(b => !_SLIDE_PLACEHOLDER_LINE.test(String(b || '').trim()));
+        }
+        break;
+      case 'section':
+        if (!slide.subtitle) slide.subtitle = lines[0] || '';
+        break;
+      case 'two_column': case 'three_column': {
+        const n = layout === 'two_column' ? 2 : 3;
         const per = Math.max(1, Math.ceil(lines.length / n));
         slide.columns = Array.from({ length: n }, (_, i) => ({
-          heading: '', bullets: pad(lines.slice(i * per, (i + 1) * per), 1, () => 'নতুন পয়েন্ট')
+          heading: '', bullets: lines.slice(i * per, (i + 1) * per)
         }));
+        break;
       }
-      break;
-    }
-    case 'cards':
-      if (!slide.cards || slide.cards.length < 2) {
-        slide.cards = pad(lines, 2, i => 'কার্ড ' + (i + 1)).map(l => {
-          const [h, t] = _splitHeadText(l); return { heading: h, text: t };
-        });
-      }
-      break;
-    case 'table':
-      if (!slide.table || !slide.table.rows || !slide.table.rows.length) {
-        slide.table = {
-          headers: ['বিষয়', 'বিবরণ'],
-          rows: pad(lines, 2, i => 'সারি ' + (i + 1)).map(l => { const [h, t] = _splitHeadText(l); return [h, t]; })
-        };
-      }
-      break;
-    case 'timeline':
-      if (!slide.steps || slide.steps.length < 2) {
-        slide.steps = pad(lines, 2, i => 'ধাপ ' + (i + 1)).map((l, i) => {
-          const [h, t] = _splitHeadText(l); return { label: t ? h : ('ধাপ ' + (i + 1)), text: t || h };
-        });
-      }
-      break;
-    case 'agenda':
-      if (!slide.agenda || slide.agenda.length < 2) slide.agenda = pad(lines, 2, i => 'বিষয় ' + (i + 1));
-      break;
-    case 'stats':
-      if (!slide.stats || slide.stats.length < 2) {
-        slide.stats = pad(lines, 2, i => 'মান ' + (i + 1)).map(l => {
-          const [h, t] = _splitHeadText(l); return { value: h, label: t };
-        });
-      }
-      break;
-    case 'big_stat':
-      if (!slide.stat || !slide.stat.value) {
-        const [h, t] = _splitHeadText(lines[0] || '১০০%');
+      case 'cards':
+        slide.cards = lines.map(l => { const [h, t] = _splitHeadText(l); return { heading: h, text: t }; });
+        break;
+      case 'table':
+        slide.table = { headers: ['', ''],
+          rows: lines.map(l => { const [h, t] = _splitHeadText(l); return [h, t]; }) };
+        break;
+      case 'timeline':
+        slide.steps = lines.map(l => { const [h, t] = _splitHeadText(l); return { label: t ? h : '', text: t || h }; });
+        break;
+      case 'agenda':
+        slide.agenda = lines.slice();
+        break;
+      case 'stats':
+        slide.stats = lines.map(l => { const [h, t] = _splitHeadText(l); return { value: h, label: t }; });
+        break;
+      case 'big_stat': {
+        const [h, t] = lines.length ? _splitHeadText(lines[0]) : ['', ''];
         slide.stat = { value: h, label: t };
-        if (!slide.bullets || !slide.bullets.length) slide.bullets = lines.slice(1);
+        if (!Array.isArray(slide.bullets) || !slide.bullets.length) slide.bullets = lines.slice(1);
+        break;
       }
-      break;
-    case 'quote':
-      if (!slide.quote || !slide.quote.text) slide.quote = { text: lines[0] || slide.title || '', author: '' };
-      break;
-    case 'comparison':
-      if (!slide.comparison) {
+      case 'quote':
+        slide.quote = { text: lines[0] || slide.title || '', author: '' };
+        break;
+      case 'comparison':
         slide.comparison = {
-          left: { heading: 'ভালো দিক', items: pad(lines.slice(0, half), 1, () => 'নতুন পয়েন্ট') },
-          right: { heading: 'খারাপ দিক', items: pad(lines.slice(half), 1, () => 'নতুন পয়েন্ট') }
+          left: { heading: '', items: lines.slice(0, half) },
+          right: { heading: '', items: lines.slice(half) }
         };
-      }
-      break;
-    case 'faq':
-      if (!slide.faq || slide.faq.length < 2) {
-        slide.faq = pad(lines, 2, i => 'প্রশ্ন ' + (i + 1)).map(l => {
-          const [h, t] = _splitHeadText(l); return { question: h, answer: t };
-        });
-      }
-      break;
-    case 'profiles':
-      if (!slide.profiles || slide.profiles.length < 2) {
-        slide.profiles = pad(lines, 2, i => 'নাম ' + (i + 1)).map(l => {
-          const [h, t] = _splitHeadText(l); return { name: h, role: t, bio: '' };
-        });
-      }
-      break;
-    case 'icon_row':
-      if (!slide.icons || slide.icons.length < 2) {
-        slide.icons = pad(lines, 2, i => 'বিষয় ' + (i + 1)).map(l => {
+        break;
+      case 'faq':
+        slide.faq = lines.map(l => { const [h, t] = _splitHeadText(l); return { question: h, answer: t }; });
+        break;
+      case 'profiles':
+        slide.profiles = lines.map(l => { const [h, t] = _splitHeadText(l); return { name: h, role: t, bio: '' }; });
+        break;
+      case 'icon_row':
+        slide.icons = lines.map(l => {
           const [h, t] = _splitHeadText(l);
           return { element: { id: 'sun', size: 20, x: 0, y: 0, rotate: 0, color: null, color2: null }, label: h, text: t };
         });
-      }
-      break;
-    case 'free':
-      if (!slide.blocks || !slide.blocks.length) {
+        break;
+      case 'free':
         slide.blocks = [
           ...(slide.title ? [{ type: 'heading', text: slide.title }] : []),
-          { type: 'bullets', items: lines.length ? lines : ['নতুন পয়েন্ট'] }
+          ...(lines.length ? [{ type: 'bullets', items: lines.slice() }] : [])
         ];
-      }
-      break;
-    default: break; // title
+        break;
+      default: break; // title: title/subtitle only, nothing injected
+    }
+    slide.layout = layout;
   }
-  slide.layout = layout;
   _setSlideStudioPanel(null);
   if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(APP_STATE.slideDeck);
   renderSlideDeckPreview(APP_STATE.slideDeck);
   if (typeof displayToastNotification === 'function') {
-    displayToastNotification('লেআউট বদলে হলো: ' + (SLIDE_LAYOUT_LABELS_BN[layout] || layout) +
-      ' — লেখায় ক্লিক করেই এডিট করতে পারবে।');
+    displayToastNotification('Layout বদলে হলো: ' + (SLIDE_LAYOUT_LABELS_BN[layout] || layout) +
+      ' — তোমার লেখা একই আছে, আগের Layout-এ ফিরলে আগের সাজানোও ফিরে আসবে।');
   }
 }
 function _renderLayoutPickerPanel(deck) {
@@ -613,7 +648,7 @@ function _renderLayoutPickerPanel(deck) {
       background:${l === cur ? 'rgba(79,125,243,.15)' : 'transparent'};color:inherit">
       ${l === cur ? '✓ ' : ''}${SLIDE_LAYOUT_LABELS_BN[l] || l}</button>`).join('');
   return `<div style="padding:10px 12px">
-    <div style="font-weight:800;font-size:14px;margin-bottom:2px">এই Slide-এর লেআউট বেছে নাও</div>
+    <div style="font-weight:800;font-size:14px;margin-bottom:2px">Layout</div>
     <div style="font-size:12.5px;opacity:.72;margin-bottom:9px">লেখা একই থাকবে, শুধু সাজানো বদলাবে। আগের লেআউটে ফিরলে আগের সাজানোও ফিরে আসবে।</div>
     <div style="display:flex;flex-wrap:wrap;gap:7px">${btns}</div></div>`;
 }
@@ -3962,13 +3997,17 @@ function _imagePlaceholderEditorHTML(target, parsed, slotAspect, widthPct) {
     slotAspect = kr;
   }
   const spec = _phBuildSpec(parsed.shape, slotAspect);
+  // Cap the empty placeholder's height (~30cqw ≈ 53% of slide height):
+  // shrink width by aspect instead of letting a portrait/full-bleed
+  // slot swallow the slide. max-height below is only a backstop.
+  widthPct = Math.min(widthPct, Math.max(18, 34 * spec.slotAspect));
   const id = _phRegister(target, spec);
   const circle = spec.shape === 'circle';
   const descRaw = parsed.description || 'এখানে ছবি লাগবে';
   const desc = _escSlideHtml(descRaw);
   const btnGuard = 'onmousedown="event.preventDefault()"';
   // Clean by default: icon + "+" + size chip. The prompt is one click away (Prompt) or one click to the clipboard (Copy prompt).
-  return `<div class="ss-imgph ${circle ? 'ss-imgph-circle' : 'ss-imgph-box'}${_phKindClass(circle ? null : parsed.kind)}" style="width:${widthPct}%;aspect-ratio:${spec.slotAspect.toFixed(4)};" title="${desc.replace(/"/g, '&quot;').slice(0, 220)}">
+  return `<div class="ss-imgph ${circle ? 'ss-imgph-circle' : 'ss-imgph-box'}${_phKindClass(circle ? null : parsed.kind)}" style="width:${widthPct}%;max-height:32cqw;aspect-ratio:${spec.slotAspect.toFixed(4)};" title="${desc.replace(/"/g, '&quot;').slice(0, 220)}">
     <div class="ss-imgph-cue" aria-hidden="true"></div>
     <div class="ss-imgph-inner">
       <div class="ss-imgph-center">
@@ -4925,22 +4964,92 @@ function persistSlideDeckToActiveTab(deck) {
 // ========================================================================
 // PER-SLIDE AI EDIT
 // ========================================================================
+let _slideAIEditBusy = false;
+function closeSlideAIEdit() {
+  const m = document.getElementById('slide-ai-edit-modal');
+  if (!m || _slideAIEditBusy) return;
+  if (m._popEsc) m._popEsc();
+  m.remove();
+}
 function startSlideAIEdit(index) {
   const deck = APP_STATE.slideDeck;
   if (!deck || !Array.isArray(deck.slides) || !deck.slides[index]) return;
-  if (!window.APP_STATE) return;
   goToSlide(index);
-    const slideNumber = index + 1;
-  const cmd = { id: 'edit_slide', category: 'intent', label: `Slide ${slideNumber} এডিট করো`, icon: 'edit' };
-  if (typeof setDecisionOption === 'function') {
-    setDecisionOption(cmd, String(slideNumber));
-  } else {
-    window.APP_STATE.decisionOptions = [{ id: cmd.id, category: cmd.category, label: cmd.label, icon: cmd.icon, param: String(slideNumber), implicit: false }];
-    if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
-  }
-  const ta = document.getElementById('chat-input-textarea');
-  if (ta) { try { ta.focus(); } catch (_) { /* noop */ } }
-  if (typeof displayToastNotification === 'function') displayToastNotification(`AI-এর উত্তর এখন শুধু Slide ${slideNumber}-ই এডিট করবে। সাধারণ চ্যাটে ফিরতে option-টা বন্ধ করো।`);
+  closeSlideAIEdit();
+  if (typeof _setSlideStudioPanel === 'function') _setSlideStudioPanel(null);
+  const slideNumber = index + 1;
+  const slideTitle = String(deck.slides[index].title || '').trim();
+  const wrap = document.createElement('div');
+  wrap.id = 'slide-ai-edit-modal';
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-modal', 'true');
+  wrap.setAttribute('aria-label', 'Slide ' + slideNumber + ' AI edit');
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:10080;background:rgba(15,23,42,.5);' +
+    'display:flex;align-items:flex-end;justify-content:center;padding:16px;box-sizing:border-box';
+  wrap.innerHTML =
+    '<div style="background:var(--surface-strong,#fff);color:var(--text-primary,#111827);width:min(560px,100%);' +
+    'border-radius:20px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.35);font-family:inherit;box-sizing:border-box">' +
+    '<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">' +
+    '<span style="background:#4f7df3;color:#fff;font-weight:800;font-size:12px;border-radius:999px;padding:4px 10px">Slide ' + slideNumber + '</span>' +
+    '<strong style="font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></strong></div>' +
+    '<p style="margin:0 0 12px;font-size:13.5px;opacity:.78;line-height:1.5">শুধু এই Slide-টাই AI বদলাবে, বাকি ডেক একই থাকবে। বাতিল করতে Esc চাপো।</p>' +
+    '<textarea rows="4" style="width:100%;box-sizing:border-box;border:1.5px solid var(--border-color,rgba(0,0,0,.2));' +
+    'border-radius:14px;padding:12px;font:inherit;font-size:15px;background:transparent;color:inherit;resize:vertical"></textarea>' +
+    '<div data-role="error" role="alert" hidden style="margin-top:10px;font-size:13.5px;color:#dc2626;line-height:1.5"></div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap">' +
+    '<button type="button" data-act="cancel" style="min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--border-color,rgba(0,0,0,.2));background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer">বাতিল</button>' +
+    '<button type="button" data-act="apply" style="min-height:44px;padding:0 20px;border-radius:999px;border:0;background:#4f7df3;color:#fff;font:inherit;font-weight:800;cursor:pointer">AI দিয়ে বদলাও</button>' +
+    '</div></div>';
+  wrap.querySelector('strong').textContent = slideTitle || ('Slide ' + slideNumber);
+  const input = wrap.querySelector('textarea');
+  input.placeholder = 'Slide ' + slideNumber + '-এ কী বদলাতে চাও লেখো… যেমন: আরো সহজ করে উদাহরণ যোগ করো';
+  input.setAttribute('aria-label', 'Slide ' + slideNumber + ' AI edit prompt');
+  const err = wrap.querySelector('[data-role="error"]');
+  const applyBtn = wrap.querySelector('[data-act="apply"]');
+  const cancelBtn = wrap.querySelector('[data-act="cancel"]');
+  const submit = async () => {
+    const prompt = input.value.trim();
+    if (!prompt) {
+      err.textContent = 'আগে লেখো Slide ' + slideNumber + '-এ কী বদলাতে চাও।';
+      err.hidden = false; input.focus(); return;
+    }
+    if (_slideAIEditBusy) return;
+    _slideAIEditBusy = true;
+    err.hidden = true;
+    applyBtn.disabled = true; cancelBtn.disabled = true; input.disabled = true;
+    applyBtn.textContent = 'AI বদলাচ্ছে…';
+    try {
+      const res = await editSingleSlideViaAI(prompt, index, '', new Set());
+      if (res && res.ok) {
+        _slideAIEditBusy = false;
+        closeSlideAIEdit();
+        if (typeof displayToastNotification === 'function') {
+          displayToastNotification('Slide ' + slideNumber + ' বদলে দিলাম।');
+        }
+        return;
+      }
+      err.textContent = (res && res.message) || 'বদলানো গেল না, আরেকবার চেষ্টা করো।';
+      err.hidden = false;
+    } catch (e) {
+      err.textContent = String((e && e.message) || 'বদলানো গেল না, আরেকবার চেষ্টা করো।');
+      err.hidden = false;
+    } finally {
+      _slideAIEditBusy = false;
+      if (wrap.isConnected) {
+        applyBtn.disabled = false; cancelBtn.disabled = false; input.disabled = false;
+        applyBtn.textContent = 'AI দিয়ে বদলাও';
+      }
+    }
+  };
+  applyBtn.addEventListener('click', submit);
+  cancelBtn.addEventListener('click', closeSlideAIEdit);
+  wrap.addEventListener('click', e => { if (e.target === wrap) closeSlideAIEdit(); });
+  input.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submit(); }
+  });
+  document.body.appendChild(wrap);
+  if (window.paperlyPushEsc) wrap._popEsc = window.paperlyPushEsc(closeSlideAIEdit);
+  setTimeout(() => { try { input.focus(); } catch (_) {} }, 30);
 }
 
 function buildSingleSlideEditSystemPrompt(outputLanguage) {
@@ -5557,21 +5666,23 @@ function renderSlideDeckPreview(deck) {
     // Mini visual preview: real background + title + first content lines,
     // so the rail reads like the deck, not a list of titles.
     const bg = _resolveSlideBackground(s, deck);
-    const lines = _slideTextLines(s).slice(0, 2);
-    const fg = bg && bg.dark ? '#f8fafc' : 'inherit';
+    const allLines = _slideTextLines(s).filter(l => !_SLIDE_PLACEHOLDER_LINE.test(String(l).trim()));
+    const thumbTitle = String(s.title || '').trim() || allLines[0] || ('Slide ' + (i + 1));
+    const lines = allLines.filter(l => l !== thumbTitle).slice(0, 2);
+    const fg = bg && bg.dark ? '#f8fafc' : '#111827';
     const mini = `<span class="slide-thumb-mini" aria-hidden="true" style="display:block;flex:1 1 auto;min-width:0;aspect-ratio:16/9;border-radius:8px;overflow:hidden;
-        text-align:left;padding:8px 9px;box-sizing:border-box;${bg ? 'background:' + bg.css + ';' : 'background:rgba(100,116,139,.12);'}color:${fg}">
+        text-align:left;padding:8px 9px;box-sizing:border-box;${bg ? 'background:' + bg.css + ';' : 'background:#f1f5f9;'}color:${fg};border:1px solid rgba(100,116,139,.35)">
         <span style="display:block;width:26%;height:3px;border-radius:2px;background:#4f7df3;margin-bottom:5px"></span>
         <span class="slide-thumb-title" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:11.5px;font-weight:800;line-height:1.3;
-          overflow:hidden;overflow-wrap:anywhere;padding-right:26px">${_escSlideHtml(s.title) || '&nbsp;'}</span>
+          overflow:hidden;overflow-wrap:anywhere;padding-right:26px">${_escSlideHtml(thumbTitle)}</span>
         ${lines.map(l => `<span style="display:block;font-size:9.5px;line-height:1.45;opacity:.78;overflow:hidden;
           text-overflow:ellipsis;white-space:nowrap">• ${_escSlideHtml(l)}</span>`).join('')}
-        <span style="display:inline-block;margin-top:4px;font-size:8.5px;font-weight:700;opacity:.75;
-          border:1px solid currentColor;border-radius:999px;padding:0 6px">${_escSlideHtml(SLIDE_LAYOUT_LABELS_BN[s.layout || 'content'] || s.layout || 'সাধারণ')}</span>
+        <span style="display:inline-block;margin-top:6px;max-width:calc(100% - 14px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top;font-size:8.5px;font-weight:700;opacity:.8;
+          border:1px solid currentColor;border-radius:999px;padding:1px 6px">${_escSlideHtml(SLIDE_LAYOUT_LABELS_BN[s.layout || 'content'] || s.layout || 'সাধারণ')}</span>
       </span>`;
     return `
     <div class="slide-thumb-row">
-      <button type="button" class="slide-thumb${i === _slideDeckCurrentIndex ? ' active' : ''}" onclick="goToSlide(${i})" title="${_escSlideHtml(s.title)}" style="min-height:44px;width:100%">
+      <button type="button" class="slide-thumb${i === _slideDeckCurrentIndex ? ' active' : ''}" onclick="goToSlide(${i})" title="${_escSlideHtml(thumbTitle)}" style="min-height:44px;width:100%">
         <span class="slide-thumb-index">${i + 1}</span>
         ${mini}
       </button>
@@ -5587,7 +5698,7 @@ function renderSlideDeckPreview(deck) {
   const _prevRail = document.getElementById('slide-thumbnail-rail');
   const _railScroll = _prevRail ? { top: _prevRail.scrollTop, left: _prevRail.scrollLeft } : null;
   const autoBgMode = getSlideAutoBackgroundMode();
-  const autoBgLabel = SLIDE_AUTO_BG_MODE_LABELS[autoBgMode] || 'বন্ধ';
+  const autoBgLabel = SLIDE_AUTO_BG_MODE_LABELS_EN[autoBgMode] || 'Off';
 
   const wheelOn = getSlideWheelNavEnabled();
   // Accordion backstop: never render two sections open at once.
@@ -5595,40 +5706,40 @@ function renderSlideDeckPreview(deck) {
   container.setAttribute('data-open-panel', openPanel || '');
   const icon = name => (typeof getUIIcon === 'function' ? getUIIcon(name) : '');
   container.innerHTML = `
-    <div class="slide-edit-toolbar" role="toolbar" aria-label="স্লাইড এডিটর" id="slide-edit-toolbar">
+    <div class="slide-edit-toolbar" role="toolbar" aria-label="Slide editor" id="slide-edit-toolbar">
       <div class="slide-edit-group slide-nav-group">
-        <button type="button" class="slide-nav-btn" onclick="navigateSlide(-1)" aria-label="আগের স্লাইড">${icon('chevronLeft')}</button>
+        <button type="button" class="slide-nav-btn" onclick="navigateSlide(-1)" aria-label="Previous slide">${icon('chevronLeft')}</button>
         <span class="slide-counter">${_slideDeckCurrentIndex + 1} / ${deck.slides.length}</span>
-        <button type="button" class="slide-nav-btn" onclick="navigateSlide(1)" aria-label="পরের স্লাইড">${icon('chevronRight')}</button>
+        <button type="button" class="slide-nav-btn" onclick="navigateSlide(1)" aria-label="Next slide">${icon('chevronRight')}</button>
       </div>
       <div class="slide-edit-divider" aria-hidden="true"></div>
       <div class="slide-edit-group">
-        <button type="button" class="slide-edit-btn slide-present-btn" onclick="openSlidePresentationMode()" title="পুরো স্ক্রিনে প্রেজেন্ট করো (বের হতে Esc)">${icon('play')} প্রেজেন্ট</button>
+        <button type="button" class="slide-edit-btn slide-present-btn" onclick="openSlidePresentationMode()" title="Present full screen (Esc to exit)">${icon('play')} Present</button>
         <button type="button" class="slide-edit-btn${openPanel === 'layout' ? ' active' : ''}" id="slide-layout-picker-btn" onclick="toggleSlideLayoutPicker()"
-          title="এই স্লাইডের লেআউট বেছে নাও" aria-haspopup="true" aria-controls="slide-layout-picker-panel" aria-expanded="${openPanel === 'layout' ? 'true' : 'false'}">${icon('layout')} লেআউট</button>
+          title="Choose this slide's layout" aria-haspopup="true" aria-controls="slide-layout-picker-panel" aria-expanded="${openPanel === 'layout' ? 'true' : 'false'}">${icon('layout')} Layout</button>
       </div>
       <div class="slide-edit-group">
-        <button type="button" class="slide-edit-btn" onclick="addSlideAfterCurrent()" title="এর পরে নতুন স্লাইড যোগ করো">+ স্লাইড</button>
-        <button type="button" class="slide-edit-btn" onclick="deleteCurrentSlide()" title="এই স্লাইডটা মুছে ফেলো (ফিরিয়ে আনা যাবে)">${icon('trash')} স্লাইড</button>
+        <button type="button" class="slide-edit-btn" onclick="addSlideAfterCurrent()" title="Add a slide after this one">+ Slide</button>
+        <button type="button" class="slide-edit-btn" onclick="deleteCurrentSlide()" title="Delete this slide">${icon('trash')} Delete slide</button>
       </div>
       <div class="slide-edit-group">
-        <button type="button" class="slide-edit-btn" onclick="addBulletToCurrentSlide()" title="নতুন পয়েন্ট যোগ করো">+ পয়েন্ট</button>
-        <button type="button" class="slide-edit-btn" onclick="triggerSlideImageUpload()" title="এই স্লাইডে ছবি যোগ করো (PNG/JPG/SVG)">${icon('canvas')} + ছবি</button>
+        <button type="button" class="slide-edit-btn" onclick="addBulletToCurrentSlide()" title="Add a point">+ Point</button>
+        <button type="button" class="slide-edit-btn" onclick="triggerSlideImageUpload()" title="Add an image to this slide (PNG/JPG/SVG)">${icon('canvas')} + Image</button>
         <input type="file" id="slide-image-file-input" accept="image/*,.svg,image/svg+xml" style="display:none" onchange="handleSlideImageFileSelected(event)">
       </div>
-      <div class="slide-edit-group" role="group" aria-label="লেখা সাজানো">
-        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('left')" title="বাঁয়ে সাজাও" aria-label="বাঁয়ে সাজাও">${icon('alignLeft')}</button>
-        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('center')" title="মাঝখানে সাজাও" aria-label="মাঝখানে সাজাও">${icon('alignCenter')}</button>
-        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('right')" title="ডানে সাজাও" aria-label="ডানে সাজাও">${icon('alignRight')}</button>
+      <div class="slide-edit-group" role="group" aria-label="Text alignment">
+        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('left')" title="Align left" aria-label="Align left">${icon('alignLeft')}</button>
+        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('center')" title="Align center" aria-label="Align center">${icon('alignCenter')}</button>
+        <button type="button" class="slide-edit-btn slide-align-btn" onclick="setCurrentSlideAlign('right')" title="Align right" aria-label="Align right">${icon('alignRight')}</button>
       </div>
       <div class="slide-edit-group slide-edit-group-visual">
-        <button type="button" class="slide-edit-btn${openPanel === 'background' ? ' active' : ''}" id="slide-bg-toggle-btn" onclick="toggleSlideBackgroundPicker()" title="স্লাইডের ব্যাকগ্রাউন্ড বেছে নাও" aria-haspopup="true" aria-controls="slide-bg-picker-panel" aria-expanded="${openPanel === 'background' ? 'true' : 'false'}">${icon('background')} ব্যাকগ্রাউন্ড</button>
+        <button type="button" class="slide-edit-btn${openPanel === 'background' ? ' active' : ''}" id="slide-bg-toggle-btn" onclick="toggleSlideBackgroundPicker()" title="Choose this slide's background" aria-haspopup="true" aria-controls="slide-bg-picker-panel" aria-expanded="${openPanel === 'background' ? 'true' : 'false'}">${icon('background')} Background</button>
         ${typeof slideThemeToolbarButtonHTML === 'function' ? slideThemeToolbarButtonHTML() : ''}
-        <button type="button" class="slide-edit-btn${autoBgMode !== 'off' ? ' active' : ''}" id="slide-auto-bg-toggle-btn" onclick="openSlideAutoBgMenu(event)" title="অটো ব্যাকগ্রাউন্ড: বন্ধ / একটি / বিভিন্ন (পরের ডেকের জন্য)" aria-haspopup="menu" aria-pressed="${autoBgMode !== 'off' ? 'true' : 'false'}">${icon('background')} অটো ব্যাকগ্রাউন্ড: ${autoBgLabel}</button>
+        <button type="button" class="slide-edit-btn${autoBgMode !== 'off' ? ' active' : ''}" id="slide-auto-bg-toggle-btn" onclick="openSlideAutoBgMenu(event)" title="Auto Background: Off / One / Varied (for the next deck)" aria-haspopup="menu" aria-pressed="${autoBgMode !== 'off' ? 'true' : 'false'}">${icon('background')} Auto Background: ${autoBgLabel}</button>
       </div>
       <div class="slide-edit-group">
         <button type="button" class="slide-edit-btn${wheelOn ? ' active' : ''}" id="slide-wheel-toggle-btn" onclick="toggleSlideWheelNav()"
-          title="চালু থাকলে mouse wheel দিয়ে স্লাইড বদলাবে; বন্ধ থাকলে page স্বাভাবিকভাবে scroll হবে" aria-pressed="${wheelOn ? 'true' : 'false'}">Wheel দিয়ে স্লাইড বদল: ${wheelOn ? 'চালু' : 'বন্ধ'}</button>
+          title="When on, the mouse wheel changes slides; when off, the page scrolls normally" aria-pressed="${wheelOn ? 'true' : 'false'}">Wheel slide change: ${wheelOn ? 'On' : 'Off'}</button>
       </div>
     </div>
     <div class="slide-studio-body">
@@ -5639,7 +5750,7 @@ function renderSlideDeckPreview(deck) {
       <div class="slide-studio-sheet-head">
         <span class="slide-studio-sheet-grab" aria-hidden="true"></span>
         <strong id="slide-studio-sheet-title">${openPanel ? SLIDE_STUDIO_PANEL_TITLES[openPanel] : ''}</strong>
-        <button type="button" class="slide-studio-sheet-close" onclick="closeSlideStudioPanels()" aria-label="প্যানেল বন্ধ করো" title="বন্ধ করো">${icon('close')}</button>
+        <button type="button" class="slide-studio-sheet-close" onclick="closeSlideStudioPanels()" aria-label="Close panel" title="Close">${icon('close')}</button>
       </div>
       <div class="slide-studio-panel${openPanel === 'layout' ? ' open' : ''}" id="slide-layout-picker-panel" data-panel="layout">${_renderLayoutPickerPanel(deck)}</div>
       <div class="slide-studio-panel slide-bg-picker-panel${openPanel === 'background' ? ' open' : ''}" id="slide-bg-picker-panel" data-panel="background">${_renderBackgroundPickerSwatches(deck)}</div>
@@ -5700,8 +5811,8 @@ function _renderBackgroundPickerSwatches(deck) {
   const current = _currentSlide();
   const currentBg = current ? current.bg : null;
   const noneSwatch = `
-    <button type="button" class="slide-bg-swatch slide-bg-swatch-none${!currentBg && !(current && current.bgIndex != null) ? ' active' : ''}" title="কোনো ব্যাকগ্রাউন্ড নয় (সাদামাটা সাদা)" onclick="setCurrentSlideBackground(null)">
-      <span class="slide-bg-swatch-label">নেই</span>
+    <button type="button" class="slide-bg-swatch slide-bg-swatch-none${!currentBg && !(current && current.bgIndex != null) ? ' active' : ''}" title="No background (plain white)" onclick="setCurrentSlideBackground(null)">
+      <span class="slide-bg-swatch-label">None</span>
     </button>`;
   const swatches = SLIDE_BACKGROUNDS.map(b => `
     <button type="button" class="slide-bg-swatch${currentBg === b.id ? ' active' : ''}" style="background:${b.css};" title="${_escSlideHtml(b.label)}" onclick="setCurrentSlideBackground('${b.id}')">
@@ -5725,8 +5836,8 @@ function _renderBackgroundPickerSwatches(deck) {
     </button>`;
   return `
     <div class="slide-bg-picker-head">
-      <span>এই Slide-এর জন্য ব্যাকগ্রাউন্ড বেছে নাও</span>
-      <button type="button" class="slide-bg-apply-all" onclick="applyCurrentBackgroundToAllSlides()" title="ডেকের প্রতিটি Slide-এ এই ব্যাকগ্রাউন্ডটা বসাও">সব Slide-এ বসাও</button>
+      <span>Background</span>
+      <button type="button" class="slide-bg-apply-all" onclick="applyCurrentBackgroundToAllSlides()" title="Apply this background to every slide">Apply to all slides</button>
     </div>
     <div class="slide-bg-swatch-grid">${noneSwatch}${swatches}${customSwatch}</div>
     ${deckRowHTML}
@@ -6550,14 +6661,38 @@ function addSlideAfterCurrent() {
   renderSlideDeckPreview(deck);
 }
 
-function deleteCurrentSlide() {
+let _slideDeleteConfirming = false;
+async function deleteCurrentSlide() {
   const deck = APP_STATE.slideDeck;
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) return;
   if (deck.slides.length <= 1) {
     if (typeof displayToastNotification === 'function') displayToastNotification('ডেকে অন্তত একটা Slide থাকতেই হবে।');
     return;
   }
+  if (_slideDeleteConfirming) return;
   const removedIndex = _slideDeckCurrentIndex;
+  const target = deck.slides[removedIndex];
+  if (!target) return;
+  _slideDeleteConfirming = true;
+  let ok = false;
+  try {
+    ok = typeof window.paperlyConfirmDialog === 'function'
+      ? await window.paperlyConfirmDialog(
+          (removedIndex + 1) + ' নম্বর Slide-টা মুছবে?',
+          'মুছার পর ফিরিয়ে আনার সুযোগ থাকবে।',
+          'Slide মুছো')
+      : false;
+  } catch (_) { ok = false; }
+  _slideDeleteConfirming = false;
+  if (!ok) {
+    if (typeof displayToastNotification === 'function') displayToastNotification('Slide মুছা বাতিল হলো।');
+    return;
+  }
+  // Deck may have changed while the dialog was open.
+  if (APP_STATE.slideDeck !== deck || deck.slides[removedIndex] !== target || deck.slides.length <= 1) {
+    if (typeof displayToastNotification === 'function') displayToastNotification('Slide-টা আর মুছা গেল না — আবার চেষ্টা করো।');
+    return;
+  }
   const removed = deck.slides.splice(removedIndex, 1)[0];
   if (_slideDeckCurrentIndex >= deck.slides.length) _slideDeckCurrentIndex = deck.slides.length - 1;
   if (typeof persistSlideDeckToActiveTab === 'function') persistSlideDeckToActiveTab(deck);
@@ -6609,7 +6744,7 @@ function onSlideTitleInput(el) {
   _scheduleSlideFit();
   const rail = document.getElementById('slide-thumbnail-rail');
   const titleEl = rail ? rail.querySelectorAll('.slide-thumb-title')[_slideDeckCurrentIndex] : null;
-  if (titleEl) titleEl.textContent = slide.title || '\u00A0';
+  if (titleEl) titleEl.textContent = String(slide.title || '').trim() || _slideTextLines(slide)[0] || ('Slide ' + (_slideDeckCurrentIndex + 1));
 }
 function onSlideTitleBlur(el) {
   onSlideTitleInput(el);
@@ -6815,7 +6950,7 @@ function openSlidePresentationMode() {
   overlay.innerHTML = `
     <div class="slide-present-stage" id="slide-present-stage">
       <div class="slide-present-rotate-hint">ফোন ঘুরিয়ে নিলে Slide বড় দেখাবে</div>
-      <button type="button" class="slide-present-close" id="slide-present-close" title="প্রেজেন্টেশন থেকে বের হও (Esc)" aria-label="প্রেজেন্টেশন থেকে বের হও">✕</button>
+      <button type="button" class="slide-present-close" id="slide-present-close" title="Exit presentation (Esc)" aria-label="Exit presentation">✕</button>
       <button type="button" class="slide-present-arrow slide-present-arrow-left" id="slide-present-arrow-prev" title="আগের Slide" aria-label="আগের স্লাইড">‹</button>
       <div class="slide-present-canvas-wrap" id="slide-present-canvas-wrap"><div class="slide-present-scaler" id="slide-present-scaler"></div></div>
       <button type="button" class="slide-present-arrow slide-present-arrow-right" id="slide-present-arrow-next" title="পরের Slide" aria-label="পরের স্লাইড">›</button>
@@ -7457,8 +7592,22 @@ function buildSlideDeckPDFDocument(deck) {
   </body></html>`;
 }
 
+function _slideDeckHasRealContent(deck) {
+  if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) return false;
+  return deck.slides.some(slide => {
+    if (!slide) return false;
+    const title = String(slide.title || '').trim();
+    if (title && !/^(Untitled( Deck)?|নতুন Slide|শিরোনামহীন Slide)$/i.test(title)) return true;
+    if (_slideTextLines(slide).some(l => !_SLIDE_PLACEHOLDER_LINE.test(String(l).trim()))) return true;
+    return !!(slide.visualSVG || slide.visual);
+  });
+}
 async function exportSlideDeckToPdf(btn) {
   const deck = APP_STATE.slideDeck;
+  if (!_slideDeckHasRealContent(deck)) {
+    if (typeof displayToastNotification === 'function') displayToastNotification('Download করার মতো তৈরি Slide এখনো নেই — আগে ডেকটা তৈরি করো।');
+    return;
+  }
   _ensureDeckVisuals(deck);
   try { recordSlideDeckAccepted(deck, 2); } catch (_) {}
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
@@ -8502,6 +8651,10 @@ async function _pptxBakeBackground(s, bgPreset) {
 
 async function exportSlideDeckToPptx(btn) {
   const deck = APP_STATE.slideDeck;
+  if (!_slideDeckHasRealContent(deck)) {
+    if (typeof displayToastNotification === 'function') displayToastNotification('Download করার মতো তৈরি Slide এখনো নেই — আগে ডেকটা তৈরি করো।');
+    return;
+  }
   _ensureDeckVisuals(deck);
   try { recordSlideDeckAccepted(deck, 2); } catch (_) {}
   if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) {
@@ -8930,6 +9083,7 @@ window.setCustomBgScope = setCustomBgScope;
 window.startCustomSlideBackground = startCustomSlideBackground;
 window.applyCustomSlideBackgroundViaAI = applyCustomSlideBackgroundViaAI;
 window.startSlideAIEdit = startSlideAIEdit;
+window.closeSlideAIEdit = closeSlideAIEdit;
 window.editSingleSlideViaAI = editSingleSlideViaAI;
 window.triggerSlideImageUpload = triggerSlideImageUpload;
 window.handleSlideImageFileSelected = handleSlideImageFileSelected;

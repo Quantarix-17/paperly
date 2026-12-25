@@ -7,7 +7,7 @@
 // target page is replaced. Undo goes through the editor HISTORY.
 (function () {
   'use strict';
-  var layer = null, modal = null, currentPage = 0, busy = false, lastSummary = '';
+  var layer = null, modal = null, currentPage = 0, busy = false, lastSummary = '', popEsc = null;
   var PENCIL = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   function t(s) { try { return window.paperlyI18n ? window.paperlyI18n.t(s) : s; } catch (e) { return s; } }
   function toast(m) { if (typeof displayToastNotification === 'function') displayToastNotification(m); }
@@ -113,7 +113,10 @@
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') applyEdit();
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && modal.classList.contains('open') && !busy) closeModal();
+      // Fallback only when the shared Esc stack is unavailable; with the
+      // stack, openModal registers this sheet as the top layer.
+      if (e.key === 'Escape' && !window.paperlyPushEsc &&
+          modal.classList.contains('open') && !busy) closeModal();
     });
     return modal;
   }
@@ -133,9 +136,15 @@
     setError('');
     setBusy(false);
     modal.classList.add('open');
+    if (window.paperlyPushEsc && !popEsc) {
+      popEsc = window.paperlyPushEsc(function () { if (!busy) closeModal(); });
+    }
     setTimeout(function () { input.focus(); }, 60);
   }
-  function closeModal() { if (modal) modal.classList.remove('open'); }
+  function closeModal() {
+    if (popEsc) { var pop = popEsc; popEsc = null; pop(); }
+    if (modal) modal.classList.remove('open');
+  }
   function setError(msg) {
     var el = modal.querySelector('.pae-error');
     el.textContent = msg || '';

@@ -1,5 +1,8 @@
 // Paperly UI language: বাংলা (default) / English.
-// Bangla is the hardcoded UI language, so 'bn' is a no-op (zero change).
+// Bangla is the hardcoded UI language, so 'bn' is a no-op EXCEPT the
+// editor ribbon + slide toolbar, which are English in BOTH languages
+// (ALWAYS_EN roots below are force-translated even in Bangla UI, so
+// Bangla labels injected by other modules never show there).
 // 'en' runs a scoped DOM translation layer over UI chrome only.
 // NEVER translated: user document/editor pages, slide content, chat history
 // messages, exam content, filenames/tab titles, history titles, pasted text,
@@ -17,6 +20,26 @@
     'সেটিংস': 'Settings', 'নতুন': 'New', 'থিম': 'Theme', 'চ্যাট': 'Chat',
     'লেখা': 'Document', 'স্লাইড': 'Slide', 'সাদা-কালো': 'Black & white',
     'রঙিন': 'Colour', 'আরো অপশন': 'More options',
+    // dark mode label/title/aria (state label + action title)
+    'ডার্ক মোড': 'Dark mode', 'ডার্ক মোড: চালু': 'Dark mode: On',
+    'ডার্ক মোড: বন্ধ': 'Dark mode: Off',
+    'ডার্ক মোড চালু করো': 'Turn dark mode on',
+    'ডার্ক মোড বন্ধ করো': 'Turn dark mode off',
+    'app-এর ডার্ক মোড চালু/বন্ধ করো': 'Toggle app dark mode',
+    // header theme swatch aria/title (name only in aria/title, never visible)
+    'পৃষ্ঠার থিম': 'Page theme', 'পৃষ্ঠার থিম বেছে নাও': 'Choose page theme',
+    // monochrome current-state label
+    'সাদা-কালো: চালু': 'Black & white: On',
+    'সাদা-কালো: বন্ধ': 'Black & white: Off',
+    // chat message actions (Edit / Copy / retry)
+    'আবার চেষ্টা': 'Try again', 'Edit করো': 'Edit', 'Copy করো': 'Copy',
+    'মেসেজ:': 'Message:',
+    'মেসেজ Copy হয়েছে': 'Message copied',
+    'মেসেজটা Copy করা যায়নি।': 'Could not copy the message.',
+    // scroll-slide (wheel) toggle, substring-safe forms
+    'Wheel দিয়ে স্লাইড বদল': 'Wheel slide change',
+    'অটো ব্যাকগ্রাউন্ড': 'Auto background',
+    '← পেছনে': '← Back', 'পেছনে': 'Back',
     'ফাইল নামাও': 'Download file', 'সেভ করো': 'Save', 'ফাইল খোলো': 'Open file',
     'আসল PDF': 'Real PDF', 'ছবির PDF': 'Image PDF', 'PDF (ধীরে)': 'PDF (slow)',
     'PDF (দ্রুত)': 'PDF (fast)', 'PDF / ডকুমেন্ট': 'PDF / Document',
@@ -767,8 +790,10 @@
     '#paperly-instruction', '#skill-modal', '.ai-models-dialog-overlay',
     '#paste-chip-modal', '#progress-activity', '.pa-wrap',
     '.clarify-confirm-bar', '.clarify-option-cancel', '.clarify-option-custom',
-    '.clarify-group-label'
+    '.clarify-group-label', '.chat-message-actions'
   ].join(',');
+  // Ribbon/toolbar: English always, in Bangla UI too.
+  var ALWAYS_EN = ['#editor-toolbar', '#slide-edit-toolbar', '.slide-studio-sheet-head'].join(',');
   // Attributes only (tab titles are user filenames — never touch their text).
   var ATTR_ONLY_ROOTS = '#tab-bar';
   // Never translate inside these, even within a root.
@@ -794,6 +819,9 @@
       // Clarify chrome (confirm/cancel/own-answer/group labels) inside
       // #chat-history is UI, not AI content — option pills stay untouched.
       if (el.closest('.clarify-confirm-bar, .clarify-option-cancel, .clarify-option-custom, .clarify-group-label')) return false;
+      // Message action buttons (Edit/Copy/আবার চেষ্টা) inside
+      // #chat-history are UI chrome, not message content.
+      if (el.closest('.chat-message-actions')) return false;
       return true;
     }
     return false;
@@ -868,13 +896,38 @@
   function applyAll() {
     document.querySelectorAll(ROOTS + ',' + ATTR_ONLY_ROOTS).forEach(applyTo);
   }
+  function applyAlwaysEn() {
+    document.querySelectorAll(ALWAYS_EN).forEach(applyTo);
+  }
+  function inAlwaysEn(el) {
+    return !!(el && el.closest && el.closest(ALWAYS_EN));
+  }
 
   var observer = null;
   function startObserver() {
     if (observer || typeof MutationObserver === 'undefined') return;
     observer = new MutationObserver(function (muts) {
-      if (applying || getLanguage() !== 'en') return;
+      if (applying) return;
+      var en = getLanguage() === 'en';
       muts.forEach(function (m) {
+        // Bangla UI: only the always-English ribbon/toolbar roots.
+        if (!en) {
+          var t = m.target;
+          var el = t && t.nodeType === 1 ? t : (t && t.parentElement);
+          var added = m.addedNodes ? Array.prototype.slice.call(m.addedNodes) : [];
+          var hit = inAlwaysEn(el) || added.some(function (n) {
+            return n.nodeType === 1 && (n.matches(ALWAYS_EN) || inAlwaysEn(n) ||
+              (n.querySelector && n.querySelector(ALWAYS_EN)));
+          });
+          if (!hit) return;
+          if (el && inAlwaysEn(el)) applyTo(el.closest(ALWAYS_EN));
+          added.forEach(function (n) {
+            if (n.nodeType !== 1) return;
+            if (n.matches(ALWAYS_EN)) applyTo(n);
+            else if (n.querySelector) n.querySelectorAll(ALWAYS_EN).forEach(applyTo);
+          });
+          return;
+        }
         if (m.type === 'characterData') {
           var p = m.target.parentElement;
           if (p && inRoots(p) && !isExcluded(p)) applyTo(p);
@@ -941,7 +994,7 @@
     document.documentElement.lang = lang;
     syncSelector();
     if (lang === 'en') { startObserver(); applyAll(); }
-    else restoreAll(); // live switch back; no reload, no work lost
+    else { restoreAll(); applyAlwaysEn(); } // live switch back; ribbon/toolbar stay English
     try {
       window.dispatchEvent(new CustomEvent('paperly:language-changed', { detail: { language: lang } }));
     } catch (e) {}
@@ -957,7 +1010,7 @@
     }, 500);
     document.documentElement.lang = getLanguage();
     if (getLanguage() === 'en') { startObserver(); applyAll(); }
-    else startObserver(); // observer no-ops in Bangla; ready for live switch
+    else { startObserver(); applyAlwaysEn(); } // Bangla UI, English ribbon/toolbar
   }
 
   window.PaperlyI18n = {
