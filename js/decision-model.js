@@ -85,6 +85,40 @@
         encodeURIComponent(model) + ':generateContent';
     return cfg;
   }
+  function modelDecisionConfig(model, name) {
+    if (optedOut() || !decisionModelId() || !model) return null;
+    var base = usableGeminiBase();
+    if (!base) return null;
+    var cfg = Object.assign({}, base, {
+      modelId: model, name: name || 'Gemini decision', apiType: 'gemini',
+      authType: 'auto', extraHeaders: '', extraBody: '', enableGoogleSearch: false
+    });
+    cfg.apiUrl = typeof paperlyNativeGeminiUrl === 'function'
+      ? paperlyNativeGeminiUrl(base.apiUrl, model)
+      : 'https://generativelanguage.googleapis.com/v1beta/models/' +
+        encodeURIComponent(model) + ':generateContent';
+    return cfg;
+  }
+  // v124: remember the model that last decided successfully this
+  // session; try it first next send, skipping a failing Decision 2.
+  var _SESSION_MODEL_KEY = 'paperly_decision_model_ok';
+  function sessionDecisionModel() {
+    try { return String(sessionStorage.getItem(_SESSION_MODEL_KEY) || '').trim(); } catch (_) { return ''; }
+  }
+  function rememberDecisionModel(model) {
+    try { if (model) sessionStorage.setItem(_SESSION_MODEL_KEY, model); } catch (_) {}
+  }
+  function remoteFallbackModels() {
+    var out = [];
+    try {
+      var cached = JSON.parse(localStorage.getItem('paperly_remote_models_cache_v1') || 'null');
+      if (cached && cached.gemini) {
+        if (cached.gemini.model) out.push(String(cached.gemini.model).trim());
+        (cached.gemini.fallbackModels || []).forEach(function (m) { out.push(String(m || '').trim()); });
+      }
+    } catch (_) {}
+    return out.concat(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview']);
+  }
   // Debug readout (v123): last decision branch, no keys/prompts.
   function _recordDecision(d) {
     try {
@@ -245,74 +279,56 @@
     // requests. Format application happens in the app afterwards
     // (paperlyApplyFormatChoice).
     var ctxLines = [
-      'Classify THIS MESSAGE ALONE. You are not told any app format selection, and you must not assume one: a format explicitly named in the message is that intent AND explicitFormat; a generic make-request or bare topic naming no format is intent create_pdf with explicitFormat null and hasTopic=true (the app applies the selected format afterwards); greeting/small talk/question/explain/negation is chat.',
-      'Existing document in editor: ' + (context.hasDocument ? 'yes' : 'no') +
-        '. Existing slide deck: ' + (context.hasDeck ? 'yes' : 'no') + '.',
-      'Attached Markdown (.md) file: ' + (context.hasMarkdown ? 'yes' : 'no') + '.',
-      (context.attachments && context.attachments.length)
-        ? 'Attached files: ' + context.attachments.join(', ') + ' (a request like "এই ফাইল থেকে নোট বানাও" HAS a topic — the attachment; hasTopic=true).'
-        : 'No attached files.'
+      'Classify THIS MESSAGE ALONE (no app format selection is given; never assume one). Named format = that intent + explicitFormat. Generic make-request/bare topic, no format named = create_pdf, explicitFormat null, hasTopic=true (app applies selected format later). Greeting/question/explain/negation = chat.',
+      'Doc:' + (context.hasDocument ? 'yes' : 'no') + ' Deck:' + (context.hasDeck ? 'yes' : 'no') +
+        ' Md:' + (context.hasMarkdown ? 'yes' : 'no') +
+        (context.attachments && context.attachments.length
+          ? ' Files:' + context.attachments.join(',') + ' (file request hasTopic=true)' : '')
     ];
     if (context.recentUser && context.recentUser.length) {
-      ctxLines.push('Recent user messages (for follow-ups like "ওইটা দিয়ে স্লাইড বানাও" / "আগের topic-এ প্রশ্ন বানাও" — the topic may come from these): ' +
-        context.recentUser.map(function (m) { return '"' + String(m).slice(0, 200) + '"'; }).join(' | '));
+      ctxLines.push('Recent user: ' + context.recentUser.slice(-3).map(function (m) {
+        return '"' + String(m).slice(0, 120) + '"'; }).join(' | '));
     }
     if (context.pendingClarify) {
-      ctxLines.push('PENDING CLARIFY: Paperly previously asked a clarifying question for an unfinished ' +
-        context.pendingClarify.intent + ' request. Original request: "' +
-        _headTail(context.pendingClarify.originalPrompt || '', 400) + '". Question asked: "' +
-        _headTail(context.pendingClarify.question || '', 300) +
-        '". Decide: does THIS message answer that question / continue that request (continuesClarify=true, intent=' +
-        context.pendingClarify.intent + '), or is it a fresh message — greeting, new topic, different format, cancellation (continuesClarify=false, route it on its own)? A short answer like a class level, a number, a type name, or "হ্যাঁ/ঠিক আছে" continues. A greeting or a brand-new request does NOT continue.');
-    } else {
-      ctxLines.push('No pending clarify question.');
+      ctxLines.push('PENDING CLARIFY for ' + context.pendingClarify.intent + ' request "' +
+        _headTail(context.pendingClarify.originalPrompt || '', 250) + '", asked "' +
+        _headTail(context.pendingClarify.question || '', 200) +
+        '". Answer/continuation (short level/number/type/হ্যাঁ) = continuesClarify=true, intent=' +
+        context.pendingClarify.intent + '. Greeting/new topic/format/cancel = false, route alone.');
     }
     if (context.pendingOutline) {
-      ctxLines.push('PENDING OUTLINE: a compact outline for an unfinished ' + context.pendingOutline +
-        ' request is awaiting review. A short approval ("ঠিক আছে", "তৈরি করো", "ok", "generate") or a change request to that outline continues that request (same creation intent, needsOutline=true, needsClarify=false). A greeting or a brand-new unrelated request does NOT continue it.');
+      ctxLines.push('PENDING OUTLINE (' + context.pendingOutline + '): approval/change continues it (same intent, needsOutline=true, needsClarify=false); greeting/unrelated = false.');
     }
     var messages;
     try {
-      var messages = [
+      messages = [
         { role: 'system', content:
-          'You are the intent router for Paperly, an app that CAN directly create PDF notes/documents, Word (.docx) files, slide decks/presentations downloadable as PowerPoint (.pptx) and PDF, and exam/question papers. ' +
-          'Your ONLY job: decide what the user wants from THIS message, using the context. Reply ONLY as JSON: ' +
-          '{"intent":"create_pdf|create_slides|exam|edit|add|convert_markdown|chat","explicitFormat":"slides|pdf|null","continuesClarify":true|false,"hasTopic":true|false,"examScope":"exam|questions|omr|null","needsClarify":true|false,"clarifyQuestion":"one short question or null","clarifyOptions":["short option"],"needsSetup":true|false,"setupLength":"short_pdf|normal|long_pdf|null","setupLanguage":"default|english|bengali|english_bengali_explain|null","needsOutline":true|false,"continuesOutline":true|false,"confidence":0.0-1.0}. No other text.\n' +
-          'explicitFormat = the format the user EXPLICITLY named in this message ("স্লাইড বানাও"→"slides", "PDF বানাও"→"pdf"), else null. examScope only for exam intent: "omr" = ONLY an OMR/bubble answer sheet, no questions; "questions" = question paper explicitly without OMR; "exam" = question paper (OMR allowed/default); else null. hasTopic = the message names an actual subject/topic (false for a bare "একটা PDF বানাও" / "make slides" with nothing about what).\n' +
-          'FLOW — YOU also decide which step the app shows before creating. Report all three flags on every creation intent; all false for chat/edit/add/convert_markdown:\n' +
-          '1. needsClarify (clarify modal): true ONLY when ONE missing detail would change what gets made and sensible defaults cannot cover it — e.g. exam with no class/level or question count ("প্রশ্নপত্র বানাও" with nothing else), a note whose level is genuinely unclear (school vs university changes everything), slides with no audience/purpose when that changes the deck. Then clarifyQuestion = ONE short question in the user\'s language, addressing them as তুমি (never আপনি), and clarifyOptions = 2-5 short concrete answers (never a count bundled into a class option; never "other/write my own", the app adds it). If the topic/detail is already given, or a default is clearly right, needsClarify=false and clarifyQuestion=null. Never clarify a greeting/question (that is chat), never ask what the user already said, never ask two things at once. Example: "probability নিয়ে নোট বানাও" → needsClarify=false (topic clear, defaults fine). "একটা প্রশ্নপত্র বানাও" → needsClarify=true, question "কোন ক্লাস/স্তরের জন্য প্রশ্নপত্র বানাবো?", options ["ষষ্ঠ-অষ্টম","নবম-দশম","একাদশ-দ্বাদশ","বিশ্ববিদ্যালয়"].\n' +
-          '2. needsSetup (fine-tune wizard, create_pdf only): the app ALWAYS shows the fine-tune wizard once before creating a PDF (with an আগের পছন্দেই বানাও / skip option), so set needsSetup=true for every create_pdf and report the setupLength/setupLanguage you inferred (null = balanced default / user language) so the wizard preselects them. Example: "probability নিয়ে বিস্তারিত নোট বানাও" → needsSetup=true, setupLength="long_pdf". Never set it for slides/exam/chat.\n' +
-          '3. needsOutline (outline review step before writing): true when the piece is large or structured enough that reviewing the structure first genuinely helps — long/detailed notes, multi-section documents, exam papers, slide decks with many slides, or when the user asks to see the plan/outline first ("আগে outline দেখাও"). false for short/simple pieces where writing directly is better ("সংক্ষেপে নোট বানাও", a one-page summary). Example: "বিস্তারিত নোট বানাও" → needsOutline=true. "ছোট করে সারাংশ বানাও" → needsOutline=false.\n' +
-          'ORDER the app follows: clarify modal first (if needsClarify), then setup wizard (if needsSetup), then outline review (if needsOutline), then creation. Set the flags independently; a request may need several. When the message ANSWERS a pending clarify (continuesClarify=true), needsClarify=false always.\n' +
-          'GOLDEN RULE: create ONLY when the user clearly asks to MAKE something. Greetings, small talk, thanks, opinions and questions are chat. When unsure between chat and create, choose chat — EXCEPT a bare topic phrase (a subject name with no greeting/question/verb, e.g. one topic word) is generic creation: create_pdf, explicitFormat null, hasTopic=true.\n' +
-          'INTENTS:\n' +
-          '1. chat — greeting/small talk ("হাই", "হাই কেমন আছো", "কি খবর", "আসসালামু আলাইকুম", "ধন্যবাদ", "hi", "kemon acho", "thanks", "bye"), a question ABOUT something ("স্লাইডে কি আছে?", "probability কী?", "MCQ কী?"), asking to explain/understand ("বুঝিয়ে দাও", "সহজ করে বোঝাও", "explain photosynthesis", "bujhiye daw"), a capability question with no topic ("তুমি কি pptx বানাতে পারো?"), or any conversation with nothing to make. A greeting PLUS a real request is NOT chat: "হাই, probability নিয়ে স্লাইড বানাও" = create_slides.\n' +
-          '2. create_pdf — clearly make a NEW note/document/PDF/Word file/assignment/lab report ("probability-র উপর নোট বানাও", "একটা PDF তৈরি করো", "assignment likhe daw", "make notes on photosynthesis"). A generic "বানাও/make" with a topic but no format named ("photosynthesis নিয়ে বানাও") is also a creation; report explicitFormat null and the app applies the selected format afterwards (intent create_pdf is the generic creation intent). A bare topic phrase with no verb at all is the same generic creation.\n' +
-          '3. create_slides — clearly make NEW slides/presentation/PowerPoint/PPTX/deck ("স্লাইড বানাও", "pptx তৈরি করো", "presentation baniye daw", "probability নিয়ে pptx বানাতে পারবে?", "make a deck on climate"). A creation request ending in "?" is still create, never chat.\n' +
-          '4. exam — make a question paper/MCQ/OMR/exam set ("প্রশ্নপত্র বানাও", "20টা MCQ দাও", "OMR সহ পরীক্ষার প্রশ্ন তৈরি করো", "prosno potro banaw"). Exam is NOT a note: questions to answer = exam; material to read/study = create_pdf.\n' +
-          '5. edit — change/fix/shorten/translate/remove part of the EXISTING document or deck ("এই পেজটা ঠিক করো", "স্লাইডের title বদলাও", "এটা ছোট করো", "fix page 2", "ei page ta thik koro").\n' +
-          '6. add — append/insert NEW material into the existing document/deck ("আরো একটা উদাহরণ যোগ করো", "স্লাইডে আরো পয়েন্ট দাও", "add a conclusion").\n' +
-          '7. convert_markdown — ONLY when a Markdown file is attached AND the user asks to turn that .md file into a PDF/document ("md থেকে PDF বানাও", "convert this markdown"). Without an attached .md, never choose this.\n' +
-          'NEGATION is always chat: "স্লাইড বানিও না, শুধু বোঝাও", "PDF লাগবে না", "do not make a PDF, just explain", "slide banio na" — unless they then ask to make something else instead ("PDF বানিও না, স্লাইড বানাও" = create_slides, explicitFormat "slides").\n' +
-          'ROMAN BANGLA counts the same as Bangla: banaw/baniye daw = বানাও, toiri koro = তৈরি করো, likhe daw = লিখে দাও, bujhiye daw = বুঝিয়ে দাও, kemon acho = কেমন আছো, dhonnobad = ধন্যবাদ.\n' +
-          'EXAMPLES: "হাই কেমন আছো"→chat. "কি খবর তোমার"→chat. "probability কী"→chat. "সহজ করে বোঝাও"→chat. "probability নিয়ে নোট বানাও"→create_pdf. "একটা PDF বানাও"→create_pdf, hasTopic false. "probability নিয়ে স্লাইড বানাও"→create_slides, explicitFormat slides. "পানির চক্র নিয়ে একটা PDF বানাও"→create_pdf, explicitFormat pdf. "মাধ্যাকর্ষণ নিয়ে স্লাইড বানাও"→create_slides, explicitFormat slides. "মাটি"→create_pdf, explicitFormat null, hasTopic true. "photosynthesis নিয়ে বানাও"→create_pdf, explicitFormat null. "probability-র MCQ প্রশ্নপত্র বানাও"→exam. "এই নোটটা আরো সহজ করো"→edit. "শেষে একটা সারাংশ যোগ করো"→add. "hi, make slides on rivers"→create_slides.\n' +
-          'MORE EXAMPLES: "স্লাইড বানিও না, বুঝিয়ে দাও"→chat. "PDF না, স্লাইড বানাও"→create_slides explicit slides. "note banio na, slide banaw"→create_slides. "এই নোট থেকে প্রশ্ন বানাও"→exam. "প্রশ্নগুলোর উত্তর নোট আকারে দাও"→create_pdf. "OMR শিট বানাও, প্রশ্ন লাগবে না"→exam examScope omr. "শুধু প্রশ্ন, OMR লাগবে না"→exam examScope questions. "আগের স্লাইডে একটা ছবি যোগ করো"→add. "title টা বদলে দাও"→edit (if deck/document exists). "ধন্যবাদ, এবার নোট বানাও"→create_pdf. "তুমি কেমন আছো? probability বুঝিয়ে দাও"→chat. Ambiguous bare "বানাও" with no topic/object→chat or creation hasTopic false only if context clearly implies making; when unsure choose chat.\n' +
+          'Paperly intent router. Paperly CAN make PDF/Word notes, slides/PPTX, exam papers. Reply ONLY JSON: ' +
+          '{"intent":"create_pdf|create_slides|exam|edit|add|convert_markdown|chat","explicitFormat":"slides|pdf|null","continuesClarify":bool,"hasTopic":bool,"examScope":"exam|questions|omr|null","needsClarify":bool,"clarifyQuestion":str|null,"clarifyOptions":[str],"needsSetup":bool,"setupLength":"short_pdf|normal|long_pdf|null","setupLanguage":"default|english|bengali|english_bengali_explain|null","needsOutline":bool,"continuesOutline":bool,"confidence":0.0-1.0}\n' +
+          'explicitFormat only if named in message (স্লাইড→slides, PDF/নোট→pdf). examScope exam-only: omr=OMR sheet only, questions=no OMR, exam=default. hasTopic=false for bare "একটা PDF বানাও".\n' +
+          'Flags (creation only; all false for chat/edit/add/convert): needsClarify ONLY if one missing detail changes the result and no sensible default (e.g. exam, no class/count): one short question, user language, তুমি never আপনি, 2-5 concrete options, never count-in-class-option, never "other". Topic given/default clear → false. ContinuesClarify → needsClarify=false.\n' +
+          'needsSetup: true for EVERY create_pdf (app wizard once), infer setupLength/setupLanguage (null=balanced/user language); never slides/exam/chat. needsOutline: true if large/structured/long, exam, many-slide deck, or user asks outline first; false if short/simple. Order: clarify→wizard→outline→create.\n' +
+          'Create ONLY on clear make-request; unsure chat vs create → chat. EXCEPTION bare topic phrase (subject name, no greeting/question/verb) = generic creation create_pdf/null/hasTopic=true.\n' +
+          'chat: greeting/small talk/thanks, question about something, explain/understand (বুঝিয়ে দাও/bujhiye daw), capability question no topic. Greeting+request = creation.\n' +
+          'create_pdf: new note/PDF/Word/assignment/lab report; generic বানাও/make+topic, no format; bare topic. create_slides: slides/presentation/PPTX/deck, even ending "?". exam: question paper/MCQ/OMR (questions to answer; study material=create_pdf). edit/add: change/append EXISTING doc/deck. convert_markdown: only attached .md + convert request.\n' +
+          'Negation=chat ("স্লাইড বানিও না, বোঝাও") unless other format requested ("PDF না, স্লাইড বানাও"=create_slides/slides). Roman Bangla = Bangla (banaw, toiri koro, likhe daw, kemon acho).\n' +
+          'Ex: "হাই কেমন আছো"→chat; "probability কী"→chat; "probability নিয়ে নোট বানাও"→create_pdf; "একটা PDF বানাও"→create_pdf,hasTopic=false; "probability নিয়ে স্লাইড বানাও"→create_slides/slides; "পানির চক্র নিয়ে একটা PDF বানাও"→create_pdf/pdf; "মাধ্যাকর্ষণ নিয়ে স্লাইড বানাও"→create_slides/slides; "মাটি"→create_pdf/null/topic; "photosynthesis নিয়ে বানাও"→create_pdf/null; "probability-র MCQ প্রশ্নপত্র বানাও"→exam; "এই নোটটা সহজ করো"→edit; "শেষে সারাংশ যোগ করো"→add; "hi, make slides on rivers"→create_slides; "স্লাইড বানিও না, বুঝিয়ে দাও"→chat; "এই নোট থেকে প্রশ্ন বানাও"→exam; "OMR শিট বানাও, প্রশ্ন লাগবে না"→exam/omr; "শুধু প্রশ্ন, OMR লাগবে না"→exam/questions; "একটা প্রশ্নপত্র বানাও"→exam,needsClarify=true,"কোন ক্লাস/স্তরের জন্য প্রশ্নপত্র বানাবো?",["ষষ্ঠ-অষ্টম","নবম-দশম","একাদশ-দ্বাদশ","বিশ্ববিদ্যালয়"]; "বিস্তারিত নোট বানাও"→needsOutline=true,setupLength=long_pdf.\n' +
           'CONTEXT:\n' + ctxLines.join('\n') },
-        { role: 'user', content: _headTail(text, 1600) }
+        { role: 'user', content: _headTail(text, 1000) }
       ];
     } catch (e) { return _fallback('error'); }
     // One attempt = one model call + parse/normalize. Decision 2
     // first; on ANY failure (error/timeout/parse/lowconf) retry ONCE
     // with the writer model on the same key (v123). Still AI-decided.
-    async function _attempt(cfg) {
+    async function _attempt(cfg, timeoutMs) {
       var _timer = null;
       var timeout = new Promise(function (_, reject) {
-        _timer = setTimeout(function () { reject(new Error('decision timeout')); }, 12000);
+        _timer = setTimeout(function () { reject(new Error('decision timeout')); }, timeoutMs || 12000);
       });
       var result;
       try {
         result = await Promise.race([
-          callAIAPIRaw(messages, { modelConfig: cfg, forceJson: true, temperature: 0, fast: true, bypassThinkingCooldown: true, maxTokens: 500 }),
+          callAIAPIRaw(messages, { modelConfig: cfg, forceJson: true, temperature: 0, fast: true, bypassThinkingCooldown: true, maxTokens: 320 }),
           timeout
         ]);
       } finally { clearTimeout(_timer); }
@@ -362,23 +378,38 @@
         source: 'decision', reason: null
       } };
     }
-    var attempts = [];
-    if (primaryCfg) attempts.push(primaryCfg);
-    var retryCfg = writerDecisionConfig();
-    if (retryCfg && (!primaryCfg || retryCfg.modelId !== primaryCfg.modelId)) attempts.push(retryCfg);
+    // v124 chain (max 3, timeouts 8s/20s/20s): session-proven model
+    // first (skipping a failing Decision 2), else Decision 2, then
+    // writer model, then next remote fallback model. All AI-decided.
+    var attempts = [], _seenModels = {};
+    function _pushAttempt(cfg) {
+      if (cfg && cfg.modelId && !_seenModels[cfg.modelId] && attempts.length < 3) {
+        _seenModels[cfg.modelId] = 1; attempts.push(cfg);
+      }
+    }
+    var _sessionModel = sessionDecisionModel();
+    var _skipPrimary = !!(_sessionModel && primaryCfg && _sessionModel !== primaryCfg.modelId);
+    if (_sessionModel && !(!primaryCfg && _sessionModel === decisionModelId())) _pushAttempt(modelDecisionConfig(_sessionModel, 'Gemini decision (session)'));
+    if (primaryCfg && !_skipPrimary) _pushAttempt(primaryCfg);
+    _pushAttempt(writerDecisionConfig());
+    remoteFallbackModels().forEach(function (m) {
+      if (m && m !== decisionModelId()) _pushAttempt(modelDecisionConfig(m, 'Gemini decision (fallback)'));
+    });
+    var _attemptTimeouts = [8000, 20000, 20000];
     var lastReason = 'unavailable', lastModel = null;
     for (var ai = 0; ai < attempts.length; ai++) {
       var cfg = attempts[ai];
       lastModel = cfg.modelId;
       try {
-        var out = await _attempt(cfg);
+        var out = await _attempt(cfg, _attemptTimeouts[ai] || 20000);
         if (out && out.decision) {
           out.decision.modelUsed = cfg.modelId;
-          out.decision.retryUsed = ai > 0 || !primaryCfg;
+          out.decision.retryUsed = ai > 0 || !primaryCfg || _skipPrimary;
+          rememberDecisionModel(cfg.modelId);
           return _recordDecision(out.decision);
         }
         lastReason = (out && out.failReason) || 'parse';
-        if (ai === 0 && primaryCfg) _routeFailUntil = Date.now() + 15000;
+        if (primaryCfg && cfg.modelId === primaryCfg.modelId) _routeFailUntil = Date.now() + 15000;
         console.warn('[Decision] attempt failed (' + cfg.modelId + '): ' + lastReason);
       } catch (e) {
         if (_isCancelledError(e)) {
@@ -387,7 +418,7 @@
           return _recordDecision(cancelled);
         }
         lastReason = /timeout/i.test(String(e && e.message || '')) ? 'timeout' : 'error';
-        if (ai === 0 && primaryCfg) _routeFailUntil = Date.now() + 60000;
+        if (primaryCfg && cfg.modelId === primaryCfg.modelId) _routeFailUntil = Date.now() + 60000;
         console.warn('[Decision] attempt failed (' + cfg.modelId + '):', e && e.message);
       }
     }
