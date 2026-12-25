@@ -192,8 +192,9 @@
       (context.attachments && context.attachments.length)
         ? 'Attached files: ' + context.attachments.join(', ') + ' (a request like "এই ফাইল থেকে নোট বানাও" HAS a topic — the attachment; hasTopic=true).'
         : 'No attached files.',
-      context.manualAction ? 'MANUAL CHOICE (FINAL — the user explicitly picked this before typing): ' + context.manualAction +
-        '. starter:note = create_pdf, starter:slides = create_slides, starter:exam-mcq/exam-creative/exam-mixed/exam-generic = exam of that type, starter:explain = chat/explain, toggle:pdf = create_pdf, toggle:slides = create_slides. A bare topic typed after this choice IS a creation request in the chosen format (hasTopic=true) — never ask which format, never send it back to chat. You still decide ONLY needsClarify/needsSetup/needsOutline for that creation. The manual choice loses ONLY when the message itself explicitly names a different format/request (report explicitFormat then) or is a pure greeting/small talk with no topic at all (chat, hasTopic=false).' : 'No manual chip/toggle choice picked.'
+      context.neutral ? 'NEUTRAL RE-CHECK: ignore the toggle/manual choice entirely and classify THIS MESSAGE ALONE. A greeting/small talk/question/explain/negation is chat (greeting hasTopic=false) even though a format is selected in the app. If the message explicitly names a format (PDF/নোট/স্লাইড/pptx), you MUST report that intent AND explicitFormat. A bare topic phrase with no greeting/question/verb (e.g. one subject name) is generic creation: intent create_pdf, explicitFormat null, hasTopic=true.'
+      : context.manualAction ? 'MANUAL CHOICE: ' + context.manualAction +
+        '. ORDER: FIRST classify the message alone — greeting/small talk/question/explain/negation is ALWAYS chat (greeting hasTopic=false), and a format explicitly named in the message ALWAYS wins (report that intent + explicitFormat), whatever was picked. ONLY THEN apply the manual choice: starter:note/toggle:pdf = create_pdf, starter:slides/toggle:slides = create_slides, exam starters = exam. A bare topic after this choice is creation in the chosen format (hasTopic=true). A restored toggle (after reload) is only a format preference, never a creation command by itself.' : 'No manual chip/toggle choice picked.'
     ];
     if (context.recentUser && context.recentUser.length) {
       ctxLines.push('Recent user messages (for follow-ups like "ওইটা দিয়ে স্লাইড বানাও" / "আগের topic-এ প্রশ্ন বানাও" — the topic may come from these): ' +
@@ -325,12 +326,13 @@
     note: 'create_pdf', slides: 'create_slides', explain: 'chat',
     'exam-generic': 'exam', 'exam-mcq': 'exam',
     'exam-creative': 'exam', 'exam-mixed': 'exam',
-    'toggle-pdf': 'create_pdf', 'toggle-slides': 'create_slides'
+    'toggle-pdf': 'create_pdf', 'toggle-slides': 'create_slides',
+    'toggle-pdf-restored': 'create_pdf', 'toggle-slides-restored': 'create_slides'
   };
   window.paperlyResolveManualChoice = function (decision, manualKind) {
     var d = Object.assign({}, decision || {});
     var wanted = _MANUAL_INTENT[String(manualKind || '')] || null;
-    if (!wanted || d.continuesClarify || d.source === 'cancelled') {
+    if (!wanted || d.continuesClarify || d.source === 'cancelled' || d.manualYield) {
       return { decision: d, forcedIntent: null };
     }
     if (wanted === 'chat') return { decision: d, forcedIntent: null };
@@ -359,6 +361,13 @@
     if (intent === 'chat' && d.source === 'decision' && !d.hasTopic) {
       return { decision: d, forcedIntent: null };
     }
+    // A toggle merely restored after reload is a format preference, not
+    // a creation command: on decision fallback it must not turn an
+    // unclassified message (e.g. a greeting) into creation. With a
+    // working decision, generic topics still force via hasTopic above.
+    if (d.source === 'fallback' && /-restored$/.test(String(manualKind || ''))) {
+      return { decision: d, forcedIntent: null };
+    }
     d.intent = wanted;
     d.hasTopic = true;
     d.manualOverride = true;
@@ -372,6 +381,41 @@
     }
     if (wanted === 'exam' && !d.examScope) d.examScope = 'exam';
     return { decision: d, forcedIntent: wanted };
+  };
+
+  // ===== NEUTRAL RE-CHECK MERGE =====
+  // The manual-choice context can bias Decision 2 into reporting the
+  // picked format for a greeting, or swallowing an explicitly named
+  // opposite format. When a manual choice is present and the primary
+  // decision says creation, the app re-asks with neutral context
+  // (message alone). This pure merge applies that verdict: neutral
+  // chat (greeting/explain/question) and neutral explicit opposite
+  // format / different request win over the manual choice
+  // (manualYield); a neutral generic creation keeps the primary
+  // (manual format applies). No keyword heuristics anywhere.
+  window.paperlyMergeNeutralDecision = function (primary, neutral, manualKind) {
+    var p = Object.assign({}, primary || {});
+    if (!neutral || neutral.source !== 'decision' || p.continuesClarify) return p;
+    var wanted = _MANUAL_INTENT[String(manualKind || '')] || null;
+    var wantedFormat = wanted === 'create_slides' ? 'slides'
+      : wanted === 'create_pdf' ? 'pdf' : null;
+    if (neutral.intent === 'chat') {
+      return Object.assign({}, neutral, { manualYield: true });
+    }
+    if (neutral.explicitFormat && wantedFormat && neutral.explicitFormat !== wantedFormat) {
+      var d = Object.assign({}, neutral, { manualYield: true });
+      if (d.intent === 'create_pdf') d.needsSetup = true;
+      return d;
+    }
+    if (['exam', 'edit', 'add', 'convert_markdown'].indexOf(neutral.intent) >= 0 &&
+        neutral.intent !== wanted) {
+      return Object.assign({}, neutral, { manualYield: true });
+    }
+    // Neutral agrees it is creation (generic or same format): keep the
+    // primary decision so clarify/wizard/outline flags survive, but
+    // carry an explicit format the primary may have dropped.
+    if (neutral.explicitFormat && !p.explicitFormat) p.explicitFormat = neutral.explicitFormat;
+    return p;
   };
 
   // Honest Bangla explanation for "creation did not start" chat replies.

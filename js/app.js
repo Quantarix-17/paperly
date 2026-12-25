@@ -6561,9 +6561,9 @@ async function _sendChatPromptInner() {
     APP_STATE.decisionOptions = (APP_STATE.decisionOptions || []).filter(c => c.id !== 'chat');
     // A starter chip already picked the format: that pick, not the tab's
     // current mode, is the manual mode for this send.
-    const _starterFormat = APP_STATE._starterKind === 'slides' || APP_STATE._manualToggleKind === 'toggle-slides' ? 'slides'
+    const _starterFormat = APP_STATE._starterKind === 'slides' || String(APP_STATE._manualToggleKind || '').startsWith('toggle-slides') ? 'slides'
       : (APP_STATE._starterKind === 'note' || String(APP_STATE._starterKind || '').startsWith('exam') ||
-         APP_STATE._manualToggleKind === 'toggle-pdf') ? 'pdf' : null;
+         String(APP_STATE._manualToggleKind || '').startsWith('toggle-pdf')) ? 'pdf' : null;
     const _manualMode = _starterFormat || (APP_STATE.creationMode === 'slides' ? 'slides' : 'pdf');
     if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
     APP_STATE.pendingClarify = _validatePendingClarify(APP_STATE.pendingClarify);
@@ -6587,7 +6587,7 @@ async function _sendChatPromptInner() {
         pendingOutline: APP_STATE.pendingPDFOutline ? 'create_pdf'
           : APP_STATE.pendingExamOutline ? 'exam'
           : (typeof _getPendingSlideOutline === 'function' && _getPendingSlideOutline()) ? 'create_slides' : null,
-        manualAction: [_manualIntentOptions.map(c => c.id).join(', '), APP_STATE._starterKind ? 'starter:' + APP_STATE._starterKind : '', APP_STATE._manualToggleKind ? APP_STATE._manualToggleKind.replace('toggle-', 'toggle:') : ''].filter(Boolean).join(', ') || null,
+        manualAction: [_manualIntentOptions.map(c => c.id).join(', '), APP_STATE._starterKind ? 'starter:' + APP_STATE._starterKind : '', APP_STATE._manualToggleKind ? APP_STATE._manualToggleKind.replace('toggle-', 'toggle:').replace('-restored', ' (restored after reload)') : ''].filter(Boolean).join(', ') || null,
         hasMarkdown: _mdEntries.length > 0,
         attachments: Object.values(APP_STATE.attachedFiles || {}).filter(Boolean).map(f => String(f.name || f.kind || 'file')).slice(0, 6),
         recentUser: (APP_STATE.chatHistory || []).filter(m => m && m.role === 'user').slice(-3).map(m => String(m.content || '').slice(0, 200)),
@@ -6607,6 +6607,30 @@ async function _sendChatPromptInner() {
     // clarify/wizard/outline, but cannot change the format or send a
     // topic back to chat. See paperlyResolveManualChoice (decision-model.js).
     const _manualKind = APP_STATE._starterKind || APP_STATE._manualToggleKind || null;
+    // Neutral re-check: manual-choice context can bias Decision 2 into
+    // creation for a greeting, or swallow an explicitly named opposite
+    // format. Re-ask classifying the message alone; merge verdict wins
+    // for chat / explicit opposite / different request.
+    if (_manualKind && _decision.source === 'decision' && !_decision.continuesClarify &&
+        ['create_pdf', 'create_slides', 'exam'].includes(_decision.intent) &&
+        typeof paperlyDecideIntent === 'function' &&
+        typeof paperlyMergeNeutralDecision === 'function') {
+      const _neutral = await paperlyDecideIntent(promptText, {
+        neutral: true, manualMode: _manualMode, manualAction: null,
+        pendingClarify: null, pendingOutline: null,
+        hasMarkdown: _mdEntries.length > 0,
+        attachments: Object.values(APP_STATE.attachedFiles || {}).filter(Boolean).map(f => String(f.name || f.kind || 'file')).slice(0, 6),
+        recentUser: [],
+        hasDocument: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'pdf'),
+        hasDeck: !!(_activeTabInfo.hasContent && _activeTabInfo.type === 'slides')
+      });
+      if (_neutral.source === 'cancelled' || isCancellationRequested) {
+        APP_STATE._starterKind = null;
+        APP_STATE._manualToggleKind = null;
+        return;
+      }
+      _decision = paperlyMergeNeutralDecision(_decision, _neutral, _manualKind);
+    }
     if (_manualKind && typeof paperlyResolveManualChoice === 'function') {
       const _resolved = paperlyResolveManualChoice(_decision, _manualKind);
       _decision = _resolved.decision;
@@ -6698,7 +6722,9 @@ async function _sendChatPromptInner() {
     if (typeof renderDecisionOptions === 'function') renderDecisionOptions();
     let intentPayload = typeof buildIntentPayload === 'function' ? buildIntentPayload() : null;
     if (intentPayload) {
-      if (_autoIntent === 'create_slides') intentPayload.intent = 'create_slides';
+      // buildIntentPayload flips create_pdf->slides when creationMode is
+      // slides; the decided intent (explicit format wins) is final here.
+      if (_autoIntent === 'create_slides' || _autoIntent === 'create_pdf') intentPayload.intent = _autoIntent;
       if (_autoIntent === 'exam') { intentPayload.examDecision = true; intentPayload.examScope = _decision.examScope || 'exam'; }
       if (_continuesClarify && APP_STATE.pendingClarify && APP_STATE.pendingClarify.examDecision) {
         intentPayload.examDecision = true;
@@ -8568,7 +8594,7 @@ window.onload = function() {
   }
 
   APP_STATE.creationMode = loadStoredCreationMode();
-  APP_STATE._manualToggleKind = APP_STATE.creationMode === 'slides' ? 'toggle-slides' : 'toggle-pdf';
+  APP_STATE._manualToggleKind = APP_STATE.creationMode === 'slides' ? 'toggle-slides-restored' : 'toggle-pdf-restored';
   applyCreationModeVisibility();
   try { _syncBlankActiveTabToCreationMode(APP_STATE.creationMode); } catch (_) {}
   try { paperlySyncModeIndicators(); } catch (_) {}
