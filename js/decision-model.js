@@ -57,6 +57,57 @@
         encodeURIComponent(model) + ':generateContent';
     return cfg;
   }
+  // Retry config (v123): same usable Gemini key, but the WRITER model
+  // id from that entry (e.g. gemini-3.5-flash-lite), never decision-2.
+  // Live v122 explicit-format failures fit Decision 2 itself failing
+  // (unavailable/timeout/parse/lowconf) -> fallback -> toggle format.
+  // One retry with the writer model is still an AI decision, no
+  // keywords. Opted-out / decision-disabled never retries.
+  function writerDecisionConfig() {
+    if (optedOut() || !decisionModelId()) return null;
+    var base = usableGeminiBase();
+    if (!base) return null;
+    var model = String(base.modelId || '').trim().replace(/^models\//i, '');
+    if (!model || model === decisionModelId() || model === DEFAULT_DECISION_MODEL) {
+      try {
+        var cached = JSON.parse(localStorage.getItem('paperly_remote_models_cache_v1') || 'null');
+        model = cached && cached.gemini ? String(cached.gemini.model || '').trim() : '';
+      } catch (_) { model = ''; }
+      if (!model || model === decisionModelId()) model = 'gemini-3.5-flash-lite';
+    }
+    var cfg = Object.assign({}, base, {
+      modelId: model, name: 'Gemini writer (decision retry)', apiType: 'gemini',
+      authType: 'auto', extraHeaders: '', extraBody: '', enableGoogleSearch: false
+    });
+    cfg.apiUrl = typeof paperlyNativeGeminiUrl === 'function'
+      ? paperlyNativeGeminiUrl(base.apiUrl, model)
+      : 'https://generativelanguage.googleapis.com/v1beta/models/' +
+        encodeURIComponent(model) + ':generateContent';
+    return cfg;
+  }
+  // Debug readout (v123): last decision branch, no keys/prompts.
+  function _recordDecision(d) {
+    try {
+      localStorage.setItem('paperly_last_decision', JSON.stringify({
+        intent: d.intent || null, explicitFormat: d.explicitFormat || null,
+        source: d.source || null, reason: d.reason || null,
+        confidence: typeof d.confidence === 'number' ? d.confidence : null,
+        modelUsed: d.modelUsed || null, retryUsed: !!d.retryUsed, at: Date.now()
+      }));
+    } catch (_) {}
+    return d;
+  }
+  window.paperlyLastDecisionLine = function () {
+    try {
+      var d = JSON.parse(localStorage.getItem('paperly_last_decision') || 'null');
+      if (!d) return 'Last decision: none yet';
+      return 'Last decision: intent=' + (d.intent || '-') +
+        ' explicit=' + (d.explicitFormat || 'null') +
+        ' source=' + (d.source || '-') + ' reason=' + (d.reason || '-') +
+        ' confidence=' + (d.confidence == null ? '-' : d.confidence) +
+        ' model=' + (d.modelUsed || '-') + (d.retryUsed ? ' (retry)' : '');
+    } catch (_) { return 'Last decision: unreadable'; }
+  };
   // Why decision routing is unavailable — the chat reply must be able to
   // tell the user honestly why PDF/Slide creation did not start (Batch A).
   // A user with only an OpenAI/Anthropic key lands in 'no-gemini-key':
@@ -119,12 +170,13 @@
   // (no Gemini key, opted out, error, timeout, low confidence) = chat,
   // never creation.
   var _INTENTS = ['create_pdf', 'create_slides', 'exam', 'edit', 'add', 'convert_markdown', 'chat'];
-  function _fallback(reason) {
-    return { intent: 'chat', explicitFormat: null, continuesClarify: false,
+  function _fallback(reason, modelUsed) {
+    return _recordDecision({ intent: 'chat', explicitFormat: null, continuesClarify: false,
              hasTopic: false, examScope: null, needsClarify: false,
              clarifyQuestion: null, clarifyOptions: [], needsSetup: false,
              setupLength: null, setupLanguage: null, needsOutline: false, continuesOutline: false,
-             confidence: 0, source: 'fallback', reason: reason || 'unavailable', clarifyInvalid: false };
+             confidence: 0, source: 'fallback', reason: reason || 'unavailable',
+             modelUsed: modelUsed || null, clarifyInvalid: false });
   }
 
   // Robust decision JSON parse: models sometimes wrap JSON in prose/fences,
@@ -184,9 +236,8 @@
   }
   window.paperlyDecideIntent = async function (text, context) {
     context = context || {};
-    var cfg = Date.now() < _routeFailUntil ? null : decisionConfig();
-    if (!cfg && decisionConfig()) return _fallback('breaker');
-    if (!cfg) return _fallback(decisionUnavailableReason());
+    var primaryCfg = Date.now() < _routeFailUntil ? null : decisionConfig();
+    if (!primaryCfg && !decisionConfig()) return _fallback(decisionUnavailableReason());
     if (typeof callAIAPIRaw !== 'function' || !String(text || '').trim()) return _fallback('unavailable');
     // MESSAGE ALONE (v122): no format toggle, no starter/manual pick,
     // no creationMode in this prompt — that context biased the model
@@ -220,6 +271,7 @@
       ctxLines.push('PENDING OUTLINE: a compact outline for an unfinished ' + context.pendingOutline +
         ' request is awaiting review. A short approval ("ঠিক আছে", "তৈরি করো", "ok", "generate") or a change request to that outline continues that request (same creation intent, needsOutline=true, needsClarify=false). A greeting or a brand-new unrelated request does NOT continue it.');
     }
+    var messages;
     try {
       var messages = [
         { role: 'system', content:
@@ -248,6 +300,11 @@
           'CONTEXT:\n' + ctxLines.join('\n') },
         { role: 'user', content: _headTail(text, 1600) }
       ];
+    } catch (e) { return _fallback('error'); }
+    // One attempt = one model call + parse/normalize. Decision 2
+    // first; on ANY failure (error/timeout/parse/lowconf) retry ONCE
+    // with the writer model on the same key (v123). Still AI-decided.
+    async function _attempt(cfg) {
       var _timer = null;
       var timeout = new Promise(function (_, reject) {
         _timer = setTimeout(function () { reject(new Error('decision timeout')); }, 12000);
@@ -260,16 +317,16 @@
         ]);
       } finally { clearTimeout(_timer); }
       var json = _parseDecisionJson(result && result.content);
-      if (!json) { _routeFailUntil = Date.now() + 15000; return _fallback('parse'); }
+      if (!json) return { failReason: 'parse' };
       json.intent = _normIntent(json.intent);
-      if (_INTENTS.indexOf(json.intent) < 0) return _fallback('parse');
+      if (_INTENTS.indexOf(json.intent) < 0) return { failReason: 'parse' };
       var _cv = json.confidence;
       var confidence = (typeof _cv === 'number') ? _cv
         : (typeof _cv === 'string' && /^\s*\d+(\.\d+)?\s*%?\s*$/.test(_cv)) ? parseFloat(_cv) : NaN;
       if (!isFinite(confidence) || confidence < 0 || confidence > 100) confidence = 0;
       else if (confidence > 1) confidence = confidence / 100;
       // Low-confidence decision = safe chat, never creation/clarify.
-      if (confidence < 0.6) return _fallback('lowconf');
+      if (confidence < 0.6) return { failReason: 'lowconf', confidence: confidence };
       var _pendingIntent = context.pendingClarify ? _normIntent(context.pendingClarify.intent) : null;
       var continues = !!(_bool(json.continuesClarify) && _pendingIntent && _INTENTS.indexOf(_pendingIntent) >= 0);
       var finalIntent = continues ? _pendingIntent : json.intent;
@@ -286,7 +343,7 @@
       var _wantsClarify = !!(isCreation && !continues && _bool(json.needsClarify));
       var _needsClarify = !!(_wantsClarify && clarifyQuestion && clarifyOptions.length >= 2);
       var _clarifyInvalid = !!(_wantsClarify && !_needsClarify);
-      return {
+      return { decision: {
         intent: finalIntent,
         explicitFormat: (!continues && (finalIntent==='create_pdf'||finalIntent==='create_slides')) ? _normFormat(json.explicitFormat) : null,
         continuesClarify: continues,
@@ -302,17 +359,39 @@
         continuesOutline: !!(_bool(json.continuesOutline) && context.pendingOutline),
         examScope: finalIntent === 'exam' ? _normScope(json.examScope) : null,
         confidence: confidence,
-        source: 'decision'
-      };
-    } catch (e) {
-      if (_isCancelledError(e)) {
-        var cancelled = _fallback('cancelled');
-        cancelled.source = 'cancelled';
-        return cancelled;
-      }
-      _routeFailUntil = Date.now() + 60000; console.warn('[Decision2] intent failed:', e && e.message);
-      return _fallback('error');
+        source: 'decision', reason: null
+      } };
     }
+    var attempts = [];
+    if (primaryCfg) attempts.push(primaryCfg);
+    var retryCfg = writerDecisionConfig();
+    if (retryCfg && (!primaryCfg || retryCfg.modelId !== primaryCfg.modelId)) attempts.push(retryCfg);
+    var lastReason = 'unavailable', lastModel = null;
+    for (var ai = 0; ai < attempts.length; ai++) {
+      var cfg = attempts[ai];
+      lastModel = cfg.modelId;
+      try {
+        var out = await _attempt(cfg);
+        if (out && out.decision) {
+          out.decision.modelUsed = cfg.modelId;
+          out.decision.retryUsed = ai > 0 || !primaryCfg;
+          return _recordDecision(out.decision);
+        }
+        lastReason = (out && out.failReason) || 'parse';
+        if (ai === 0 && primaryCfg) _routeFailUntil = Date.now() + 15000;
+        console.warn('[Decision] attempt failed (' + cfg.modelId + '): ' + lastReason);
+      } catch (e) {
+        if (_isCancelledError(e)) {
+          var cancelled = _fallback('cancelled', cfg.modelId);
+          cancelled.source = 'cancelled';
+          return _recordDecision(cancelled);
+        }
+        lastReason = /timeout/i.test(String(e && e.message || '')) ? 'timeout' : 'error';
+        if (ai === 0 && primaryCfg) _routeFailUntil = Date.now() + 60000;
+        console.warn('[Decision] attempt failed (' + cfg.modelId + '):', e && e.message);
+      }
+    }
+    return _fallback(lastReason, lastModel);
   };
 
   // ===== FORMAT APPLICATION (v122 redesign) =====
@@ -324,9 +403,8 @@
   //    else the toggle/restored/creationMode format;
   //  - exam starter forces exam for a generic/bare-topic request;
   //  - explain starter and greeting/question/explain (chat) stay chat;
-  //  - decision fallback: a fresh starter/toggle tap still starts
-  //    creation in the picked format (typed text is the topic), a
-  //    merely restored toggle never does.
+  //  - decision fallback: plain chat, fresh pick or restored alike
+  //    (v123 — fallback forcing was the explicit-format bug).
   // Pure function, no keyword heuristics: routing stays decision-only.
   var _MANUAL_INTENT = {
     note: 'create_pdf', slides: 'create_slides', explain: 'chat',
@@ -365,16 +443,11 @@
       else if (starterIntent === 'chat') { intent = 'chat'; format = null; }
       else { format = pickedFormat; intent = pickedIntent; }
     } else { // chat: greeting/question/explain/negation
-      if (d.source === 'fallback' && (starterIntent || toggleIntent) &&
-          starterIntent !== 'chat' &&
-          !(toggleIntent && !starterIntent && /-restored$/.test(String(manual.toggleKind || '')))) {
-        // Decision unavailable + fresh pick: typed text is the topic.
-        intent = starterIntent || toggleIntent;
-        format = intent === 'create_slides' ? 'slides' : intent === 'create_pdf' ? 'pdf' : null;
-        forced = intent;
-        d.hasTopic = true;
-      }
-      // Working decision said chat: stays chat, pick or no pick.
+      // Fallback = plain chat (Tamim rule, v123): a fresh pick must
+      // NOT force creation when no decision arrived — that forcing
+      // turned explicit opposite-format requests into toggle-format
+      // files and skipped the PDF wizard. The honest fallback notice
+      // in chat covers creation-looking messages.
     }
     if (intent !== (decision && decision.intent)) d.manualOverride = true;
     d.intent = intent;
@@ -400,7 +473,7 @@
   // users, whose chat works but who have no Gemini decision key.
   window.paperlyDecisionFallbackNotice = function (decision) {
     var reason = decision && decision.reason;
-    var chip = 'অথবা উপরের PDF/স্লাইড toggle-এ (বা নতুন session-এর “নোট / PDF” / “স্লাইড” chip-এ) format বেছে topic-টা আবার পাঠাও — তাহলে বেছে নেওয়া format-এই তৈরি শুরু হবে।';
+    var chip = 'অথবা উপরের PDF/স্লাইড toggle-এ (বা নতুন session-এর “নোট / PDF” / “স্লাইড” chip-এ) format বেছে topic-টা আবার পাঠাও।';
     if (reason === 'no-gemini-key') {
       return 'PDF/Slide তৈরি শুরু হয়নি, কারণ তৈরির সিদ্ধান্ত নেওয়ার জন্য Gemini API key পাওয়া যায়নি। ' +
         'তোমার অন্য model (যেমন OpenAI/Anthropic) দিয়ে chat চলতে পারে, কিন্তু লিখে পাঠানো অনুরোধ থেকে PDF/Slide শুরু করতে ' +

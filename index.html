@@ -182,6 +182,7 @@
                 window.renderStudioSwitches(swContainer, { idPrefix: 'settings-switch' });
                 swContainer.dataset.rendered = '1';
             }
+            if (typeof window.paperlyRefreshLastDecisionLine === 'function') window.paperlyRefreshLastDecisionLine();
         } catch (e) { console.warn('[Settings] render failed:', e); }
     };
     

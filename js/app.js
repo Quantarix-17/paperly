@@ -6558,7 +6558,7 @@ async function _sendChatPromptInner() {
     // it to the selected format and swallowed explicit opposite-format
     // requests live (v119-v121). Toggle/starter format is applied
     // below, after the decision, to generic creation only.
-    // Decision unavailable = safe chat fallback (fresh pick forces).
+    // Decision unavailable (after writer-model retry) = plain chat.
     // Legacy chat-mode state auto-clear: it must never block creation.
     APP_STATE.decisionOptions = (APP_STATE.decisionOptions || []).filter(c => c.id !== 'chat');
     if (!APP_STATE.pendingClarify) { try { APP_STATE.pendingClarify = JSON.parse(localStorage.getItem('paperly_pending_clarify') || 'null'); } catch (_) {} }
@@ -6651,7 +6651,7 @@ async function _sendChatPromptInner() {
 
     const _continuesClarify = !!(_decision.continuesClarify && APP_STATE.pendingClarify);
     const _decisionInfraFail = _decision.source === 'fallback' &&
-      ['breaker', 'error', 'parse'].includes(_decision.reason);
+      ['breaker', 'error', 'parse', 'timeout', 'lowconf'].includes(_decision.reason);
     if (!_continuesClarify && !_decisionInfraFail && APP_STATE.pendingClarify) {
       // Fresh message (greeting / new request): stored clarify never hijacks it.
       APP_STATE.pendingClarify = null;

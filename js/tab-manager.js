@@ -623,6 +623,29 @@ window.renderStudioSwitches = function (containerEl, options) {
     offStatus: 'ডার্ক মোডেও লেখার পেজ সাদা থাকবে, লাইট মোডের মতো।'
   }));
 
+  // Debug readout (v123): last routing decision branch, refreshed on
+  // open/toggle. No keys/prompts — see paperly_last_decision.
+  const dbgWrap = document.createElement('details');
+  dbgWrap.className = 'studio-setting-details';
+  const dbgSummary = document.createElement('summary');
+  dbgSummary.textContent = 'বিস্তারিত';
+  dbgSummary.style.cursor = 'pointer';
+  const dbgLine = document.createElement('div');
+  dbgLine.id = 'paperly-last-decision-line';
+  dbgLine.className = 'studio-setting-desc';
+  dbgLine.style.fontFamily = 'monospace';
+  dbgLine.style.wordBreak = 'break-all';
+  function refreshDecisionLine() {
+    dbgLine.textContent = typeof window.paperlyLastDecisionLine === 'function'
+      ? window.paperlyLastDecisionLine() : 'Last decision: unavailable';
+  }
+  window.paperlyRefreshLastDecisionLine = refreshDecisionLine;
+  dbgSummary.addEventListener('click', refreshDecisionLine);
+  dbgWrap.appendChild(dbgSummary);
+  dbgWrap.appendChild(dbgLine);
+  containerEl.appendChild(dbgWrap);
+  refreshDecisionLine();
+
   let resetBtn = null;
   function renderReset() {
     if (!resetBtn) return;
